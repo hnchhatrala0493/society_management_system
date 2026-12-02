@@ -2,19 +2,20 @@ import { randomUUID } from 'node:crypto';
 import cors from 'cors';
 import express, { type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
-import type Redis from 'ioredis';
+import type { Redis } from 'ioredis';
 import pino from 'pino';
 import swagger from 'swagger-ui-express';
-import { Challenges } from './auth/challenges';
-import type { OtpProvider } from './auth/delivery';
-import { authRoutes } from './auth/routes';
-import { AuthService } from './auth/service';
-import type { Config } from './config';
-import { errorResponse, HttpError, respond } from './http';
-import { openApi } from './openapi';
-import { residentRoutes } from './resident/routes';
+import { Challenges } from './auth/challenges.js';
+import { codeDelivery, type OtpProvider } from './auth/delivery.js';
+import { authRoutes } from './auth/routes.js';
+import { AuthService } from './auth/service.js';
+import { loadConfig, type Config } from './config.js';
+import { createDataServices } from './data-services.js';
+import { errorResponse, HttpError, respond } from './http.js';
+import { openApi } from './openapi.js';
+import { residentRoutes } from './resident/routes.js';
 
-export function createApp(config: Config, redis: Redis, provider: OtpProvider, ready: () => Promise<boolean>, logger = pino()) {
+export function createApp(config: Config, redis: Redis, provider: OtpProvider, ready: () => Promise<boolean>, logger = pino(), connect?: () => Promise<void>) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.TRUST_PROXY_HOPS || false);
@@ -40,13 +41,26 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
 
   const challenges = new Challenges(config, redis, provider);
   const service = new AuthService(config, challenges);
-  const auth = authRoutes(service, challenges, logger);
-  const resident = residentRoutes(service);
+  const ensureDataServices = async () => {
+    try {
+      await connect?.();
+    } catch (error) {
+      if (error instanceof Error && error.message === 'User data requires the mobile authentication migration') {
+        logger.error(error.message);
+      }
+      throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
+    }
+  };
+  const auth = authRoutes(service, challenges, logger, ensureDataServices);
+  const resident = residentRoutes(service, ensureDataServices);
   const spec = openApi([
     ...auth.definitions.map(route => ({ ...route, path: '/auth' + route.path })),
     ...resident.definitions.map(route => ({ ...route, authenticated: true })),
   ]);
-  app.get('/api/v1/health', (_, res) => respond(res, { status: 'ok' }));
+  app.get(['/', '/api/health', '/api/v1/health'], (_, res) => {
+    res.set('Cache-Control', 'no-store');
+    respond(res, { status: 'ok' });
+  });
   app.get('/api/v1/ready', async (_, res) => {
     if (!await ready()) throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
     respond(res, { status: 'ready' });
@@ -67,3 +81,30 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   app.use(handleError);
   return app;
 }
+
+const app = express();
+app.disable('x-powered-by');
+const logger = pino();
+let application: ReturnType<typeof createApp> | undefined;
+
+app.use((req, res, next) => {
+  if (!application) {
+    try {
+      const config = loadConfig(process.env);
+      const services = createDataServices(config, logger);
+      application = createApp(config, services.redis, codeDelivery(config), services.ready, logger, services.connect);
+    } catch (error) {
+      const message = error instanceof Error && error.message.startsWith('Invalid environment settings:')
+        ? error.message : 'Application initialization failed';
+      logger.error(message);
+      res.set('Cache-Control', 'no-store').status(503).json({
+        success: false, message: 'Service configuration is unavailable',
+        error: { code: 'NOT_READY', details: [] },
+      });
+      return;
+    }
+  }
+  application(req, res, next);
+});
+
+export default app;

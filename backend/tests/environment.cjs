@@ -1,4 +1,4 @@
-const { loadConfig } = require('../dist/config');
+const { loadConfig } = require('../dist/config.js');
 
 function testConfig(overrides = {}) {
   return loadConfig({

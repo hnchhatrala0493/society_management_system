@@ -1,6 +1,6 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import mongoose from 'mongoose';
-import { User } from './auth/models';
+import { User } from './auth/models.js';
 
 const missingMobile = { $or: [{ mobileNumber: { $exists: false } }, { mobileNumber: null }] };
 const legacySecrets = { password: '', passwordHash: '', resetPasswordToken: '', resetPasswordExpires: '', passwordChangedAt: '' };

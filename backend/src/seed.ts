@@ -1,7 +1,7 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import mongoose from 'mongoose';
-import { User } from './auth/models';
-import { Block, Flat, residentModels, Society, SocietyMembership } from './resident/models';
+import { User } from './auth/models.js';
+import { Block, Flat, residentModels, Society, SocietyMembership } from './resident/models.js';
 
 async function main() {
   if (process.env.NODE_ENV !== 'development') throw new Error('Development environment required');

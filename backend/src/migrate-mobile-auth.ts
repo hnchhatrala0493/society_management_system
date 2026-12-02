@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { prepareMobileSchema, purgeLegacySecrets } from './mobile-migration';
+import { prepareMobileSchema, purgeLegacySecrets } from './mobile-migration.js';
 
 async function main() {
   const args = process.argv.slice(2).join(' ');

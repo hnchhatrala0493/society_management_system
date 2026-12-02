@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { Config } from '../config';
-import { HttpError } from '../http';
+import type { Config } from '../config.js';
+import { HttpError } from '../http.js';
 
 export type OtpProvider =
   | { mode: 'local'; send: (mobile: string, otp: string) => Promise<void> }

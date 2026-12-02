@@ -1,9 +1,9 @@
 import { Types } from 'mongoose';
-import { HttpError, unauthorized } from '../http';
-import { Session, User } from '../auth/models';
-import { liveSession } from '../auth/repository';
-import type { AuthService } from '../auth/service';
-import { Block, Delivery, Flat, MaintenanceRequest, Notice, NoticeRead, Notification, roles, Society, SocietyMembership, Visitor } from './models';
+import { HttpError, unauthorized } from '../http.js';
+import { Session, User } from '../auth/models.js';
+import { liveSession } from '../auth/repository.js';
+import type { AuthService } from '../auth/service.js';
+import { Block, Delivery, Flat, MaintenanceRequest, Notice, NoticeRead, Notification, roles, Society, SocietyMembership, Visitor } from './models.js';
 
 export type Identity = Awaited<ReturnType<AuthService['authenticate']>>;
 const forbidden = () => new HttpError(403, 'MEMBERSHIP_REQUIRED', 'An approved membership is required');

@@ -1,10 +1,10 @@
 import { Router, type Request } from 'express';
 import type { Logger } from 'pino';
 import { z } from 'zod';
-import { respond, HttpError } from '../http';
-import type { Challenges } from './challenges';
-import { device, normalizeMobile, objectId, schemas } from './schemas';
-import type { AuthService } from './service';
+import { respond, HttpError } from '../http.js';
+import type { Challenges } from './challenges.js';
+import { device, normalizeMobile, objectId, schemas } from './schemas.js';
+import type { AuthService } from './service.js';
 
 type Identity = Awaited<ReturnType<AuthService['authenticate']>>;
 type Route = {
@@ -33,7 +33,7 @@ const sessionList = z.object({
 });
 const listQuery = z.strictObject({ before: objectId.optional() });
 
-export function authRoutes(auth: AuthService, challenges: Challenges, logger: Logger) {
+export function authRoutes(auth: AuthService, challenges: Challenges, logger: Logger, connect: () => Promise<void>) {
   const definitions: Route[] = [
     { method: 'post', path: '/otp/send', body: schemas.send, output: challengeOutput, message: 'OTP requested successfully',
       example: { countryCode: '+91', mobileNumber: '9876543210' },
@@ -56,6 +56,7 @@ export function authRoutes(auth: AuthService, challenges: Challenges, logger: Lo
   const router = Router();
   for (const route of definitions) {
     router[route.method](route.path, async (req, res) => {
+      await connect();
       const max = route.path === '/otp/send' || route.path === '/otp/resend' ? 20 : 120;
       await challenges.limit('ip:' + route.path, req.ip ?? 'unknown', max, 900);
       if (route.body && !req.is('application/json')) {

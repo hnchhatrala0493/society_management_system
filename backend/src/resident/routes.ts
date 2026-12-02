@@ -1,9 +1,9 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import type { AuthService } from '../auth/service';
-import { objectId } from '../auth/schemas';
-import { HttpError, respond } from '../http';
-import { authorizedFlat, chooseMembership, membershipContext, memberships, profile, residentDashboard, unreadCount, updateProfile, type Identity } from './service';
+import type { AuthService } from '../auth/service.js';
+import { objectId } from '../auth/schemas.js';
+import { HttpError, respond } from '../http.js';
+import { authorizedFlat, chooseMembership, membershipContext, memberships, profile, residentDashboard, unreadCount, updateProfile, type Identity } from './service.js';
 
 const text = z.string();
 const nullable = text.nullable();
@@ -29,7 +29,7 @@ type Route = {
   run: (req: Request, identity: Identity) => unknown;
 };
 
-export function residentRoutes(auth: AuthService) {
+export function residentRoutes(auth: AuthService, connect: () => Promise<void>) {
   const definitions: Route[] = [
     { method: 'get', path: '/profile', output: account, run: (_, identity) => profile(identity.user) },
     { method: 'patch', path: '/profile', body: changes, output: account, run: (req, identity) => updateProfile(identity, changes.parse(req.body)) },
@@ -51,6 +51,7 @@ export function residentRoutes(auth: AuthService) {
   const router = Router();
   for (const route of definitions) {
     router[route.method](route.path, async (req, res) => {
+      await connect();
       if (route.body && !req.is('application/json')) throw new HttpError(415, 'UNSUPPORTED_BODY', 'Content-Type must be application/json');
       respond(res, await route.run(req, await auth.authenticate(req.get('authorization'))));
     });

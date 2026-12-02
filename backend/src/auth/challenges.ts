@@ -1,9 +1,9 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import type Redis from 'ioredis';
+import type { Redis } from 'ioredis';
 import { parsePhoneNumber } from 'libphonenumber-js/max';
-import type { Config } from '../config';
-import { HttpError } from '../http';
-import type { OtpProvider } from './delivery';
+import type { Config } from '../config.js';
+import { HttpError } from '../http.js';
+import type { OtpProvider } from './delivery.js';
 
 const increment = `
 local total = redis.call('INCR', KEYS[1])

@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
-import { Session, User } from './models';
-import type { Claims } from './tokens';
+import { Session, User } from './models.js';
+import type { Claims } from './tokens.js';
 
 export const findActiveUser = (claims: Claims) => User.findOne({
   _id: claims.sub, authVersion: claims.v, status: 'active',

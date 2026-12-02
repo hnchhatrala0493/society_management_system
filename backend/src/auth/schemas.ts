@@ -1,6 +1,6 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { z } from 'zod';
-import { HttpError } from '../http';
+import { HttpError } from '../http.js';
 
 export const challengeId = z.uuid();
 export const objectId = z.string().regex(/^[a-f0-9]{24}$/);

@@ -1,17 +1,32 @@
 const request = require('supertest');
 const pino = require('pino');
-const { createApp } = require('../dist/app');
-const { sign, verify } = require('../dist/auth/tokens');
-const { generateOtp } = require('../dist/auth/challenges');
-const { normalizeMobile } = require('../dist/auth/schemas');
-const { codeDelivery } = require('../dist/auth/delivery');
+const { default: vercelApp, createApp } = require('../dist/app.js');
+const { loadConfig } = require('../dist/config.js');
+const { sign, verify } = require('../dist/auth/tokens.js');
+const { generateOtp } = require('../dist/auth/challenges.js');
+const { normalizeMobile } = require('../dist/auth/schemas.js');
+const { codeDelivery } = require('../dist/auth/delivery.js');
 const { testConfig } = require('./environment.cjs');
 const postman = require('../docs/postman/MyEgate.postman_collection.json');
 
 const config = testConfig();
 const app = createApp(config, { eval: async () => 1 }, { mode: 'local', send: async () => {} }, async () => false, pino({ level: 'silent' }));
 
+test('the Vercel entry point is an Express app and production rejects the mock OTP provider', () => {
+  expect(typeof vercelApp).toBe('function');
+  expect(typeof vercelApp.listen).toBe('function');
+  expect(() => loadConfig({
+    VERCEL: '1', NODE_ENV: 'test', OTP_PROVIDER: 'mock',
+    MONGODB_URI: 'mongodb://127.0.0.1/myegate_test', REDIS_URL: 'redis://127.0.0.1',
+    JWT_ACCESS_SECRET: 'a'.repeat(32), JWT_REFRESH_SECRET: 'r'.repeat(32),
+    AUTH_HASH_SECRET: 'h'.repeat(32), OTP_HMAC_SECRET: 'o'.repeat(32),
+  })).toThrow('Invalid environment settings: OTP_PROVIDER');
+});
+
 test('health, readiness, request IDs and browser CORS use the configured contract', async () => {
+  for (const path of ['/', '/api/health']) {
+    await request(app).get(path).expect('Cache-Control', 'no-store').expect(200);
+  }
   const healthy = await request(app).get('/api/v1/health').set('Origin', 'https://myegate.example').expect(200);
   expect(healthy.headers['access-control-allow-origin']).toBe('https://myegate.example');
   expect(healthy.headers['x-content-type-options']).toBe('nosniff');

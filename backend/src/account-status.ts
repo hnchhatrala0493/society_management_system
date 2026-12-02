@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 import pino from 'pino';
 import { z } from 'zod';
-import { User } from './auth/models';
-import { loadConfig } from './config';
+import { User } from './auth/models.js';
+import { loadConfig } from './config.js';
 
 const args = z.tuple([
   z.string().regex(/^[a-f0-9]{24}$/),

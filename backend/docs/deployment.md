@@ -9,3 +9,13 @@ Set the four independently generated secrets and configure the selected OTP prov
 Enable encrypted MongoDB snapshots or point-in-time restore with a defined RPO and RTO. Practice restoring to a separate environment. Restored data may contain previously revoked sessions or legacy credential fields from a pre-migration snapshot. Consult the mobile authentication migration guide when restoring such a snapshot. Before exposing a restored system, rotate JWT, refresh digest and OTP HMAC secrets, clear restored auth challenge state using a fresh dedicated Redis instance, and review account changes after the restore point. Use separate provider credentials for staging, and restrict network access to restores that contain real account data.
 
 Phase 1 local data services listen on loopback.
+
+## Vercel
+
+Set Framework Preset to **Express**, Root Directory to `backend`, Node.js Version to **24.x**, Build Command to `npm run build`, and Install Command to `npm ci`. Leave the Output Directory override disabled. Vercel discovers the default Express export in `src/app.ts`. For local and container runs, the compiled listener is `dist/serve.js`.
+
+Set `MONGODB_URI`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `AUTH_HASH_SECRET`, `OTP_HMAC_SECRET`, and `OTP_PROVIDER` in Production. For `msg91`, add `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID`. For `twilio-verify`, add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID`. Set `CORS_ORIGINS` to the comma-separated HTTPS origins of the production web clients. Vercel runs the API in production mode and defaults to one trusted proxy hop. Use independent credentials and data services for preview deployments.
+
+Use a MongoDB database and Redis TCP endpoint reachable from the Vercel function. Allow the function to create the app's MongoDB indexes. If upgrading data created before mobile authentication, follow the [migration guide](mobile-auth-migration.md) before routing production traffic.
+
+After deploying, check that `GET /api/health` returns HTTP 200 on the production domain. Check `GET /api/v1/ready` for MongoDB and Redis connectivity, then test OTP with an approved recipient and verify a protected endpoint using that session.

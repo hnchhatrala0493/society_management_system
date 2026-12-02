@@ -1,8 +1,8 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import type { Config } from '../config';
-import { unauthorized } from '../http';
+import type { Config } from '../config.js';
+import { unauthorized } from '../http.js';
 
 const objectId = z.string().regex(/^[a-f0-9]{24}$/);
 const claimsSchema = z.object({ sub: objectId, sid: objectId, v: z.number().int().nonnegative() });

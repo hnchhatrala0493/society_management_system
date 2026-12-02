@@ -5,10 +5,10 @@ const mongoose = require('mongoose');
 const Redis = require('ioredis');
 const pino = require('pino');
 const request = require('supertest');
-const { createApp } = require('../dist/app');
-const { Session, User } = require('../dist/auth/models');
-const { Society, Block, Flat, SocietyMembership, Notice, NoticeRead, Notification, Visitor, Delivery, MaintenanceRequest, residentModels } = require('../dist/resident/models');
-const { assertMobileSchemaReady, prepareMobileSchema, purgeLegacySecrets } = require('../dist/mobile-migration');
+const { createApp } = require('../dist/app.js');
+const { Session, User } = require('../dist/auth/models.js');
+const { Society, Block, Flat, SocietyMembership, Notice, NoticeRead, Notification, Visitor, Delivery, MaintenanceRequest, residentModels } = require('../dist/resident/models.js');
+const { assertMobileSchemaReady, prepareMobileSchema, purgeLegacySecrets } = require('../dist/mobile-migration.js');
 const { testConfig } = require('./environment.cjs');
 
 const enabled = Boolean(process.env.TEST_MONGODB_URI && process.env.TEST_REDIS_URL);

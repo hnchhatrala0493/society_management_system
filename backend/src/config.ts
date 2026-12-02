@@ -57,7 +57,11 @@ const schema = z.object({
 });
 export type Config = z.infer<typeof schema>;
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const result = schema.safeParse(env);
+  const result = schema.safeParse(env.VERCEL === '1' ? {
+    ...env,
+    NODE_ENV: 'production',
+    TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? '1',
+  } : env);
   if (!result.success) {
     throw new Error('Invalid environment settings: ' + [...new Set(result.error.issues.map(issue => issue.path.join('.')))].join(', '));
   }

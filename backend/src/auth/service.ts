@@ -1,13 +1,13 @@
 import { parsePhoneNumber } from 'libphonenumber-js/max';
 import type { z } from 'zod';
-import type { Config } from '../config';
-import { unauthorized } from '../http';
-import type { Challenges } from './challenges';
-import { Session, User } from './models';
-import { findActiveUser, liveSession, liveSessions, revokeSession, sessionId } from './repository';
-import type { schemas } from './schemas';
-import { digest, sign, verify, type Claims } from './tokens';
-import { membershipContext, type Identity } from '../resident/service';
+import type { Config } from '../config.js';
+import { unauthorized } from '../http.js';
+import type { Challenges } from './challenges.js';
+import { Session, User } from './models.js';
+import { findActiveUser, liveSession, liveSessions, revokeSession, sessionId } from './repository.js';
+import type { schemas } from './schemas.js';
+import { digest, sign, verify, type Claims } from './tokens.js';
+import { membershipContext, type Identity } from '../resident/service.js';
 
 function accountView(user: { id: string; fullName?: string | null; mobileNumber: string; profileCompleted: boolean }) {
   return {

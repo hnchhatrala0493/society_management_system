@@ -14,4 +14,4 @@ COPY --from=build --chown=node:node /app/dist ./dist
 USER node
 EXPOSE 5000
 HEALTHCHECK --interval=15s --timeout=3s CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/api/v1/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
-CMD ["node", "dist/server.js"]
+CMD ["node", "dist/serve.js"]
