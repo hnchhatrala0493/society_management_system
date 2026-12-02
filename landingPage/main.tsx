@@ -20,7 +20,7 @@ import { configAsset, loadPlatform, PlatformConfig, usePlatform, type LandingCon
 const BrochureForm = lazy(() => import('./brochure-form'));
 const DemoForm = lazy(() => import('./demo-form'));
 const siteName = 'MyEgate';
-const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5173';
+const adminUrl = import.meta.env.VITE_ADMIN_URL || 'https://societyadministrator.vercel.app/';
 const routes = [
   ['/', 'Home'], ['/features', 'Features'], ['/solutions', 'Solutions'], ['/ai-assistant', 'AI Assistant'], ['/pricing', 'Pricing'], ['/about', 'About Us'],
 ] as const;

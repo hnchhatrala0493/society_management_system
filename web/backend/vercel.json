@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "installCommand": "npm ci --include=dev && npm ci --include=dev --prefix ../../backend",
+  "buildCommand": "npm run build"
+}
