@@ -8,12 +8,14 @@ import { residentModels } from './resident/models.js';
 
 export function createDataServices(config: Config, logger: Logger) {
   mongoose.set('bufferCommands', false);
-  mongoose.connection.on('error', () => logger.error('MongoDB connection error'));
   const redis = new Redis(config.REDIS_URL, {
     lazyConnect: true, connectTimeout: 5000, commandTimeout: 3000,
     maxRetriesPerRequest: 1, enableOfflineQueue: false, retryStrategy: () => null,
   });
-  redis.on('error', () => logger.error('Redis connection error'));
+  const report = (service: 'mongodb' | 'redis', phase: string) =>
+    logger.error({ service, phase }, 'Data dependency unavailable');
+  mongoose.connection.on('error', () => report('mongodb', 'connection'));
+  redis.on('error', () => report('redis', 'connection'));
 
   let mongo: Promise<unknown> | undefined;
   let redisConnection: Promise<unknown> | undefined;
@@ -21,24 +23,43 @@ export function createDataServices(config: Config, logger: Logger) {
   async function connect() {
     // After the initial connection, the MongoDB driver handles reconnection.
     mongo ??= (async () => {
-      await mongoose.connect(config.MONGODB_URI, {
-        serverSelectionTimeoutMS: 5000, autoIndex: false, minPoolSize: 0, maxPoolSize: 10,
-      });
-      await assertMobileSchemaReady();
-      await Promise.all([User, Session, Device, ...residentModels].map(model => model.createIndexes()));
+      if (mongoose.connection.readyState !== 1) {
+        try {
+          await mongoose.connect(config.MONGODB_URI, {
+            serverSelectionTimeoutMS: 5000, autoIndex: false, minPoolSize: 0, maxPoolSize: 10,
+          });
+        } catch (error) {
+          report('mongodb', 'connect');
+          throw error;
+        }
+      }
+      try {
+        await assertMobileSchemaReady();
+        await Promise.all([User, Session, Device, ...residentModels].map(model => model.createIndexes()));
+      } catch (error) {
+        const migrationRequired = error instanceof Error && error.message === 'User data requires the mobile authentication migration';
+        report('mongodb', migrationRequired ? 'mobile_schema_migration_required' : 'schema_initialization');
+        throw error;
+      }
     })().catch(error => {
       mongo = undefined;
       throw error;
     });
     if (redis.status !== 'ready') {
       redisConnection ??= redis.connect().catch(error => {
+        report('redis', 'connect');
         redis.disconnect();
         throw error;
       }).finally(() => { redisConnection = undefined; });
     }
     await Promise.all([mongo, redisConnection]);
-    if (mongoose.connection.readyState !== 1 || redis.status !== 'ready') {
-      throw new Error('Data services are unavailable');
+    if (mongoose.connection.readyState !== 1) {
+      report('mongodb', 'connection_state');
+      throw new Error('MongoDB connection is unavailable');
+    }
+    if (redis.status !== 'ready') {
+      report('redis', 'connection_state');
+      throw new Error('Redis connection is unavailable');
     }
   }
 
@@ -46,9 +67,14 @@ export function createDataServices(config: Config, logger: Logger) {
     try {
       await connect();
       const db = mongoose.connection.db;
-      if (!db) return false;
-      await Promise.all([db.command({ ping: 1 }, { timeoutMS: 2000 }), redis.ping()]);
-      return true;
+      const [mongoPing, redisPing] = await Promise.allSettled([
+        db?.command({ ping: 1 }, { timeoutMS: 2000 }), redis.ping(),
+      ]);
+      const mongoReady = mongoPing.status === 'fulfilled' && mongoPing.value?.ok === 1;
+      const redisReady = redisPing.status === 'fulfilled' && redisPing.value === 'PONG';
+      if (!mongoReady) report('mongodb', 'ping');
+      if (!redisReady) report('redis', 'ping');
+      return mongoReady && redisReady;
     } catch {
       return false;
     }

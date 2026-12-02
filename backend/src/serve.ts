@@ -1,7 +1,7 @@
 import pino from 'pino';
 import { createApp } from './app.js';
 import { codeDelivery } from './auth/delivery.js';
-import { loadConfig } from './config.js';
+import { ConfigurationError, loadConfig } from './config.js';
 import { createDataServices } from './data-services.js';
 
 const logger = pino();
@@ -31,7 +31,10 @@ async function main() {
 }
 
 void main().catch(error => {
-  const message = error instanceof Error && (error.message.startsWith('Invalid environment settings:') || error.message === 'User data requires the mobile authentication migration') ? error.message : 'Backend startup failed';
-  logger.fatal(message);
+  if (error instanceof ConfigurationError) {
+    logger.fatal({ settings: error.settings }, 'Environment validation failed');
+  } else {
+    logger.fatal('Backend startup failed');
+  }
   process.exitCode = 1;
 });

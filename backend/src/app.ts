@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import cors from 'cors';
-import express, { type ErrorRequestHandler, type Response } from 'express';
+import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import type { Redis } from 'ioredis';
 import pino from 'pino';
 import swagger from 'swagger-ui-express';
@@ -8,7 +8,7 @@ import { Challenges } from './auth/challenges.js';
 import { codeDelivery, type OtpProvider } from './auth/delivery.js';
 import { authRoutes } from './auth/routes.js';
 import { AuthService } from './auth/service.js';
-import { loadConfig, type Config } from './config.js';
+import { ConfigurationError, isProduction, loadConfig, type Config } from './config.js';
 import { createDataServices } from './data-services.js';
 import { errorResponse, HttpError, respond } from './http.js';
 import { openApi } from './openapi.js';
@@ -43,6 +43,12 @@ function securityHeaders(res: Response, production: boolean, docs = false) {
   if (production) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 }
 
+const healthPaths = ['/', '/api/health', '/api/v1/health'];
+const liveness: RequestHandler = (_, res) => {
+  res.set('Cache-Control', 'no-store');
+  respond(res, { status: 'ok' });
+};
+
 export function createApp(config: Config, redis: Redis, provider: OtpProvider, ready: () => Promise<boolean>, logger = pino(), connect?: () => Promise<void>) {
   const app = express();
   app.disable('x-powered-by');
@@ -76,10 +82,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   const ensureDataServices = async () => {
     try {
       await connect?.();
-    } catch (error) {
-      if (error instanceof Error && error.message === 'User data requires the mobile authentication migration') {
-        logger.error(error.message);
-      }
+    } catch {
       throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
     }
   };
@@ -89,10 +92,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
     ...auth.definitions.map(route => ({ ...route, path: '/auth' + route.path })),
     ...resident.definitions.map(route => ({ ...route, authenticated: true })),
   ]);
-  app.get(['/', '/api/health', '/api/v1/health'], (_, res) => {
-    res.set('Cache-Control', 'no-store');
-    respond(res, { status: 'ok' });
-  });
+  app.get(healthPaths, liveness);
   app.get('/api/v1/ready', async (_, res) => {
     if (!await ready()) throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
     respond(res, { status: 'ready' });
@@ -120,27 +120,41 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
 const app = express();
 app.disable('x-powered-by');
 const logger = pino();
-let application: ReturnType<typeof createApp> | undefined;
+let initialization: ReturnType<typeof initialize> | undefined;
+
+function initialize() {
+  try {
+    const config = loadConfig(process.env);
+    const services = createDataServices(config, logger);
+    return { application: createApp(config, services.redis, codeDelivery(config), services.ready, logger, services.connect) };
+  } catch (error) {
+    if (error instanceof ConfigurationError) {
+      logger.error({ settings: error.settings }, 'Environment validation failed');
+      return { failure: { code: 'CONFIGURATION_UNAVAILABLE', message: 'Service configuration is unavailable' } };
+    }
+    logger.error('Application initialization failed');
+    return { failure: { code: 'INITIALIZATION_FAILED', message: 'Application initialization failed' } };
+  }
+}
+
+const unavailable = express.Router();
+unavailable.get(healthPaths, liveness);
+unavailable.use((_, res) => {
+  if (!initialization?.failure) return;
+  res.set('Cache-Control', 'no-store').status(503).json({
+    success: false, message: initialization.failure.message,
+    error: { code: initialization.failure.code, details: [] },
+  });
+});
 
 app.use((req, res, next) => {
-  if (!application) {
-    try {
-      const config = loadConfig(process.env);
-      const services = createDataServices(config, logger);
-      application = createApp(config, services.redis, codeDelivery(config), services.ready, logger, services.connect);
-    } catch (error) {
-      const message = error instanceof Error && error.message.startsWith('Invalid environment settings:')
-        ? error.message : 'Application initialization failed';
-      logger.error(message);
-      securityHeaders(res, process.env.VERCEL === '1' || process.env.NODE_ENV === 'production');
-      res.set('Cache-Control', 'no-store').status(503).json({
-        success: false, message: 'Service configuration is unavailable',
-        error: { code: 'NOT_READY', details: [] },
-      });
-      return;
-    }
+  initialization ??= initialize();
+  if (initialization.application) {
+    initialization.application(req, res, next);
+    return;
   }
-  application(req, res, next);
+  securityHeaders(res, isProduction(process.env));
+  unavailable(req, res, next);
 });
 
 export default app;

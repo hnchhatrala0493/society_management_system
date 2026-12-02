@@ -14,8 +14,8 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.enum(['127.0.0.1', '0.0.0.0', '::1', '::']).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
-  MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\//),
-  REDIS_URL: z.string().regex(/^rediss?:\/\//),
+  MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/[^\s/]+/),
+  REDIS_URL: z.url({ protocol: /^rediss?$/, hostname: /.+/ }),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
   AUTH_HASH_SECRET: z.string().min(32),
@@ -42,10 +42,14 @@ const schema = z.object({
   if (new Set([value.JWT_ACCESS_SECRET, value.JWT_REFRESH_SECRET, value.AUTH_HASH_SECRET, value.OTP_HMAC_SECRET]).size !== 4) {
     issue('OTP_HMAC_SECRET', 'Use independent secrets');
   }
-  if (value.OTP_PROVIDER === 'msg91' && !(value.MSG91_AUTH_KEY && value.MSG91_TEMPLATE_ID)) issue('MSG91_AUTH_KEY', 'Configure MSG91 credentials and template');
-  if (value.OTP_PROVIDER === 'twilio-verify' && !(/^AC[\da-f]{32}$/i.test(value.TWILIO_ACCOUNT_SID ?? '') &&
-      /^VA[\da-f]{32}$/i.test(value.TWILIO_VERIFY_SERVICE_SID ?? '') && value.TWILIO_AUTH_TOKEN)) {
-    issue('TWILIO_ACCOUNT_SID', 'Configure Twilio Verify credentials and service');
+  if (value.OTP_PROVIDER === 'msg91') {
+    if (!value.MSG91_AUTH_KEY?.trim()) issue('MSG91_AUTH_KEY', 'Configure MSG91 auth key');
+    if (!value.MSG91_TEMPLATE_ID?.trim()) issue('MSG91_TEMPLATE_ID', 'Configure MSG91 template');
+  }
+  if (value.OTP_PROVIDER === 'twilio-verify') {
+    if (!/^AC[\da-f]{32}$/i.test(value.TWILIO_ACCOUNT_SID ?? '')) issue('TWILIO_ACCOUNT_SID', 'Configure Twilio account SID');
+    if (!/^VA[\da-f]{32}$/i.test(value.TWILIO_VERIFY_SERVICE_SID ?? '')) issue('TWILIO_VERIFY_SERVICE_SID', 'Configure Twilio Verify service SID');
+    if (!value.TWILIO_AUTH_TOKEN?.trim()) issue('TWILIO_AUTH_TOKEN', 'Configure Twilio auth token');
   }
   if (value.OTP_PROVIDER === 'mock' && (value.NODE_ENV === 'production' ||
       (value.NODE_ENV === 'development' && value.HOST !== '127.0.0.1' && value.HOST !== '::1'))) {
@@ -56,14 +60,28 @@ const schema = z.object({
   }
 });
 export type Config = z.infer<typeof schema>;
+export class ConfigurationError extends Error {
+  constructor(readonly settings: { name: string; reason: 'missing' | 'invalid' }[]) {
+    super('Invalid environment settings: ' + settings.map(setting => setting.name).join(', '));
+  }
+}
+
+export function isProduction(env: NodeJS.ProcessEnv) {
+  return env.VERCEL === '1' || env.NODE_ENV === 'production';
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const result = schema.safeParse(env.VERCEL === '1' ? {
+  const settings = env.VERCEL === '1' ? {
     ...env,
     NODE_ENV: 'production',
     TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? '1',
-  } : env);
+  } : env;
+  const result = schema.safeParse(settings);
   if (!result.success) {
-    throw new Error('Invalid environment settings: ' + [...new Set(result.error.issues.map(issue => issue.path.join('.')))].join(', '));
+    const names = new Set(result.error.issues.map(issue => String(issue.path[0])));
+    throw new ConfigurationError([...names].map(name => ({
+      name, reason: settings[name]?.trim() ? 'invalid' : 'missing',
+    })));
   }
   return result.data;
 }
