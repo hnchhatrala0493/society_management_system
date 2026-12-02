@@ -1,0 +1,116 @@
+const request = require('supertest');
+const pino = require('pino');
+const { createApp } = require('../dist/app');
+const { sign, verify } = require('../dist/auth/tokens');
+const { generateOtp } = require('../dist/auth/challenges');
+const { normalizeMobile } = require('../dist/auth/schemas');
+const { codeDelivery } = require('../dist/auth/delivery');
+const { testConfig } = require('./environment.cjs');
+const postman = require('../docs/postman/MyEgate.postman_collection.json');
+
+const config = testConfig();
+const app = createApp(config, { eval: async () => 1 }, { mode: 'local', send: async () => {} }, async () => false, pino({ level: 'silent' }));
+
+test('health, readiness, request IDs and browser CORS use the configured contract', async () => {
+  const healthy = await request(app).get('/api/v1/health').set('Origin', 'https://myegate.example').expect(200);
+  expect(healthy.headers['access-control-allow-origin']).toBe('https://myegate.example');
+  expect(healthy.headers['x-content-type-options']).toBe('nosniff');
+  expect(healthy.headers['cache-control']).toBe('no-store');
+  const unavailable = await request(app).get('/api/v1/ready').set('Origin', 'https://untrusted.example').expect(503);
+  expect(unavailable.headers['access-control-allow-origin']).toBeUndefined();
+  expect(unavailable.body.error.code).toBe('NOT_READY');
+  expect(unavailable.body.requestId).toBe(unavailable.headers['x-request-id']);
+});
+
+test('OTP request input rejects injected objects, retired fields, malformed JSON and oversized payloads', async () => {
+  const path = '/api/v1/auth/otp/send';
+  await request(app).post(path).send({ countryCode: '+91', mobileNumber: { $ne: null } }).expect(400);
+  await request(app).post(path).send({ countryCode: '+91', mobileNumber: '9876543210', password: 'legacy' }).expect(400);
+  await request(app).post(path).send({ countryCode: '+91', mobileNumber: '1234567890' }).expect(400);
+  await request(app).post(path).type('json').send('{').expect(400);
+  await request(app).post(path).send({ mobileNumber: 'a'.repeat(17000) }).expect(413);
+  await request(app).post(path).type('text').send('abc').expect(415);
+});
+
+test('retired auth endpoints are absent and account endpoints require bearer authentication', async () => {
+  for (const path of ['register', 'login', 'forgot-password', 'reset-password', 'change-password', 'registration-otp', 'email-otp', 'verify-email']) {
+    await request(app).post('/api/v1/auth/' + path).send({}).expect(404);
+  }
+  await request(app).get('/api/v1/auth/me').expect(401);
+  await request(app).delete('/api/v1/auth/sessions/' + '1'.repeat(24)).expect(401);
+});
+
+test('OpenAPI and Postman document the same operations and bearer requirements', async () => {
+  const response = await request(app).get('/api/openapi.json').expect(200);
+  const paths = response.body.paths;
+  const operations = Object.entries(paths).flatMap(([path, definitions]) => Object.keys(definitions).map(method => method.toUpperCase() + ' ' + path));
+  const requests = postman.item.map(item => item.request.method + ' /' + item.request.url.path.join('/').replace(/\{\{(?:targetSessionId|flatId)\}\}/, '{id}'));
+  expect(requests.sort()).toEqual(operations.sort());
+  expect(paths['/auth/otp/send'].post.security).toEqual([]);
+  expect(paths['/auth/sessions/{id}'].delete.security).toEqual([{ bearerAuth: [] }]);
+  await request(app).get('/api/docs/').expect(200);
+});
+
+test('OTP generation produces six decimal digits and mobile input normalizes to E.164', () => {
+  for (let index = 0; index < 30; index++) expect(generateOtp()).toMatch(/^\d{6}$/);
+  expect(normalizeMobile({ countryCode: '+91', mobileNumber: '98765 43210' })).toBe('+919876543210');
+  expect(() => normalizeMobile({ countryCode: '+44', mobileNumber: '2079460018' })).toThrow('valid mobile');
+});
+
+test('JWTs distinguish purpose, enforce expiry, and require independent keys', () => {
+  const claims = { sub: '1'.repeat(24), sid: '2'.repeat(24), v: 0 };
+  const token = sign(config, 'access', claims, 60);
+  expect(verify(config, 'access', token)).toEqual(claims);
+  expect(() => verify(config, 'refresh', token)).toThrow();
+  expect(() => verify(config, 'access', sign(config, 'access', claims, -1))).toThrow();
+  expect(() => testConfig({ OTP_HMAC_SECRET: 'r'.repeat(32) })).toThrow('OTP_HMAC_SECRET');
+  expect(config.JWT_ACCESS_EXPIRES_IN).toBe(900);
+});
+
+test('selected provider requires its credentials and mock is restricted to local development or test', () => {
+  expect(() => testConfig({ NODE_ENV: 'production' })).toThrow('OTP_PROVIDER');
+  expect(() => testConfig({ NODE_ENV: 'development', HOST: '0.0.0.0' })).toThrow('OTP_PROVIDER');
+  expect(() => testConfig({ OTP_PROVIDER: 'msg91' })).toThrow('MSG91_AUTH_KEY');
+  expect(() => testConfig({ OTP_PROVIDER: 'twilio-verify' })).toThrow('TWILIO_ACCOUNT_SID');
+  expect(codeDelivery(config).mode).toBe('local');
+});
+
+test('MSG91 adapter sends the chosen template variable and refuses unsuccessful provider responses', async () => {
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  try {
+    const provider = codeDelivery(testConfig({ OTP_PROVIDER: 'msg91', MSG91_AUTH_KEY: 'test-key', MSG91_TEMPLATE_ID: 'test-template' }));
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ type: 'success' })));
+    await provider.send('+919876543210', '012345');
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('https://control.msg91.com/api/v5/flow');
+    expect(JSON.parse(init.body)).toEqual({ template_id: 'test-template', recipients: [{ mobiles: '919876543210', OTP: '012345' }] });
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ type: 'error' })));
+    await expect(provider.send('+919876543210', '012345')).rejects.toMatchObject({ status: 503 });
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+test('Twilio adapter uses the provider SID for checks and cancels an earlier verification', async () => {
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  const sid = 'VE' + '1'.repeat(32);
+  try {
+    const provider = codeDelivery(testConfig({
+      OTP_PROVIDER: 'twilio-verify', TWILIO_ACCOUNT_SID: 'AC' + '2'.repeat(32),
+      TWILIO_VERIFY_SERVICE_SID: 'VA' + '3'.repeat(32), TWILIO_AUTH_TOKEN: 'test-secret',
+    }));
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ sid, status: 'pending' })));
+    await expect(provider.start('+919876543210')).resolves.toBe(sid);
+    expect(fetch.mock.calls[0][1].body.get('To')).toBe('+919876543210');
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ status: 'approved' })));
+    await expect(provider.verify(sid, '012345')).resolves.toBe(true);
+    expect(fetch.mock.calls[1][1].body.get('VerificationSid')).toBe(sid);
+    fetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await expect(provider.verify(sid, '012345')).resolves.toBe(false);
+    fetch.mockResolvedValueOnce(new Response(null, { status: 200 }));
+    await provider.cancel(sid);
+    expect(fetch.mock.calls[3][1].body.get('Status')).toBe('canceled');
+  } finally {
+    fetch.mockRestore();
+  }
+});

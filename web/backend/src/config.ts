@@ -1,0 +1,62 @@
+import { loadConfig } from '../../../backend/src/config';
+import { devPortalAccounts } from './dev-accounts';
+
+export class PortalConfigurationError extends Error {}
+export type DevLoginConfig = { otp: string; mobiles: ReadonlySet<string> };
+
+export function loadPortalConfig(env: NodeJS.ProcessEnv) {
+  try {
+    const config = loadConfig({ ...env, PORT: env.PORT ?? '5001' });
+    if (!config.CORS_ORIGINS.length) throw new PortalConfigurationError('CORS_ORIGINS must include the portal origin');
+    if (env.PORTAL_FIXED_DEV_OTP === '1') throw new PortalConfigurationError('Replace PORTAL_FIXED_DEV_OTP with ENABLE_DEV_LOGIN and the seeded account allowlist');
+    let devLogin: DevLoginConfig | undefined;
+    if (env.ENABLE_DEV_LOGIN === 'true') {
+      if (env.NODE_ENV !== 'development' || !canUseDevLogin(config)) throw new PortalConfigurationError('ENABLE_DEV_LOGIN requires development mode, a loopback listener, the mock provider and dedicated loopback data services');
+      const otp = env.DEV_LOGIN_OTP ?? '';
+      const mobiles = new Set((env.DEV_LOGIN_ALLOWED_MOBILES ?? '').split(',').map(value => value.trim()));
+      if (!/^\d{6}$/.test(otp) || [...mobiles].some(mobile => !devPortalAccounts.some(account => account.mobileNumber === mobile))) {
+        throw new PortalConfigurationError('Configure a six-digit DEV_LOGIN_OTP and an allowlist containing only the seeded development administrators');
+      }
+      devLogin = { otp, mobiles };
+    }
+    const platformAdminIds = env.PORTAL_PLATFORM_ADMIN_IDS;
+    if (platformAdminIds && platformAdminIds.split(',').some(id => !/^[a-f0-9]{24}$/.test(id.trim()))) {
+      throw new PortalConfigurationError('PORTAL_PLATFORM_ADMIN_IDS must contain User ObjectIds');
+    }
+    if (devLogin && platformAdminIds?.split(',').some(id => devPortalAccounts.some(account => account.id === id.trim()))) {
+      throw new PortalConfigurationError('Seeded development administrator roles must come from MongoDB');
+    }
+    const invitationTemplateId = env.PORTAL_MSG91_INVITATION_TEMPLATE_ID;
+    if (invitationTemplateId && (!config.MSG91_AUTH_KEY || !/^[a-zA-Z0-9_-]{1,100}$/.test(invitationTemplateId))) {
+      throw new PortalConfigurationError('Invitation delivery requires a valid MSG91 template ID and MSG91_AUTH_KEY');
+    }
+    const demoOrigin = env.DEMO_LANDING_ORIGIN || undefined;
+    if (demoOrigin && (new URL(demoOrigin).origin !== demoOrigin ||
+      !(demoOrigin.startsWith('https://') || (config.NODE_ENV === 'development' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(demoOrigin))))) {
+      throw new PortalConfigurationError('DEMO_LANDING_ORIGIN must be the exact HTTPS landing origin');
+    }
+    return { ...config, devLogin, platformAdminIds, invitationTemplateId, demoOrigin };
+  } catch (error) {
+    if (error instanceof PortalConfigurationError) throw error;
+    const message = error instanceof Error && error.message.startsWith('Invalid environment settings:')
+      ? error.message : 'Invalid portal configuration';
+    throw new PortalConfigurationError(message);
+  }
+}
+
+export function canUseDevLogin(config: ReturnType<typeof loadConfig>) {
+  if (config.NODE_ENV !== 'development' || config.OTP_PROVIDER !== 'mock' || config.TRUST_PROXY_HOPS || !['127.0.0.1', '::1'].includes(config.HOST)) return false;
+  try {
+    const mongo = new URL(config.MONGODB_URI);
+    const redis = new URL(config.REDIS_URL);
+    const loopback = ['localhost', '127.0.0.1', '[::1]'];
+    return mongo.protocol === 'mongodb:' && loopback.includes(mongo.hostname) && mongo.pathname === '/myegate_admin_dev'
+      && !mongo.search && loopback.includes(redis.hostname) &&
+      config.CORS_ORIGINS.every(origin => {
+        const url = new URL(origin);
+        return ['http:', 'https:'].includes(url.protocol) && loopback.includes(url.hostname) && url.origin === origin;
+      });
+  } catch {
+    return false;
+  }
+}

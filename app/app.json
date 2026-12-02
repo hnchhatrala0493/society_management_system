@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "MyEgate",
+    "slug": "react-native-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/branding/app-icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#EEF4FF",
+        "foregroundImage": "./assets/branding/adaptive-icon.png",
+        "monochromeImage": "./assets/branding/adaptive-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow MyEgate to select a visitor photo.",
+          "cameraPermission": "Allow MyEgate to take a visitor photo when you choose Capture Photo.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow MyEgate to scan entry codes or take a visitor photo when requested.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#148AFA",
+          "image": "./assets/splash/native-splash-logo.png",
+          "imageWidth": 116
+        }
+      ],
+      "expo-image",
+      "expo-secure-store"
+    ],
+    "scheme": "visitpro"
+  }
+}

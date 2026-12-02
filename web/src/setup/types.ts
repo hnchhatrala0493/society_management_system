@@ -1,0 +1,17 @@
+export type Values = Record<string, string | number | boolean | undefined>;
+export type BlockPlan = { code: string; name: string; floors: number; flatsPerFloor: number; flatType?: string; basementFloors?: number; lifts?: number; numbering: 'COMPACT' | 'DASHED' };
+export type Committee = { phone: string; position: string };
+export type Contact = { name: string; phone: string };
+export type Draft = { wizardStep?: number;
+  basic?: Values; address?: Values; contact?: Values; infrastructure?: { blocks?: BlockPlan[]; entryGates?: number; exitGates?: number; parkingSlots?: number; visitorParking?: number };
+  management?: { committee?: Committee[]; officeContact?: string; workingHours?: string };
+  security?: { amenities?: string[]; emergencyContacts?: Contact[]; visitorApproval?: boolean; qrPasses?: boolean; deliveryApproval?: boolean; dailyHelp?: boolean; sos?: boolean; securityContact?: string };
+  billing?: Values; branding?: Values; modules?: Record<string, boolean>;
+};
+export type Summary = { blocks: number; flats: number; occupied: number; vacant: number; residents: number; owners: number; tenants: number; administrators: number };
+export type SocietyRow = { id: string; name: string; code: string; status: string; city: string | null; address: string | null;
+  area: string | null; state: string | null; postalCode: string | null; createdAt: string | null;
+  type: string | null; logo: string | null; cover: string | null; administrator: string | null; summary: Summary };
+export type Detail = { id: string; name: string; code: string; status: string; version: number; data: Draft; summary: Summary };
+export type Page<T> = { items: T[]; pagination: { page: number; limit: number; total: number } };
+export type Listing = Page<SocietyRow> & { totals: { all: number; active: number; inactive: number; suspended: number; drafts: number; flats: number; residents: number } };

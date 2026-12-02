@@ -1,0 +1,617 @@
+{
+    "info":  {
+                 "name":  "MyEgate Passwordless API",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "item":  [
+                 {
+                     "name":  "GET health",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/health",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "health"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "GET ready",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/ready",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "ready"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "POST auth/otp/send",
+                     "request":  {
+                                     "method":  "POST",
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/otp/send",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "otp",
+                                                              "send"
+                                                          ]
+                                             },
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"countryCode\": \"{{countryCode}}\",\n  \"mobileNumber\": \"{{mobileNumber}}\"\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "if (pm.response.code === 200) {",
+                                                                   "  const data = pm.response.json().data;",
+                                                                   "  if (data.challengeId) pm.environment.set(\u0027challengeId\u0027, data.challengeId);",
+                                                                   "}"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "POST auth/otp/resend",
+                     "request":  {
+                                     "method":  "POST",
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/otp/resend",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "otp",
+                                                              "resend"
+                                                          ]
+                                             },
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"challengeId\": \"{{challengeId}}\"\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "if (pm.response.code === 200) {",
+                                                                   "  const data = pm.response.json().data;",
+                                                                   "  if (data.challengeId) pm.environment.set(\u0027challengeId\u0027, data.challengeId);",
+                                                                   "}"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "POST auth/otp/verify",
+                     "request":  {
+                                     "method":  "POST",
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/otp/verify",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "otp",
+                                                              "verify"
+                                                          ]
+                                             },
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"otp\": \"{{otp}}\",\n  \"device\": {\n    \"deviceId\": \"{{deviceId}}\",\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "if (pm.response.code === 200) {",
+                                                                   "  const data = pm.response.json().data;",
+                                                                   "  if (data.accessToken) pm.environment.set(\u0027accessToken\u0027, data.accessToken);",
+                                                                   "  if (data.refreshToken) pm.environment.set(\u0027refreshToken\u0027, data.refreshToken);",
+                                                                   "  if (data.sessionId) pm.environment.set(\u0027sessionId\u0027, data.sessionId);",
+                                                                   "}"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "POST auth/refresh",
+                     "request":  {
+                                     "method":  "POST",
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/refresh",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "refresh"
+                                                          ]
+                                             },
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "if (pm.response.code === 200) {",
+                                                                   "  const data = pm.response.json().data;",
+                                                                   "  if (data.accessToken) pm.environment.set(\u0027accessToken\u0027, data.accessToken);",
+                                                                   "  if (data.refreshToken) pm.environment.set(\u0027refreshToken\u0027, data.refreshToken);",
+                                                                   "  if (data.sessionId) pm.environment.set(\u0027sessionId\u0027, data.sessionId);",
+                                                                   "}"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "GET auth/me",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/me",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "me"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "GET auth/sessions",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/sessions",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "sessions"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "DELETE auth/sessions/{{targetSessionId}}",
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/sessions/{{targetSessionId}}",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "sessions",
+                                                              "{{targetSessionId}}"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "POST auth/logout",
+                     "request":  {
+                                     "method":  "POST",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/logout",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "logout"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "POST auth/logout-all",
+                     "request":  {
+                                     "method":  "POST",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/logout-all",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "logout-all"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "GET profile",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/profile",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "profile"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "PATCH profile",
+                     "request":  {
+                                     "method":  "PATCH",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/profile",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "profile"
+                                                          ]
+                                             },
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"fullName\": \"Rajesh Kumar Patel\"\n}"
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "GET residents/me",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/residents/me",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "residents",
+                                                              "me"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "GET residents/me/memberships",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/residents/me/memberships",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "residents",
+                                                              "me",
+                                                              "memberships"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "GET flats/{{flatId}}",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/flats/{{flatId}}",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "flats",
+                                                              "{{flatId}}"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "GET dashboard/resident",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/dashboard/resident",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "dashboard",
+                                                              "resident"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "GET notifications/unread-count",
+                     "request":  {
+                                     "method":  "GET",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/notifications/unread-count",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "notifications",
+                                                              "unread-count"
+                                                          ]
+                                             }
+                                 }
+                 },
+                 {
+                     "name":  "POST auth/switch-society",
+                     "request":  {
+                                     "method":  "POST",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/switch-society",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "switch-society"
+                                                          ]
+                                             },
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"societyId\": \"{{societyId}}\"\n}"
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "POST auth/switch-membership",
+                     "request":  {
+                                     "method":  "POST",
+                                     "auth":  {
+                                                  "type":  "bearer",
+                                                  "bearer":  [
+                                                                 {
+                                                                     "key":  "token",
+                                                                     "value":  "{{accessToken}}",
+                                                                     "type":  "string"
+                                                                 }
+                                                             ]
+                                              },
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/auth/switch-membership",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "auth",
+                                                              "switch-membership"
+                                                          ]
+                                             },
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"membershipId\": \"{{membershipId}}\"\n}"
+                                              }
+                                 }
+                 }
+             ]
+}

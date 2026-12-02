@@ -1,0 +1,9 @@
+# Phase 1 security review
+
+- New and returning numbers take the same send path. Verified new accounts receive zero society roles. The server validates and normalizes E.164 mobile numbers and rejects excess request fields.
+- Application-managed OTPs come from Node's cryptographic RNG. Redis keeps a challenge-scoped HMAC, the verification destination, and an attempt counter for the configured five-minute window. The app compares digests in constant time. Redis reserves attempts atomically. Only the request that atomically deletes the live challenge can open a session.
+- Managed verification keeps a provider SID and delegates code checks to Twilio. The per-number issuance lock serializes sends and resends. Replacement deletes the prior local challenge and cancels the prior managed verification. Per-number daily/hourly budgets, cooldowns and endpoint IP quotas apply before sends. Verification additionally limits attempts by device identifier.
+- Refresh tokens are stored as keyed digests and rotate with an atomic conditional update. Reuse invalidates the session. Account status, session lifetime and the account session version are checked on authenticated operations. Legacy sessions without device metadata cannot be reused.
+- API logs omit phone numbers, codes, tokens, request bodies and provider response payloads. The mock adapter is loopback-only in development and disabled in production. Remote OTP provider testing and deployment verification are pending.
+- Use one logical Redis primary with restricted network access, ACLs and TLS for production. The multi-key scripts use this topology. The destination is needed during resend and should be covered by the Redis retention and access policy. Rate limits reset if challenge state is lost.
+- Tenant, flat and gate authorization are subsequent phase boundaries. This is an implementation review. An independent penetration test is pending.

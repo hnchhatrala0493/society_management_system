@@ -1,0 +1,65 @@
+import { Stack } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { AppLoadingScreen } from '../startup/AppLoadingScreen';
+import { hideNativeSplash } from '../startup/nativeSplash';
+import { StartupRoutingContext } from '../startup/routing';
+import { useAppInitialization } from '../startup/useAppInitialization';
+import { color } from '../theme';
+import { VisitProvider, useVisits } from '../visits';
+
+export default function Layout() {
+  return <VisitProvider><StartupRoot /></VisitProvider>;
+}
+
+function StartupRoot() {
+  const { demoSignedIn } = useVisits();
+  const [visible, setVisible] = useState(false);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
+  const visibleFrame = useRef(/** @type {number | null} */ (null));
+  const { state, exiting, canShowRoutes, isMinimumSplashTimeCompleted, isTargetSplashTimeCompleted, retry, setSplashAnimationCompleted } = useAppInitialization(demoSignedIn, visible);
+
+  const onSplashLayout = useCallback(() => {
+    if (visible || visibleFrame.current !== null) return;
+    visibleFrame.current = requestAnimationFrame(() => {
+      hideNativeSplash();
+      setVisible(true);
+      visibleFrame.current = null;
+    });
+  }, [visible]);
+
+  useEffect(() => () => {
+    if (visibleFrame.current !== null) cancelAnimationFrame(visibleFrame.current);
+  }, []);
+
+  const onSplashExit = useCallback(() => setSplashAnimationCompleted(true), [setSplashAnimationCompleted]);
+  const destination = state.status === 'ready' ? state.destination : 'welcome';
+
+  return <StartupRoutingContext.Provider value={{
+    destination: onboardingCompleted ? '/login' : destination,
+    markOnboardingComplete: () => setOnboardingCompleted(true),
+  }}>
+    <View style={styles.root}>
+      <Stack
+        screenLayout={({ children }) => canShowRoutes ? children : <View style={styles.root} />}
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}
+      >
+        <Stack.Screen name="index" options={{ contentStyle: { backgroundColor: '#B6DDFF' }, animation: 'none' }} />
+      </Stack>
+      {!canShowRoutes && <View style={StyleSheet.absoluteFill}>
+        <AppLoadingScreen
+          phase={state.status === 'loading' ? state.phase : state.status === 'ready' ? 'finalizing' : 'initializing'}
+          exiting={exiting}
+          visible={visible}
+          waiting={isTargetSplashTimeCompleted && state.status === 'loading'}
+          failed={state.status === 'error' && isMinimumSplashTimeCompleted}
+          onReady={onSplashLayout}
+          onExitComplete={onSplashExit}
+          onRetry={retry}
+        />
+      </View>}
+    </View>
+  </StartupRoutingContext.Provider>;
+}
+
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#B6DDFF' } });

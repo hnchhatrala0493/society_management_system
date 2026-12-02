@@ -1,0 +1,124 @@
+{
+  "errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "actualFailures": [],
+  "responses": [
+    {
+      "status": 200,
+      "path": "/api/v1/public/branding"
+    },
+    {
+      "status": 401,
+      "path": "/api/v1/auth/refresh"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/public/branding"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/auth/dev/status"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/auth/dev/login"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/public/branding"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/super-admin/dashboard"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/public/branding"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/auth/refresh"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/admin/bootstrap"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/super-admin/societies"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/societies"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/societies/d00000000000000000000010/modules"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/societies/d00000000000000000000010/roles"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/societies/d00000000000000000000010/roles/SOCIETY_ADMIN/permission-matrix"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/societies/d00000000000000000000010/roles/SOCIETY_ADMIN/users"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/public/branding"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/auth/refresh"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/admin/bootstrap"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/societies"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/public/branding"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/auth/refresh"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/admin/bootstrap"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/platform-settings/categories"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/platform-settings/category/general"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/platform-settings/history"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/auth/logout"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/public/branding"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/auth/dev/status"
+    }
+  ]
+}

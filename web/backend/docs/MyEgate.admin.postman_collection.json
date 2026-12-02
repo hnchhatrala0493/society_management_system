@@ -1,0 +1,3084 @@
+{
+  "info": {
+    "name": "MyEgate Administrator API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "GET /health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /ready",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/ready",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "ready"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /auth/otp/send",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/otp/send",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "otp",
+            "send"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"countryCode\": \"{{countryCode}}\",\n  \"mobileNumber\": \"{{mobileNumber}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  pm.environment.set('challengeId', data.challengeId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /auth/otp/resend",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/otp/resend",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "otp",
+            "resend"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"challengeId\": \"{{challengeId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  pm.environment.set('challengeId', data.challengeId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /auth/otp/verify",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/otp/verify",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "otp",
+            "verify"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"otp\": \"{{otp}}\",\n  \"device\": {\n    \"deviceId\": \"postman-web-installation\",\n    \"platform\": \"web\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  pm.environment.set('accessToken', data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /auth/refresh",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/refresh",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "refresh"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  pm.environment.set('accessToken', data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /auth/logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "logout"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /auth/me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /auth/sessions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "sessions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /auth/sessions/{{targetSessionId}}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/sessions/{{targetSessionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "sessions",
+            "{{targetSessionId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /auth/logout-all",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout-all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "logout-all"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /auth/switch-society",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/switch-society",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "switch-society"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/bootstrap",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/bootstrap",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "bootstrap"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/summary?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "summary"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/visitor-activity",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/visitor-activity?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "visitor-activity"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/occupancy",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/occupancy?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "occupancy"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/recent-visitors",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/recent-visitors?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "recent-visitors"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/recent-notices",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/recent-notices?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "recent-notices"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/maintenance-summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/maintenance-summary?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "maintenance-summary"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/upcoming-events",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/upcoming-events?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "upcoming-events"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/pending-approvals",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/pending-approvals?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "pending-approvals"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/recent-activity",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/recent-activity?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "recent-activity"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/notifications",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notifications?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/notifications/unread-count",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notifications/unread-count?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications",
+            "unread-count"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/notifications/{{notificationId}}/read",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notifications/{{notificationId}}/read?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications",
+            "{{notificationId}}",
+            "read"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/notifications/read-all",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notifications/read-all?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notifications",
+            "read-all"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/overview",
+      "request": {
+        "method": "GET",
+        "url": {
+          "query": [],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "raw": "{{baseUrl}}/admin/dashboard/overview",
+          "path": [
+            "admin",
+            "dashboard",
+            "overview"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{accessToken}}"
+            }
+          ],
+          "type": "bearer"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/resident-growth",
+      "request": {
+        "method": "GET",
+        "url": {
+          "query": [
+            {
+              "key": "period",
+              "value": "last30"
+            }
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "raw": "{{baseUrl}}/admin/dashboard/resident-growth?period=last30",
+          "path": [
+            "admin",
+            "dashboard",
+            "resident-growth"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{accessToken}}"
+            }
+          ],
+          "type": "bearer"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/dashboard/delivery-trends",
+      "request": {
+        "method": "GET",
+        "url": {
+          "query": [
+            {
+              "key": "period",
+              "value": "last30"
+            }
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "raw": "{{baseUrl}}/admin/dashboard/delivery-trends?period=last30",
+          "path": [
+            "admin",
+            "dashboard",
+            "delivery-trends"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{accessToken}}"
+            }
+          ],
+          "type": "bearer"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/search",
+      "request": {
+        "method": "GET",
+        "url": {
+          "query": [
+            {
+              "key": "q",
+              "value": "lobby"
+            }
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "raw": "{{baseUrl}}/admin/search?q=lobby",
+          "path": [
+            "admin",
+            "search"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{accessToken}}"
+            }
+          ],
+          "type": "bearer"
+        }
+      }
+    },
+    {
+      "name": "DELETE /admin/notifications/{{notificationId}}",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "query": [],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "raw": "{{baseUrl}}/admin/notifications/{{notificationId}}",
+          "path": [
+            "admin",
+            "notifications",
+            "{{notificationId}}"
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{accessToken}}"
+            }
+          ],
+          "type": "bearer"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/activities",
+      "request": {
+        "method": "GET",
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "raw": "{{baseUrl}}/admin/activities",
+          "path": [
+            "admin",
+            "activities"
+          ]
+        },
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{accessToken}}"
+            }
+          ],
+          "type": "bearer"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/society-setup",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-setup",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-setup"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/societies",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"basic\": {\n    \"name\": \"Example Residency\"\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/societies/{{setupSocietyId}}",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 0,\n  \"data\": {\n    \"basic\": {\n      \"name\": \"Example Residency\",\n      \"type\": \"APARTMENT\"\n    }\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}/settings",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/societies/{{setupSocietyId}}/settings",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "settings"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"data\": {\n    \"modules\": {\n      \"visitors\": true\n    }\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}/summary",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "summary"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/societies/{{setupSocietyId}}/preview",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/preview",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "preview"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"infrastructure\": {\n    \"blocks\": [\n      {\n        \"code\": \"A\",\n        \"name\": \"A Wing\",\n        \"floors\": 2,\n        \"flatsPerFloor\": 2\n      }\n    ]\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/societies/{{setupSocietyId}}/activate",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/activate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "activate"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/societies/{{setupSocietyId}}/status",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"INACTIVE\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}/committee",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/committee",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "committee"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/societies/{{setupSocietyId}}/committee",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/committee",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "committee"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"{{committeePhone}}\",\n  \"position\": \"MEMBER\"\n}"
+        }
+      }
+    },
+    {
+      "name": "DELETE /admin/societies/{{setupSocietyId}}/committee/{{setupRecordId}}",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/committee/{{setupRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "committee",
+            "{{setupRecordId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}/documents",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/documents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "documents"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/societies/{{setupSocietyId}}/documents",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/documents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "documents"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kind\": \"REGISTRATION\",\n  \"name\": \"registration.pdf\",\n  \"mime\": \"application/pdf\",\n  \"content\": \"{{documentBase64}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}/documents/{{setupRecordId}}",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/documents/{{setupRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "documents",
+            "{{setupRecordId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /admin/societies/{{setupSocietyId}}/documents/{{setupRecordId}}",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/documents/{{setupRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "documents",
+            "{{setupRecordId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}/audit-logs",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/audit-logs",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "audit-logs"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}/records/{{setupResource}}",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/records/{{setupResource}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "records",
+            "{{setupResource}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/societies/{{setupSocietyId}}/records/{{setupResource}}",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/records/{{setupResource}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "records",
+            "{{setupResource}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Library\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/societies/{{setupSocietyId}}/records/{{setupResource}}/{{setupRecordId}}",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/records/{{setupResource}}/{{setupRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "records",
+            "{{setupResource}}",
+            "{{setupRecordId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Community Library\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/societies/{{setupSocietyId}}/members",
+      "request": {
+        "method": "GET",
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/members",
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "members"
+          ]
+        },
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{accessToken}}"
+            }
+          ],
+          "type": "bearer"
+        }
+      }
+    },
+    {
+      "name": "DELETE /admin/societies/{{setupSocietyId}}/records/{{setupResource}}/{{setupRecordId}}",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "raw": "{{baseUrl}}/admin/societies/{{setupSocietyId}}/records/{{setupResource}}/{{setupRecordId}}",
+          "path": [
+            "admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "records",
+            "{{setupResource}}",
+            "{{setupRecordId}}"
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{accessToken}}"
+            }
+          ],
+          "type": "bearer"
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/dashboard",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/dashboard",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "dashboard"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/societies",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "Cedar",
+              "disabled": true
+            },
+            {
+              "key": "city",
+              "value": "Surat",
+              "disabled": true
+            },
+            {
+              "key": "state",
+              "value": "Gujarat",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "ACTIVE",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "12",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/societies",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"basic\": {\n    \"name\": \"Cedar Court\",\n    \"type\": \"APARTMENT\"\n  },\n  \"address\": {\n    \"city\": \"Surat\",\n    \"state\": \"Gujarat\",\n    \"country\": \"IN\",\n    \"postalCode\": \"395007\"\n  },\n  \"status\": \"ACTIVE\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) pm.collectionVariables.set(\"setupSocietyId\", pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /super-admin/societies/{{setupSocietyId}}",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/societies/{{setupSocietyId}}",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 0,\n  \"data\": {\n    \"basic\": {\n      \"name\": \"Cedar Grove\",\n      \"type\": \"APARTMENT\"\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "DELETE /super-admin/societies/{{setupSocietyId}}",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/societies/{{setupSocietyId}}/status",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"SUSPENDED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/societies/{{setupSocietyId}}/statistics",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}/statistics",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "statistics"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/societies/{{setupSocietyId}}/admins",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}/admins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "admins"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/societies/{{setupSocietyId}}/admins",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}/admins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "admins"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mobileNumber\": \"{{inviteMobileNumber}}\",\n  \"status\": \"PENDING\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) pm.collectionVariables.set(\"administratorUserId\", pm.response.json().data.userId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /super-admin/societies/{{setupSocietyId}}/admins/{{administratorUserId}}",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}/admins/{{administratorUserId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "admins",
+            "{{administratorUserId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/societies/{{setupSocietyId}}/audit-logs",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/societies/{{setupSocietyId}}/audit-logs",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "societies",
+            "{{setupSocietyId}}",
+            "audit-logs"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/admins",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/admins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "admins"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/audit-logs",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/audit-logs",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "audit-logs"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/blocks",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/blocks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "blocks"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/floors",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/floors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "floors"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/flats",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/flats",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "flats"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/residents",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/residents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "residents"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/residents/export",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/residents/export",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "residents",
+            "export"
+          ],
+          "query": [
+            {
+              "key": "residentType",
+              "value": "OWNER",
+              "description": "Optional resident type: OWNER, TENANT, or FAMILY_MEMBER.",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/visitors",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/visitors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "visitors"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/deliveries",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/deliveries",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "deliveries"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/guards",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/guards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "guards"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/maintenance/requests",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/maintenance/requests",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "maintenance",
+            "requests"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/society",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/society",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/society/settings",
+      "request": {
+        "description": "Returns effective settings and lockedFeatures for the authenticated active society.",
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/society/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society",
+            "settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/society/settings",
+      "request": {
+        "description": "Update settings for the active society. Enabling a platform-disabled feature returns HTTP 409 (PLATFORM_FEATURE_DISABLED).",
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/society/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society",
+            "settings"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"visitorApprovalRequired\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/residents/{{membershipId}}/approval",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/residents/{{membershipId}}/approval",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "residents",
+            "{{membershipId}}",
+            "approval"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"APPROVED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/users",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "users"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/roles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/roles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "roles"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/settings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "settings"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "setupSocietyId",
+      "value": ""
+    },
+    {
+      "key": "administratorUserId",
+      "value": ""
+    },
+    {
+      "key": "membershipId",
+      "value": ""
+    },
+    {
+      "key": "inviteMobileNumber",
+      "value": ""
+    }
+  ]
+}
