@@ -9,3 +9,13 @@ Run `npm run build` and serve `dist/` with directory indexes and a frontend rout
 Use `.env.example` to configure optional product video, proposed prices, contact and LinkedIn links, and analytics. The analytics integration sends event names, never booking field values. Requests appear in the existing Super Admin portal under **Demo Requests**. Account assignments, follow-up date, status, notes, and per-page CSV export are available there.
 
 Run `npm test` in this folder for form checks. Run `npm test` in `web/backend` with `TEST_MONGODB_URI` and `TEST_REDIS_URL` configured for the integrated lead API tests. The suite creates a separate temporary MongoDB database.
+
+The brochure form lives at `/request-brochure`. Set `VITE_BROCHURE_API_ORIGIN` to the public backend origin when it differs from the landing or demo API origin. Local Vite proxies `/api/public` to port 5001.
+
+The form expects JSON responses wrapped in `{ "data": ... }`. The public endpoints are:
+
+- GET `/api/public/brochure-config` returns `{ enabled: boolean }`.
+- GET `/api/public/product-features` returns `[{ id, name, availability }]`, where availability is `available`, `planned`, or `unavailable`.
+- GET `/api/public/subscription-plans` returns approved `[{ id, name }]`.
+- POST `/api/public/brochure-requests` accepts the fields in `brochure-api.ts`, numeric property counts, a `submissionId`, and campaign source data. It returns `{ referenceNumber, emailStatus, downloadToken? }`. Use `pending`, `queued`, `sent`, `delivered`, or `failed` for the email status. Enforce idempotency for `submissionId` server-side.
+- GET `/api/public/brochure-download/:token` must validate the signed, expiring token before serving the approved brochure. Omit the token from the receipt when there is no approved download.

@@ -148,3 +148,15 @@
   .booking-contact { align-items:flex-start; flex-direction:column; }
   .benefit-cards > div { flex-direction:column; }
 }
+
+.brochure-request .book-grid { align-items: start; }
+.brochure-request .booking-benefits p { margin: 0 0 1rem; color: var(--muted); }
+.brochure-form > fieldset { min-width: 0; margin: 0 0 1.15rem; padding: 0; border: 0; }
+.brochure-form > fieldset > legend { margin-bottom: .65rem; font-weight: 750; }
+.brochure-form .checks small { color: var(--muted); }
+.brochure-form .brochure-preferences { margin-top: .8rem; }
+.brochure-form .consent { display: flex; align-items: flex-start; gap: .5rem; margin-top: .65rem; }
+.brochure-form input[type=checkbox] { accent-color: #006f73; width: 16px; height: 16px; flex: 0 0 16px; margin-top: .2rem; }
+.brochure-receipt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem 1rem; text-align: start; }
+.brochure-receipt dd { margin: 0; overflow-wrap: anywhere; }
+.brochure-receipt dt { font-weight: 700; }

@@ -7,6 +7,7 @@
   "/about": ["About MyEgate", "Learn how MyEgate supports society administration and visitor management."],
   "/contact": ["Contact", "Contact MyEgate to discuss your community and early-access requirements."],
   "/book-demo": ["Book a Demo", "Request a free MyEgate walkthrough for your society or organization."],
+  "/request-brochure": ["Discover MyEgate – Get Your Complete Product Brochure", "Request the MyEgate product brochure for your society or organization."],
   "/privacy-policy": ["Privacy Policy", "Learn how MyEgate uses information submitted with a demo request."],
   "/terms": ["Terms and Conditions", "Read the terms for the MyEgate public website and early-access demos."]
 }

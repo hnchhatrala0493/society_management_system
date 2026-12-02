@@ -17,6 +17,7 @@ import { campaign, track } from './marketing';
 import pageMetadata from './page-metadata.json';
 import { configAsset, loadPlatform, PlatformConfig, usePlatform, type LandingConfig } from './platform-config';
 
+const BrochureForm = lazy(() => import('./brochure-form'));
 const DemoForm = lazy(() => import('./demo-form'));
 const siteName = 'MyEgate';
 const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://localhost:5173';
@@ -35,6 +36,9 @@ const previewTabs = [
 function DemoLink({ children = 'Book a Free Demo', className = 'btn primary' }: { children?: ReactNode; className?: string }) {
   if (usePlatform().demoEnabled === false) return null;
   return <Link className={className} to="/book-demo" onClick={() => track('demo_click')}>{children}</Link>;
+}
+function BrochureLink({ children, className = 'btn secondary' }: { children: ReactNode; className?: string }) {
+  return <Link className={className} to="/request-brochure">{children}</Link>;
 }
 function Brand({ full = false }: { full?: boolean }) {
   const { branding, platformName = siteName } = usePlatform();
@@ -59,7 +63,7 @@ function Header() {
             <Link key={name} to={path + '#item-' + index} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>{name}</Link>)}
         </div></details> : <NavLink key={path} to={path} end>{label}</NavLink>)}
       <details className="nav-dropdown"><summary>Resources<ChevronDown size={14} /></summary><div>
-        {[['/ai-assistant', 'AI Assistant'], ['/about', 'About Us'], ['/contact', 'Contact'], ['/pricing#faq', 'FAQ']].filter(([path]) => pricingVisible !== false || path !== '/pricing#faq').map(([path, label]) =>
+        {[['/ai-assistant', 'AI Assistant'], ['/about', 'About Us'], ['/contact', 'Contact'], ['/request-brochure', 'Product Brochure'], ['/pricing#faq', 'FAQ']].filter(([path]) => pricingVisible !== false || path !== '/pricing#faq').map(([path, label]) =>
           <Link key={path} to={path} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>{label}</Link>)}
       </div></details>
     </nav>
@@ -68,7 +72,7 @@ function Header() {
     <dialog ref={mobile} className="mobile-nav" aria-label="Mobile navigation"><div className="mobile-head"><Brand />
       <button className="icon-btn" aria-label="Close menu" onClick={() => mobile.current?.close()}><X /></button></div>
       <nav>{visibleRoutes.map(([path, label]) => <NavLink key={path} to={path} onClick={() => mobile.current?.close()}>{label}</NavLink>)}
-        <a href={adminUrl}>Get Started</a><DemoLink /></nav>
+        <BrochureLink className="footer-link">Get Product Brochure</BrochureLink><a href={adminUrl}>Get Started</a><DemoLink /></nav>
     </dialog>
   </div></header>;
 }
@@ -251,7 +255,7 @@ function EarlyAccess() {
 }
 function FinalCTA() {
   return <section className="section final"><div className="container"><h2>Ready to Make Your Society Smarter?</h2>
-    <div className="actions"><DemoLink /><a className="btn outline-light" href={adminUrl}>Get Started</a></div></div></section>;
+    <div className="actions"><DemoLink /><a className="btn outline-light" href={adminUrl}>Get Started</a><BrochureLink className="btn outline-light">Get Product Brochure</BrochureLink></div></div></section>;
 }
 function Booking({ source }: { source: Record<string, string> }) {
   const config = usePlatform();
@@ -275,14 +279,30 @@ function Booking({ source }: { source: Record<string, string> }) {
       <Link to="/contact" className="btn secondary">Contact Us</Link></aside>
   </div>;
 }
+function Brochure({ source }: { source: Record<string, string> }) {
+  return <div className="booking-reference brochure-request">
+    <section className="booking-hero"><img className="reference-backdrop" src={gate} alt="" /><div className="container">
+      <nav className="book-breadcrumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Product Brochure</span></nav>
+      <h1>Discover <em>MyEgate</em> – Get Your Complete Product Brochure</h1>
+      <p>Explore society management features, application previews, and onboarding in one guide.</p>
+    </div></section>
+    <div className="container book-grid"><aside className="booking-benefits"><DevicePair />
+      <h2>Prefer a walkthrough?</h2><p>See the product in action and talk through your society’s needs.</p>
+      <DemoLink>Book a Demo</DemoLink></aside>
+      <Suspense fallback={<div className="demo-form" role="status">Loading brochure request form…</div>}>
+        <BrochureForm source={source} demoLink={<DemoLink className="btn secondary">Book a Demo</DemoLink>} />
+      </Suspense>
+    </div>
+  </div>;
+}
 function Contact() {
   const email = usePlatform().supportEmail || import.meta.env.VITE_CONTACT_EMAIL;
-  return <Section title="Contact MyEgate" copy="Tell us what your society needs and what you’d like to see in a walkthrough."><div className="actions"><DemoLink />
+  return <Section title="Contact MyEgate" copy="Tell us what your society needs and what you’d like to see in a walkthrough."><div className="actions"><DemoLink /><BrochureLink>Request Product Details</BrochureLink>
     {email && <a className="btn secondary" href={'mailto:' + email}>{email}</a>}</div></Section>;
 }
 function Legal({ privacy }: { privacy?: boolean }) {
   return privacy ? <Section title="Privacy Policy"><div className="legal-copy"><p>When you request a demo, MyEgate collects your contact and organization details, selected interests, scheduling preferences, consent, and campaign tags you arrived with. We use this information to respond to your request and coordinate early access.</p>
-    <p>Authorized platform administrators can access requests and record follow-up. Optional site analytics receive event names without form details.</p><p>To ask about your submitted information, use the contact options on this website or reply to your demo correspondence.</p><Link to="/contact">Contact MyEgate</Link></div></Section> :
+    <p>Authorized platform administrators can access requests and record follow-up. For brochure requests, we use the information you submit to process your enquiry and send product information. Marketing updates require separate consent. Optional site analytics receive event names without form details.</p><p>To ask about your submitted information, use the contact options on this website or reply to your demo correspondence.</p><Link to="/contact">Contact MyEgate</Link></div></Section> :
     <Section title="Terms and Conditions"><div className="legal-copy"><p>This website introduces MyEgate and accepts requests for product demonstrations. Submitting a request does not create a paid subscription or guarantee a demo time.</p>
     <p>Early-access features and proposed prices may change. Demonstration responses are illustrative and may describe functionality still in development.</p><Link to="/contact">Contact MyEgate</Link></div></Section>;
 }
@@ -290,7 +310,7 @@ function Footer() {
   const config = usePlatform();
   const linkedin = config.linkedin || import.meta.env.VITE_LINKEDIN_URL;
   return <footer className="footer"><div className="container"><div className="footer-grid"><div><Brand full /></div>
-    <div><h3>Product</h3><Link to="/features">Features</Link><Link to="/solutions">Solutions</Link><Link to="/ai-assistant">AI Assistant</Link>{config.pricingVisible !== false && <Link to="/pricing">Pricing</Link>}</div>
+    <div><h3>Product</h3><Link to="/features">Features</Link><Link to="/solutions">Solutions</Link><Link to="/ai-assistant">AI Assistant</Link><BrochureLink className="footer-link">Download Product Guide</BrochureLink>{config.pricingVisible !== false && <Link to="/pricing">Pricing</Link>}</div>
     <div><h3>Company</h3><Link to="/about">About Us</Link><Link to="/contact">Contact</Link><DemoLink className="footer-link" />
       {linkedin && <a href={linkedin}>LinkedIn</a>}</div>
     <div><h3>Legal</h3>{legal.map(([path, label]) => <Link key={path} to={path}>{label}</Link>)}</div></div>
@@ -375,6 +395,7 @@ function Site() {
     <Route path="/ai-assistant" element={<><Assistant /><FinalCTA /></>} />
     <Route path="/pricing" element={config.pricingVisible === false ? <Contact /> : <><Pricing /><FAQ /><FinalCTA /></>} />
     <Route path="/about" element={<><Why /><FinalCTA /></>} /><Route path="/contact" element={<Contact />} />
+    <Route path="/request-brochure" element={<Brochure source={source.current} />} />
     <Route path="/book-demo" element={<Booking source={source.current} />} />
     <Route path="/privacy-policy" element={<Legal privacy />} /><Route path="/terms" element={<Legal />} />
     <Route path="*" element={<Section title="Page unavailable"><Link to="/">Return to home</Link></Section>} />
