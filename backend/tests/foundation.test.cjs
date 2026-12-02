@@ -37,6 +37,26 @@ test('health, readiness, request IDs and browser CORS use the configured contrac
   expect(unavailable.body.requestId).toBe(unavailable.headers['x-request-id']);
 });
 
+test('production security headers protect API responses and allow Swagger to boot', async () => {
+  const config = testConfig({
+    NODE_ENV: 'production', OTP_PROVIDER: 'msg91', MSG91_AUTH_KEY: 'test-key', MSG91_TEMPLATE_ID: 'test-template',
+  });
+  const api = request(createApp(config, { eval: async () => 1 }, { mode: 'local', send: async () => {} },
+    async () => false, pino({ level: 'silent' })));
+  const health = await api.get('/api/health')
+    .expect('X-Content-Type-Options', 'nosniff')
+    .expect('X-Frame-Options', 'SAMEORIGIN')
+    .expect('Referrer-Policy', 'no-referrer')
+    .expect('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    .expect(200);
+  expect(health.headers['content-security-policy']).toContain("script-src 'self';");
+  expect(health.headers['content-security-policy']).toContain('upgrade-insecure-requests');
+  const docs = await api.get('/api/docs/').expect(200);
+  expect(docs.headers['content-security-policy']).toContain("script-src 'self' 'unsafe-inline';");
+  const local = await request(app).get('/api/health').expect(200);
+  expect(local.headers['strict-transport-security']).toBeUndefined();
+});
+
 test('OTP request input rejects injected objects, retired fields, malformed JSON and oversized payloads', async () => {
   const path = '/api/v1/auth/otp/send';
   await request(app).post(path).send({ countryCode: '+91', mobileNumber: { $ne: null } }).expect(400);

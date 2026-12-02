@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import cors from 'cors';
-import express, { type ErrorRequestHandler } from 'express';
-import * as helmetModule from 'helmet';
+import express, { type ErrorRequestHandler, type Response } from 'express';
 import type { Redis } from 'ioredis';
 import pino from 'pino';
 import swagger from 'swagger-ui-express';
@@ -15,7 +14,34 @@ import { errorResponse, HttpError, respond } from './http.js';
 import { openApi } from './openapi.js';
 import { residentRoutes } from './resident/routes.js';
 
-const helmet = helmetModule.default;
+function securityHeaders(res: Response, production: boolean, docs = false) {
+  res.set({
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'",
+      "img-src 'self' data:",
+      "object-src 'none'",
+      docs ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'",
+      "script-src-attr 'none'",
+      "style-src 'self' https: 'unsafe-inline'",
+      "font-src 'self' https: data:",
+      ...(production ? ['upgrade-insecure-requests'] : []),
+    ].join('; '),
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Origin-Agent-Cluster': '?1',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-DNS-Prefetch-Control': 'off',
+    'X-Download-Options': 'noopen',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'X-Permitted-Cross-Domain-Policies': 'none',
+    'X-XSS-Protection': '0',
+  });
+  if (production) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+}
 
 export function createApp(config: Config, redis: Redis, provider: OtpProvider, ready: () => Promise<boolean>, logger = pino(), connect?: () => Promise<void>) {
   const app = express();
@@ -31,7 +57,11 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
     }, 'request completed'));
     next();
   });
-  app.use(helmet());
+  const production = config.NODE_ENV === 'production';
+  app.use((_, res, next) => {
+    securityHeaders(res, production);
+    next();
+  });
   app.use(cors({
     origin: (origin, callback) => callback(null, Boolean(origin && config.CORS_ORIGINS.includes(origin))),
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -68,8 +98,11 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
     respond(res, { status: 'ready' });
   });
   app.get('/api/openapi.json', (_, res) => res.json(spec));
-  app.use('/api/docs', helmet({ contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "'unsafe-inline'"] } } }),
-    swagger.serve, swagger.setup(spec, { swaggerOptions: { persistAuthorization: false } }));
+  app.use('/api/docs', (_, res, next) => {
+    securityHeaders(res, production, true);
+    next();
+  });
+  app.use('/api/docs', swagger.serve, swagger.setup(spec, { swaggerOptions: { persistAuthorization: false } }));
   app.use('/api/v1/auth', auth.router);
   app.use('/api/v1', resident.router);
   app.use(() => { throw new HttpError(404, 'NOT_FOUND', 'Endpoint not found'); });
@@ -99,6 +132,7 @@ app.use((req, res, next) => {
       const message = error instanceof Error && error.message.startsWith('Invalid environment settings:')
         ? error.message : 'Application initialization failed';
       logger.error(message);
+      securityHeaders(res, process.env.VERCEL === '1' || process.env.NODE_ENV === 'production');
       res.set('Cache-Control', 'no-store').status(503).json({
         success: false, message: 'Service configuration is unavailable',
         error: { code: 'NOT_READY', details: [] },
