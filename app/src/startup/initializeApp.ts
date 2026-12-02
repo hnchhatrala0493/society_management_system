@@ -2,7 +2,7 @@ import { hasCompletedOnboarding } from '../onboarding/storage';
 import { SPLASH_CONFIG } from './config';
 import { restoreSession } from '../services/api';
 
-export type StartupDestination = 'welcome' | '/login' | '/home';
+export type StartupDestination = 'welcome' | '/login' | '/home' | '/guard';
 export type StartupPhase = 'initializing' | 'session' | 'finalizing';
 
 export async function initializeApp(demoSignedIn: boolean, onPhase: (phase: StartupPhase) => void, signal?: AbortSignal): Promise<StartupDestination> {
@@ -11,7 +11,7 @@ export async function initializeApp(demoSignedIn: boolean, onPhase: (phase: Star
   let timer: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
   try {
-    const [completed, signedIn] = await Promise.race([
+    const [completed, account] = await Promise.race([
       Promise.all([hasCompletedOnboarding(), restoreSession()]),
       new Promise<never>((_, reject) => {
         onAbort = () => reject(new Error('Startup cancelled'));
@@ -21,7 +21,8 @@ export async function initializeApp(demoSignedIn: boolean, onPhase: (phase: Star
       }),
     ]);
     onPhase('finalizing');
-    return signedIn ? '/home' : completed ? '/login' : 'welcome';
+    if (account) return account.user.roles.includes('SECURITY_GUARD') ? '/guard' : '/home';
+    return completed ? '/login' : 'welcome';
   } finally {
     clearTimeout(timer);
     if (onAbort) signal?.removeEventListener('abort', onAbort);

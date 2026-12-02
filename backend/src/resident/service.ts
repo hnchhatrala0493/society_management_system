@@ -51,7 +51,7 @@ export async function memberships(userId: string) {
   });
 }
 
-export async function membershipContext(identity: Identity) {
+export async function membershipContext(identity: { claims: Pick<Identity['claims'], 'sub'>; user: Identity['user']; activeMembershipId?: string }) {
   const allowed = await memberships(identity.claims.sub);
   const active = allowed.find(row => row.id === identity.activeMembershipId) ??
     (!identity.activeMembershipId && allowed.length === 1 ? allowed[0] : undefined);

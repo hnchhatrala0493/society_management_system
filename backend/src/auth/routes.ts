@@ -43,7 +43,16 @@ export function authRoutes(auth: AuthService, challenges: Challenges, logger: Lo
     { method: 'post', path: '/otp/verify', body: schemas.verify, message: 'Mobile number verified successfully',
       example: { challengeId: '28881450-8a74-4537-b393-3b242689e6d4', otp: '123456', device: { deviceId: 'test-installation', platform: 'android', appVersion: '1.0.0' } },
       output: z.union([account.extend({ ...tokens.shape, isNewUser: z.boolean() }), z.object({ nextAction: z.literal('ACCOUNT_SUSPENDED') })]),
-      run: req => auth.login(schemas.verify.parse(req.body)) },
+      run: async req => {
+        try {
+          const result = await auth.login(schemas.verify.parse(req.body));
+          logger.info({ event: 'auth.mobile.login', outcome: 'accessToken' in result ? 'issued' : 'denied' });
+          return result;
+        } catch (error) {
+          logger.info({ event: 'auth.mobile.login', outcome: 'failed' });
+          throw error;
+        }
+      } },
     { method: 'post', path: '/refresh', body: schemas.refresh, output: tokens, run: req => auth.refresh(schemas.refresh.parse(req.body)) },
     { method: 'post', path: '/logout', authenticated: true, run: (_, identity) => auth.logout(identity.claims) },
     { method: 'post', path: '/logout-all', authenticated: true, run: (_, identity) => auth.logoutAll(identity.claims) },

@@ -22,7 +22,7 @@ export function Login() {
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('+91');
   const [showCountries, setShowCountries] = useState(false);
-  const otp = useOtpLogin(() => router.dismissTo('/home'));
+  const otp = useOtpLogin(guard => router.dismissTo(guard ? '/guard' : '/home'));
   const { error, setError } = otp;
   function requestOtp() {
     void otp.send(country, phone.trim());
@@ -38,7 +38,7 @@ export function Login() {
       <Text accessibilityRole="header" style={s.heading}>Welcome Back!</Text>
       <Text style={s.body}>Enter your mobile number to receive a one-time code.</Text>
     </LinearGradient>
-    {!otp.challenge && <Field label="Mobile Number" keyboardType="phone-pad" autoComplete="tel-national" placeholder="98765 43210" value={phone} onChangeText={(value) => { setPhone(value); setError(''); }} prefix={<Pressable accessibilityRole="button" accessibilityLabel={`Country code ${country}`} accessibilityState={{ expanded: showCountries }} onPress={() => setShowCountries(!showCountries)} style={v.country}><Text style={s.link}>{country}</Text><Icon name="chevron-down" size={15} /></Pressable>} />}
+    {!otp.challenge && <Field label="Mobile Number" keyboardType="phone-pad" autoComplete="tel-national" placeholder="Enter Mobile Number.." value={phone} onChangeText={(value) => { setPhone(value); setError(''); }} prefix={<Pressable accessibilityRole="button" accessibilityLabel={`Country code ${country}`} accessibilityState={{ expanded: showCountries }} onPress={() => setShowCountries(!showCountries)} style={v.country}><Text style={s.link}>{country}</Text><Icon name="chevron-down" size={15} /></Pressable>} />}
     {!otp.challenge && showCountries && <View style={s.card}>{[['India', '+91'], ['United Kingdom', '+44'], ['United States / Canada', '+1'], ['United Arab Emirates', '+971']].map(([label, code]) => <Row key={code} title={label} subtitle={code} selected={country === code} onPress={() => { setCountry(code); setShowCountries(false); setError(''); }} />)}</View>}
     {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
     {otp.challenge ? <>

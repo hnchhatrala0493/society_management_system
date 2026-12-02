@@ -17,3 +17,7 @@ The guarded CLI requires a dedicated loopback database with an explicit test nam
 Once approved isolated endpoints are supplied, verify service identity and access roles, then run the existing `db:init:dry-run`, `db:migrate:status` and `db:indexes:check` commands. Compare key order and options, including unique/partial/TTL settings. Confirm expected migrations and read-only permissions before requesting write authority. Proposed first selection is only `referencecategories` plus the CLI's migration control collection if absent. Existing canonical collections and both inactive MPIN definitions stay outside the selection. Seed approval is separate. The policy defines inactive reference rows COMPLAINT/GENERAL, VISITOR/GUEST, VEHICLE/CAR and FACILITY/COMMON_AREA. No seed, migration or collection creation ran.
 
 [Registry](../../web/backend/src/database-plan/inventory.ts) · [CLI](../../web/backend/src/database-plan/cli.ts) · [Target and seed policy](../../web/backend/src/database-plan/policy.ts)
+
+## MongoDB fixture target checkpoint
+
+A remote SRV test URI declaration was found in the Admin env file. Approval and isolation are unverified, and the current database-plan guard rejects remote targets. A permitted loopback endpoint and explicit collection approval are required before the six-record fixture is attempted. The read-only preflight and fixture instructions are in [the MongoDB connection report](MONGODB_CONNECTION_TEST_REPORT.md).

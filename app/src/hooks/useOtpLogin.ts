@@ -17,7 +17,7 @@ async function installationId() {
   return id;
 }
 
-export function useOtpLogin(onSignedIn: () => void) {
+export function useOtpLogin(onSignedIn: (guard: boolean) => void) {
   const [challenge, setChallenge] = useState<Challenge>();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,13 +55,13 @@ export function useOtpLogin(onSignedIn: () => void) {
     send: (countryCode: string, mobileNumber: string) => run(() => issue('/auth/otp/send', { countryCode, mobileNumber })),
     resend: () => challenge && remaining === 0 && run(() => issue('/auth/otp/resend', { challengeId: challenge.challengeId })),
     verify: () => challenge && run(async () => {
-      const data = await publicRequest<Tokens | { nextAction: 'ACCOUNT_SUSPENDED' }>('/auth/otp/verify', {
+      const data = await publicRequest<(Tokens & { user?: { roles: string[] } }) | { nextAction: 'ACCOUNT_SUSPENDED' }>('/auth/otp/verify', {
         method: 'POST', body: JSON.stringify({ challengeId: challenge.challengeId, otp: code,
           device: { deviceId: await installationId(), platform: Platform.OS, appVersion: Constants.expoConfig?.version ?? '1.0.0' } }),
       });
       if (!('accessToken' in data)) { setError('This account is suspended. Contact your society office.'); return; }
       await startSession(data);
-      onSignedIn();
+      onSignedIn(data.user?.roles.includes('SECURITY_GUARD') === true);
     }),
     reset: () => { setChallenge(undefined); setCode(''); setError(''); setAvailableAt(0); },
   };

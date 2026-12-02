@@ -1,6 +1,7 @@
 import { parsePhoneNumber } from 'libphonenumber-js/max';
 import type { z } from 'zod';
 import type { Config } from '../config.js';
+import { guardContext, guardUnavailable } from '../guard/service.js';
 import { unauthorized } from '../http.js';
 import type { Challenges } from './challenges.js';
 import { Session, User } from './models.js';
@@ -36,6 +37,21 @@ export class AuthService {
     const mobileNumber = await this.challenges.verify(input.challengeId, input.otp, input.device.deviceId);
     const now = new Date();
     const filter = { mobileNumber };
+    if (!portal) {
+      const existing = await User.findOne(filter);
+      if (!existing) throw unauthorized();
+      if (existing.status !== 'active') return { nextAction: 'ACCOUNT_SUSPENDED' as const };
+      const guard = this.config.GUARD_AUTH_TEST_PREVIEW === '1' ? await guardContext(existing.id) : undefined;
+      const { membershipStatus, nextAction, active } = await membershipContext({ claims: { sub: existing.id }, user: existing });
+      if (guard?.recognized && !guard.assignments.length && membershipStatus === 'NONE') throw guardUnavailable();
+      const user = await User.findOneAndUpdate({ _id: existing._id, status: 'active', authVersion: existing.authVersion },
+        { $set: { lastLoginAt: now, mobileVerifiedAt: now } }, { returnDocument: 'after' });
+      if (!user) throw unauthorized();
+      const { tokens } = await this.createSession(user, input.device, 'mobile');
+      const view = accountView(user);
+      return { ...tokens, isNewUser: false, ...view, membershipStatus, nextAction,
+        user: { ...view.user, roles: guard?.assignments.length ? ['SECURITY_GUARD', ...(active ? [active.role] : [])] : active ? [active.role] : [] } };
+    }
     let isNewUser = false;
     try {
       const result = await User.updateOne(filter, {
@@ -48,9 +64,9 @@ export class AuthService {
     const user = await User.findOneAndUpdate({ ...filter, status: 'active' }, { $set: { lastLoginAt: now, mobileVerifiedAt: now } },
       { returnDocument: 'after' });
     if (!user) return { nextAction: 'ACCOUNT_SUSPENDED' as const };
-    if (portal) await portal.authorize(user.id);
-    const { tokens, claims } = await this.createSession(user, input.device, portal ? 'web-admin' : 'mobile');
-    return { ...tokens, isNewUser, ...(isNewUser || portal ? accountView(user) : await this.me({ claims, user, activeMembershipId: undefined, adminActiveSocietyId: undefined })) };
+    await portal.authorize(user.id);
+    const { tokens } = await this.createSession(user, input.device, 'web-admin');
+    return { ...tokens, isNewUser, ...accountView(user) };
   }
 
   async createSession(user: { id: string; authVersion: number }, device: z.infer<typeof schemas.verify>['device'],
@@ -86,15 +102,17 @@ export class AuthService {
     const token = /^Bearer ([\w.-]{20,2048})$/i.exec(header ?? '')?.[1];
     if (!token) throw unauthorized();
     const claims = verify(this.config, 'access', token);
-    const [user, session] = await Promise.all([findActiveUser(claims), Session.findOne(liveSession(claims)).select('activeMembershipId channel adminActiveSocietyId').lean()]);
+    const [user, session] = await Promise.all([findActiveUser(claims), Session.findOne(liveSession(claims)).select('activeMembershipId channel adminActiveSocietyId activeGuardShiftId').lean()]);
     if (!user || !session || (session.channel ?? 'mobile') !== channel) throw unauthorized();
-    return { claims, user, adminActiveSocietyId: session.adminActiveSocietyId?.toString(), activeMembershipId: session.activeMembershipId?.toString() };
+    return { claims, user, activeGuardShiftId: session.activeGuardShiftId?.toString(), adminActiveSocietyId: session.adminActiveSocietyId?.toString(), activeMembershipId: session.activeMembershipId?.toString() };
   }
 
   async me(identity: Identity) {
     const view = accountView(identity.user);
     const { membershipStatus, nextAction, active } = await membershipContext(identity);
-    return { ...view, membershipStatus, nextAction, user: { ...view.user, roles: active ? [active.role] : [] } };
+    const guard = this.config.GUARD_AUTH_TEST_PREVIEW === '1' ? await guardContext(identity.claims.sub, identity.activeGuardShiftId) : undefined;
+    const roles = [...(active ? [active.role] : []), ...(guard?.assignments.length ? ['SECURITY_GUARD'] : [])];
+    return { ...view, membershipStatus, nextAction, user: { ...view.user, roles } };
   }
 
   async sessions(claims: Claims, before?: string) {

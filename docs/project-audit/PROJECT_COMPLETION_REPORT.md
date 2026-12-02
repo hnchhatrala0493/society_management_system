@@ -15,7 +15,7 @@ The denominator is the acceptance criteria below, weighted equally within each a
 - 301 required explicit operations in the enumerated two-service scope, 155 mounted and 146 absent proposed. Counts use service origin plus method and path. The shared implementation lives in both deployments, and consumer apps add zero duplicate operations. The conditional Admin developer pair and implicit Express HEAD/OPTIONS and Swagger asset handling are excluded.
 - 54 connected and 30 unconnected existing screen/workflow entries across the three UI applications in this denominator. Reused pages/dialogs can expose several workflows. Unconnected includes deliberately static pages; it does not by itself indicate a defect. A wired client with incomplete lifecycle still counts as connected.
 - 100 collection definitions, 0 physically verified. Physical state remains unknown for all 100, including two excluded inactive definitions. Up to 63 opt-in models may be reviewed later. Canonical and inactive definitions are outside the initialization scope.
-- 129 classified automated cases, 106 passed, 0 failed and 23 blocked without execution. The 106 include the complete 87-case baseline plus 19 new resident guard cases.
+- 151 classified automated cases, 128 passed, 0 failed and 23 blocked without execution. The 128 include the prior 114-case baseline plus 14 guard preview cases.
 
 ## Verification executed
 
@@ -24,7 +24,7 @@ The denominator is the acceptance criteria below, weighted equally within each a
 | Admin Web | 8 Vitest | TypeScript and Vite passed | Passed |
 | Admin API | 67 Jest, including 19 schema and 19 resident guard cases | TypeScript build passed | Passed |
 | Landing Page | 18 Vitest | TypeScript, Vite and SEO build passed | Passed via shared ESLint |
-| Mobile API | 11 Jest | TypeScript build passed | Passed |
+| Mobile API | 33 Jest | TypeScript build passed | Passed |
 | Mobile App | 2 Node greeting tests | TypeScript no-emit passed | Expo lint passed |
 
 Admin API integration has 13 blocked cases, and Mobile API has 10. Expo Doctor was unavailable locally. No native device, live provider, production endpoint or authenticated browser check was run. Earlier browser/HTTP fixture evidence is cited as partial where applicable. Node VM-module and Mongoose validateSync deprecation warnings did not fail the suites. A tracked Git diff check passed. The limited local secret-pattern scan reported no matching source paths for AWS access-key IDs, PEM private keys, or inline authenticated MongoDB SRV URLs. Env files, dependencies, generated and scratch files were excluded. This was not a full secret-history or advisory scan.
@@ -179,7 +179,7 @@ The compiled Express fixtures also confirmed 132 Admin method/path pairs and 23 
 | LAND | Presentation and integration | feature | Consent-aware analytics plumbing | marketing.ts | C | N | N | Optional public endpoint; vendor connection unverified | landingPage/main.tsx; landingPage/content.ts; landingPage/seo.mjs; landingPage/README.md |
 | LAND | Presentation and integration | feature | Responsive, accessibility and performance sign-off | Public screens | I | P | N | Prior layout coverage scoped to fixtures; accessibility/performance certification absent | landingPage/main.tsx; landingPage/content.ts; landingPage/seo.mjs; landingPage/README.md |
 | LAND | Presentation and integration | feature | Production deployment verification | Vite build and route pages | I | B | N | Windows build passes; current live release unverified | landingPage/main.tsx; landingPage/content.ts; landingPage/seo.mjs; landingPage/README.md |
-| MAPI | Auth and account | feature | OTP challenge lifecycle | /api/v1/auth/otp/* | C | P | Y | Mounted with Redis challenge and provider plumbing | backend/src/app.ts; backend/src/auth/routes.ts; backend/src/auth/service.ts |
+| MAPI | Auth and account | feature | OTP challenge lifecycle | /api/v1/auth/otp/* | C | P | Y | Provisioned accounts only; offline enrollment and suspension tests passed; live Redis and provider blocked | backend/src/app.ts; backend/src/auth/routes.ts; backend/src/auth/service.ts |
 | MAPI | Auth and account | feature | Refresh, logout and sessions | /api/v1/auth/* | C | P | Y | Real session handlers; live DB unverified | backend/src/app.ts; backend/src/auth/routes.ts; backend/src/auth/service.ts |
 | MAPI | Auth and account | feature | Profile setup and updates | /api/v1/profile | C | P | Y | Owned read and update | backend/src/app.ts; backend/src/auth/routes.ts; backend/src/auth/service.ts |
 | MAPI | Auth and account | feature | Membership and flat scope | Resident scope routes | C | B | Y | Server authorization present; isolated success gate blocked | backend/src/app.ts; backend/src/auth/routes.ts; backend/src/auth/service.ts |
@@ -231,8 +231,8 @@ The compiled Express fixtures also confirmed 132 Admin method/path pairs and 23 
 | MOB | Resident | screen | Documents | Absent as operational feature | P | N | N | No connected native document workflow | app/src/resident.jsx; app/src/hooks/useResidentDashboard.ts; app/src/services/dashboard.service.ts |
 | MOB | Resident | screen | AI assistant | /resident/[module] | I | N | N | UI/marketing capability for later work; no live provider | app/src/resident.jsx; app/src/hooks/useResidentDashboard.ts; app/src/services/dashboard.service.ts |
 | MOB | Resident | screen | Emergency contacts and alert | /resident/[module] | I | N | N | No authenticated alert workflow | app/src/resident.jsx; app/src/hooks/useResidentDashboard.ts; app/src/services/dashboard.service.ts |
-| MOB | Guard | screen | Guard login and role-specific redirect | No verified guard route | P | B | N | Shared OTP is not proven guard authentication | app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx |
-| MOB | Guard | screen | Guard dashboard and gate selection | Absent | P | B | N | No guard-scoped API or screen demonstrated | app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx |
+| MOB | Guard | screen | Guard login and role-specific redirect | No verified guard route | P | B | N | Test-only guard OTP preview implemented; eligible shifts and native behavior need live verification | app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx |
+| MOB | Guard | screen | Guard dashboard and gate selection | Absent | P | B | N | Test-only assignment/dashboard APIs and mobile screen implemented; native verification and counts pending | app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx |
 | MOB | Guard | screen | Guard visitor registration and photo capture | Shared visit demo steps | I | B | N | Camera/visitor UI exists without guard assignment and real persistence | app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx |
 | MOB | Guard | screen | Guard check-in and check-out | Absent | P | B | N | No gate-scoped visit mutation | app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx |
 | MOB | Guard | screen | Resident approval status and visitor history | Shared demo views | I | B | N | Local workflow only; guard data unverified | app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx |
@@ -262,3 +262,29 @@ ADM-SEC-01 SOURCE CORRECTED — LIVE VERIFICATION PENDING. Setup, directory and 
 19 new Express fixture cases passed. They cover allowed and denied roles, canonical and supported path variants, mixed grants, missing permissions, invalid and foreign IDs, denial before queries, directory and export, pagination, tenant predicates and platform audit labels. Fixtures stub identity, active-society resolution and model I/O. Admin API lint and no-emit TypeScript passed. Four production builds passed. Overall 106 offline tests passed, 0 failed and 23 existing integration cases remain blocked (13 Admin, 10 Mobile).
 
 The affected criterion remains in progress and blocked for live verification. The 215-criterion denominator, 36.3% implementation completion, 0.9% verified and 137 remaining criteria are unchanged.
+
+## MongoDB connection and six-record fixture checkpoint
+
+The test target remained blocked before connection. Both process test variables were unset. The remote SRV test URI in the Admin env file falls outside the existing loopback-only database-plan guard. No collection, index or fixture record was created or verified. Implementation completion remains 36.3% and verified completion remains 0.9%. The two database reports record tooling and remaining prerequisites.
+
+[MongoDB connection report](MONGODB_CONNECTION_TEST_REPORT.md) and [dummy fixture report](DUMMY_DATA_INSERTION_REPORT.md).
+
+## Atlas preflight review
+
+The fixture commands now load the Admin env file with process-variable precedence. The existing loopback guard remains in force. The proposed remote policy is documented in the [MongoDB report](MONGODB_CONNECTION_TEST_REPORT.md). Atlas connectivity, writes, and Redis-dependent integration remain blocked. No acceptance criterion or completion percentage changed.
+
+## Mobile OTP implementation checkpoint
+
+Provisioned-account enforcement passed offline. Sixteen Mobile API and 67 Admin API cases passed in this change. The 114 cumulative offline cases retain evidence from previously verified applications. Guard integration and native OTP remain blocked or pending. The frozen 215 criteria remain unchanged at 36.3% implemented and 0.9% verified. See the [mobile OTP result](../../backend/docs/MOBILE_AUTH_TEST_REPORT.md).
+
+The Mobile API suite subsequently passed 19 cases, with three additional mocked membership cases. The implementation and verification percentages are unchanged.
+
+## Mobile API configuration checkpoint
+
+The deployed liveness check returned HTTP 200. Readiness returned HTTP 503 CONFIGURATION_UNAVAILABLE. Local production-mode validation identified OTP_PROVIDER. The exact deployed setting still requires Vercel runtime-log access. Offline validation and the live release gate remain separate. No project percentage changed.
+
+[Configuration error report](../../backend/docs/CONFIGURATION_ERROR_REPORT.md) and [environment audit](../../backend/docs/VERCEL_ENVIRONMENT_VARIABLES.md).
+
+## Guard authentication preview
+
+Six guarded routes and the mobile dashboard exist in an isolated test preview. Production counts and current 215-criterion release scoring stay unchanged at 36.3% complete and 0.9% verified. The guard workflows remain pending activation and do not satisfy integrated acceptance criteria.

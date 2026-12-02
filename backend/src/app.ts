@@ -11,6 +11,7 @@ import { AuthService } from './auth/service.js';
 import { ConfigurationError, isProduction, loadConfig, type Config } from './config.js';
 import { createDataServices } from './data-services.js';
 import { errorResponse, HttpError, respond } from './http.js';
+import { guardRoutes } from './guard/routes.js';
 import { openApi } from './openapi.js';
 import { residentRoutes } from './resident/routes.js';
 
@@ -104,6 +105,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   });
   app.use('/api/docs', swagger.serve, swagger.setup(spec, { swaggerOptions: { persistAuthorization: false } }));
   app.use('/api/v1/auth', auth.router);
+  if (config.GUARD_AUTH_TEST_PREVIEW === '1') app.use('/api/v1/guard', guardRoutes(service, challenges, ensureDataServices));
   app.use('/api/v1', resident.router);
   app.use(() => { throw new HttpError(404, 'NOT_FOUND', 'Endpoint not found'); });
   const handleError: ErrorRequestHandler = (error, _, res, next) => {

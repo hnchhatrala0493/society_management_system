@@ -11,7 +11,8 @@ const base = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
 const key = 'myegate-session';
 let session: Tokens | null = null;
 let revision = 0;
-let restore: Promise<boolean> | undefined;
+type RestoredAccount = { user: { roles: string[] } };
+let restore: Promise<RestoredAccount | null> | undefined;
 let refresh: Promise<Tokens> | undefined;
 let storage = Promise.resolve();
 const listeners = new Set<() => void>();
@@ -98,25 +99,28 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
 }
 
 export function restoreSession() {
-  if (!apiConfigured || Platform.OS === 'web') return Promise.resolve(false);
+  if (!apiConfigured || Platform.OS === 'web') return Promise.resolve(null);
   if (!restore) {
     const generation = revision;
     restore = (async () => {
       const raw = await SecureStore.getItemAsync(key);
-      if (!raw || generation !== revision) return false;
+      if (!raw || generation !== revision) return null;
       let saved: Tokens;
       try { saved = JSON.parse(raw); }
-      catch { await replace(null); return false; }
+      catch { await replace(null); return null; }
       if (typeof saved?.accessToken !== 'string' || typeof saved.refreshToken !== 'string' || typeof saved.sessionId !== 'string') {
         await replace(null);
-        return false;
+        return null;
       }
       publish(saved);
-      try { await apiRequest('/auth/me'); return revision === generation && Boolean(session); }
+      try {
+        const account = await apiRequest<RestoredAccount>('/auth/me');
+        return revision === generation && session ? account : null;
+      }
       catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           if (generation === revision) await replace(null);
-          return false;
+          return null;
         }
         throw error;
       }

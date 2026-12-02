@@ -32,6 +32,7 @@ export const Session = model('Session', new Schema({
   expiresAt: { type: Date, required: true, expires: 0 },
   device: { type: deviceMetadata, required: true },
   adminActiveSocietyId: { type: Schema.Types.ObjectId, ref: 'Society' },
+  activeGuardShiftId: { type: Schema.Types.ObjectId, ref: 'GuardShift' },
   activeMembershipId: { type: Schema.Types.ObjectId, ref: 'SocietyMembership' },
   revokedAt: Date,
 }, { timestamps: true, strict: 'throw' }));

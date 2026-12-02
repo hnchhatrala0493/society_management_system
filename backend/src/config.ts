@@ -26,6 +26,7 @@ const schema = z.object({
     .pipe(z.array(z.url({ protocol: /^https?$/ }).refine(value => new URL(value).origin === value))),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   OTP_PROVIDER: z.enum(['mock', 'msg91', 'twilio-verify']),
+  GUARD_AUTH_TEST_PREVIEW: z.enum(['0', '1']).default('0'),
   OTP_LENGTH: z.coerce.number().pipe(z.literal(6)).default(6),
   OTP_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(300).default(300),
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(60).max(300).default(60),
@@ -42,6 +43,7 @@ const schema = z.object({
   if (new Set([value.JWT_ACCESS_SECRET, value.JWT_REFRESH_SECRET, value.AUTH_HASH_SECRET, value.OTP_HMAC_SECRET]).size !== 4) {
     issue('OTP_HMAC_SECRET', 'Use independent secrets');
   }
+  if (value.GUARD_AUTH_TEST_PREVIEW === '1' && value.NODE_ENV !== 'test') issue('GUARD_AUTH_TEST_PREVIEW', 'Guard preview requires an isolated test runtime');
   if (value.OTP_PROVIDER === 'msg91') {
     if (!value.MSG91_AUTH_KEY?.trim()) issue('MSG91_AUTH_KEY', 'Configure MSG91 auth key');
     if (!value.MSG91_TEMPLATE_ID?.trim()) issue('MSG91_TEMPLATE_ID', 'Configure MSG91 template');

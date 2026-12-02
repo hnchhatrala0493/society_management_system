@@ -54,7 +54,10 @@ describe('OTP, sessions and migration with MongoDB and Redis', { skip: !enabled,
     const sent = (await send(number).expect(200)).body.data;
     return { ...sent, otp: codes.get('+91' + number) };
   };
+  const provision = number => User.updateOne({ mobileNumber: '+91' + number },
+    { $setOnInsert: { countryCode: '+91' } }, { upsert: true });
   const login = async number => {
+    await provision(number);
     const { challengeId, otp } = await issue(number);
     return (await verify(challengeId, otp).expect(200)).body.data;
   };
@@ -83,24 +86,23 @@ describe('OTP, sessions and migration with MongoDB and Redis', { skip: !enabled,
     assert.equal((await User.collection.findOne({ _id: inserted.insertedId })).passwordHash, undefined);
   });
 
-  test('send does not expose enrollment status and verification creates only a restricted user', async () => {
+  test('send does not expose enrollment status and verification requires a provisioned account', async () => {
     const number = '9876543201';
     const { challengeId, otp, ...data } = await issue(number);
     assert.deepEqual(data, { expiresIn: 300, resendAfter: 60, maskedMobileNumber: '+91******3201' });
     const stored = await redis.hget(key(challengeId), 'proof');
     assert.match(stored, /^[a-f0-9]{64}$/);
     assert.equal(await User.exists({ mobileNumber: '+91' + number }), null);
-    const account = (await verify(challengeId, otp).expect(200)).body.data;
-    assert.equal(account.isNewUser, true);
-    assert.equal(account.nextAction, 'COMPLETE_PROFILE');
-    assert.equal(account.membershipStatus, 'NONE');
-    assert.deepEqual(account.user.roles, []);
+    await verify(challengeId, otp).expect(401);
+    assert.equal(await User.exists({ mobileNumber: '+91' + number }), null);
     await verify(challengeId, otp).expect(400);
     await cooldown(number);
     const existing = await login(number);
     assert.equal(existing.isNewUser, false);
-    assert.equal(existing.user.id, account.user.id);
-    assert.equal((await get('me', existing.accessToken).expect(200)).body.data.user.id, account.user.id);
+    assert.equal(existing.nextAction, 'COMPLETE_PROFILE');
+    assert.equal(existing.membershipStatus, 'NONE');
+    assert.deepEqual(existing.user.roles, []);
+    assert.equal((await get('me', existing.accessToken).expect(200)).body.data.user.id, existing.user.id);
     await api.get('/api/v1/ready').expect(200);
   });
 
@@ -112,6 +114,7 @@ describe('OTP, sessions and migration with MongoDB and Redis', { skip: !enabled,
     const replacement = (await post('otp/resend', { challengeId: old.challengeId }).expect(200)).body.data;
     assert.notEqual(replacement.challengeId, old.challengeId);
     await verify(old.challengeId, old.otp).expect(400);
+    await provision(number);
     await verify(replacement.challengeId, codes.get('+91' + number)).expect(200);
   });
 

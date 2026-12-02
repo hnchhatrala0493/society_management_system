@@ -2060,7 +2060,7 @@
       "Implementation": "C",
       "Verification": "P",
       "API client": "Y",
-      "Gap / evidence": "Mounted with Redis challenge and provider plumbing",
+      "Gap / evidence": "Provisioned accounts only; offline enrollment and suspension tests passed; live Redis and provider blocked",
       "Source": "backend/src/app.ts; backend/src/auth/routes.ts; backend/src/auth/service.ts"
     },
     {
@@ -2684,7 +2684,7 @@
       "Implementation": "P",
       "Verification": "B",
       "API client": "N",
-      "Gap / evidence": "Shared OTP is not proven guard authentication",
+      "Gap / evidence": "Test-only guard OTP preview implemented; eligible shifts and native behavior need live verification",
       "Source": "app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx"
     },
     {
@@ -2696,7 +2696,7 @@
       "Implementation": "P",
       "Verification": "B",
       "API client": "N",
-      "Gap / evidence": "No guard-scoped API or screen demonstrated",
+      "Gap / evidence": "Test-only assignment/dashboard APIs and mobile screen implemented; native verification and counts pending",
       "Source": "app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx"
     },
     {
@@ -8038,7 +8038,7 @@
       "Implementation": "P",
       "Verification": "B",
       "API client": "N",
-      "Gap / evidence": "Shared OTP is not proven guard authentication",
+      "Gap / evidence": "Test-only guard OTP preview implemented; eligible shifts and native behavior need live verification",
       "Source": "app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx"
     },
     {
@@ -8050,7 +8050,7 @@
       "Implementation": "P",
       "Verification": "B",
       "API client": "N",
-      "Gap / evidence": "No guard-scoped API or screen demonstrated",
+      "Gap / evidence": "Test-only assignment/dashboard APIs and mobile screen implemented; native verification and counts pending",
       "Source": "app/src/app/visitors.jsx; app/src/screens.jsx; app/src/registration.jsx; app/src/visits.jsx"
     },
     {
@@ -8153,7 +8153,7 @@
     },
     {
       "Application": "Mobile API",
-      "Tests passed": "11 Jest",
+      "Tests passed": "33 Jest",
       "Build / types": "TypeScript build passed",
       "Lint": "Passed",
       "Failed": 0,
@@ -8355,7 +8355,7 @@
     "required_scope": 301,
     "api_connected_screen_entries": 54,
     "unconnected_existing_screen_entries": 30,
-    "passed": 106,
+    "passed": 128,
     "failed": 0,
     "blocked": 23
   }
