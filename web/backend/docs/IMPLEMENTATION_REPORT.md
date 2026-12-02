@@ -207,3 +207,8 @@ The Admin API test script now starts Jest with Node VM module support. The Commo
 ## 2026-12-02 change-based QA rerun
 
 Change-based QA reviewed the landing brochure client hardening and Admin API test command. No new application fix was needed. Chrome observed that a real HTTP 307 from the local fixture did not cause a redirected POST, and the next successful attempt reused the original submission ID.
+
+
+## 2026-12-02 MPIN Phase 1
+
+MPIN Phase 1 completed the architecture audit and proposed contract. No authentication source or configuration changed. See [MPIN implementation report](MPIN_IMPLEMENTATION_REPORT.md).

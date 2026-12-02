@@ -103,3 +103,19 @@ MYE-ADMIN-QA-001 (P1) is resolved. Reproduction: the original npm test failed be
 ## 2026-12-02 change-based QA rerun
 
 No new defect was confirmed. MYE-BR-QA-001, MYE-BR-QA-002 and MYE-ADMIN-QA-001 were reconfirmed fixed. MYE-QA-003 remains unverified because the authenticated browser prerequisites did not change. No UI code or visual baseline was modified.
+
+
+## 2026-12-02 MPIN Phase 1
+
+The MPIN audit identified implementation requirements for trust enrollment, recent OTP proof and provider purpose separation. These are next-phase security design gates. No new product defect was confirmed.
+
+
+## 2026-12-02 isolated MPIN implementation
+
+Fixed a strict TypeScript error in the new fixture navigation by using charAt for the first character of each label. The production build now passes. No existing authentication or design defect was confirmed.
+
+## 2026-12-02 focused P0 update
+
+ADM-SEC-01 SOURCE CORRECTED — LIVE VERIFICATION PENDING. Setup, directory and export select their policy at route registration. The setup route retains the active-society check and setup-admin requirement. Directory retains residents:read and export additionally requires residents:export. The aggregate and count retain the validated society predicate. Platform audit actions are selected by route variant.
+
+TEST_MONGODB_URI and TEST_REDIS_URL remain unset. No live authentication, database query, Redis operation or migration ran. Verify real session and grant resolution, tenant-scoped queries, alias policies and persisted audit events on approved isolated services before closing ADM-SEC-01.

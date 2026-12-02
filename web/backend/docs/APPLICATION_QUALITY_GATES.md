@@ -50,3 +50,13 @@ Phase 2 is BLOCKED. The Admin API test-only loader fix was reconfirmed, but dedi
 ## 2026-12-02 change-based QA rerun
 
 Change-based frontend, API foundation, build, and public fixture checks passed. Integrated and release gates remain BLOCKED by absent isolated data services and unimplemented brochure backend workflows. Wait for approved test infrastructure before resuming the gated regression phase.
+
+
+## 2026-12-02 MPIN Phase 1
+
+MPIN Phase 2 remains blocked until dedicated isolated data services pass the infrastructure smoke test and Phase 2 is approved. Unit/build baselines do not establish authentication integration.
+
+
+## 2026-12-02 isolated MPIN implementation
+
+Isolated MPIN code and preview checks passed. Backend integration, security sign-off and production release remain blocked. The preview is absent from production artifacts and live route registration is unchanged.

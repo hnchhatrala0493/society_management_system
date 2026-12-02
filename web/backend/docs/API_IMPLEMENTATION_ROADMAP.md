@@ -1,0 +1,12 @@
+# Administrator API implementation roadmap
+
+Read-only audit recommendation. Paths and priorities are proposals for approval. No implementation or deployment is authorized by this file.
+
+1. **P0 — Restore isolated verification and review authorization.** Provide dedicated MongoDB and Redis as documented in TEST_INFRASTRUCTURE_SETUP.md. Run existing foundation, 13 Admin integration cases, shared/mobile integration where affected, and authenticated browser tests. Reproduce the members guard inconsistency with mixed society grants. Confirm session channel boundaries and platform permissions. Keep MPIN inactive until the OTP proof, rate-limit synchronization, replay, revocation and cookie checks pass.
+2. **P1 — Verify current essential workflows and prioritize missing operations.** Lock down authenticated society, resident, guard, visitor and delivery cases first. Add only approved lifecycle operations with Zod inputs, scoped reads and writes, explicit permissions and test fixtures. Keep duplicate aliases compatible while mapping their clients.
+3. **P1 — Build approved catalog and brochure prerequisites in order.** Verify Book a Demo regression independently. Approve subscription and public catalog sources, then lead persistence and idempotency, media rules, immutable published snapshots, PDF validation, and email/Redis queue evidence. Integrate Super Admin only after the storage and authorization controls are verified. Do not advertise a queued email as delivered.
+4. **P2 — Expand operations with a consistent resource strategy.** Confirm whether Wings merits a first-class model or is already satisfied by Blocks. Reuse infrastructure routes for gate, floor, flat, parking slot and amenity management. Prioritize shifts, booking, parking assignment, vendors, asset lifecycle, budget ledgers and report export according to approved business needs.
+5. **P3 — Add AI only after data access and privacy review.** Any assistant must honor current tenant and document permissions and distinguish approved data from examples.
+6. **Before each rollout.** Review OpenAPI against the Express runtime, run positive and negative authorization tests, exercise frontend clients, verify rate controls and response/audit behavior, and obtain explicit approval before changes, commits or deployment.
+
+See [gap analysis](API_GAP_ANALYSIS.md), [security findings](API_SECURITY_AUDIT.md), and [the proposed OpenAPI draft](ADMIN_API_PROPOSED_OPENAPI.json).

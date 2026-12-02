@@ -71,3 +71,14 @@ Phase 2 re-ran the Admin API npm test command with both integration URLs unset, 
 ## 2026-12-02 change-based QA rerun
 
 The current change set passed 46 automated cases: 18 landing, 8 Admin Web, 9 Admin API foundation, and 11 mobile API foundation. The four packages passed their ESLint and TypeScript/build checks. Both integration suites took their existing environment skip. Their 23 cases and authenticated browser tests remain unexecuted. A separate local Chrome fixture passed ten requested viewports, form validation, a 503 and 307 retry sequence, masked queued confirmation, the download link, and Book a Demo route rendering. Redirect target requests observed: zero.
+
+
+## 2026-12-02 MPIN Phase 1
+
+MPIN Phase 1 baseline results and planned matrix are recorded in the [MPIN test report](MPIN_TEST_REPORT.md). No MPIN code or integration suite was executed.
+
+## 2026-12-02 focused resident guard regression
+
+19 new Express fixture cases passed. They cover allowed and denied roles, canonical and supported path variants, mixed grants, missing permissions, invalid and foreign IDs, denial before queries, directory and export, pagination, tenant predicates and platform audit labels. Fixtures stub identity, active-society resolution and model I/O. Admin API lint and no-emit TypeScript passed. Four production builds passed. Overall 106 offline tests passed, 0 failed and 23 existing integration cases remain blocked (13 Admin, 10 Mobile).
+
+TEST_MONGODB_URI and TEST_REDIS_URL remain unset. No live authentication, database query, Redis operation or migration ran. Verify real session and grant resolution, tenant-scoped queries, alias policies and persisted audit events on approved isolated services before closing ADM-SEC-01.

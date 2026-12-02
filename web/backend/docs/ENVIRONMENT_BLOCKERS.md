@@ -23,3 +23,17 @@ No MongoDB or Redis Windows service, matching loopback listener, Docker CLI or i
 ## 2026-12-02 change-based QA rerun
 
 Both test environment variables were unset. No matching loopback listeners or database services were found during change-based QA. The blocked MongoDB executable was not retried. The local browser fixture was used for public UI only. Brochure persistence, PDF generation, email attachments, and admin brochure workflows remain absent from the checkout and could not be exercised.
+
+
+## 2026-12-02 MPIN Phase 1
+
+MPIN Phase 1 found no approved local test endpoints or configured test connection variables. The previously blocked MongoDB executable was not retried. Later gates also need an approved authenticated HTTPS browser and provider sandbox.
+
+
+## 2026-12-02 isolated MPIN implementation
+
+The isolated pass used no live data services. The previous MongoDB execution block and lack of approved MongoDB/Redis test endpoints remain unresolved. Verify dedicated services, HTTPS browser and OTP provider fixtures before integrating the MPIN route or migrating any data.
+
+## 2026-12-02 resident guard verification blocker
+
+TEST_MONGODB_URI and TEST_REDIS_URL remain unset. No live authentication, database query, Redis operation or migration ran. Verify real session and grant resolution, tenant-scoped queries, alias policies and persisted audit events on approved isolated services before closing ADM-SEC-01. The Windows Application Control denial was not retried. Source correction and offline evidence are recorded in the security and regression reports.

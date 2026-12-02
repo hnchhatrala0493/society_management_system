@@ -1,0 +1,20 @@
+﻿.mpin-actions, .mpin-switch { display: flex; flex-wrap: wrap; gap: .4rem; }
+.mpin-switch > button { flex: 1; }
+.mpin-form, .mpin-field, .mpin-phone { min-width: 0; }
+.mpin-field, .mpin-phone { margin: 0; padding: 0; border: 0; }
+.mpin-field legend { font-size: .9rem; font-weight: 650; margin-bottom: .4rem; }
+.mpin-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(.2rem, 1.5vw, .5rem); }
+.mpin-digits input { width: 100%; min-width: 0; min-height: 44px; padding: 0; text-align: center;
+  border: 1px solid var(--border); border-radius: 10px; background: #fbfcff; color: var(--ink); }
+.mpin-digits input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.mpin-digits input[aria-invalid=true] { border-color: #b62242; }
+.mpin-reveal { margin-top: .4rem; min-height: 36px; font-size: .875rem; color: var(--primary); text-decoration: underline; }
+.mpin-phone select { padding: .4rem; }
+.mpin-security { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: .8rem; }
+.mpin-security h2 { font-size: 1rem; font-weight: 700; margin-bottom: .45rem; }
+.mpin-security dl { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .7rem; margin-bottom: .7rem; }
+.mpin-security li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem; padding-block: .4rem; }
+.mpin-security li > div { overflow-wrap: anywhere; }
+.mpin-dialog { margin: auto; width: min(calc(100% - 2rem), 380px); border-radius: 12px; padding: 1.25rem; background: white; color: var(--ink); }
+.mpin-dialog::backdrop { background: #08153880; }
+.mpin-dialog p { margin-block: .5rem; }

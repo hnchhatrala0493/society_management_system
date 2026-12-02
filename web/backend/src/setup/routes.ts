@@ -116,6 +116,29 @@ export async function listSocieties(actor: setup.Actor, input: z.infer<typeof sc
 }
 
 export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, context: (req: Request, permission?: Permission) => Promise<{ id: string; role: string }>, invitationProvider?: InvitationProvider) {
+  const residentList = (path: string, mode: 'setup' | 'directory' | 'export'): Entry => ({
+    method: 'get', path, output: windowed, run: async (req, actor) => {
+      const active = await context(req, 'residents:read');
+      if (active.id !== idFrom(req)) throw forbidden();
+      if (actor.platform) {
+        await setup.audit(actor, active.id, mode === 'export' ? 'residents.exported' : 'residents.list.viewed');
+      } else if (mode === 'setup') await own(actor, req);
+      const { page, limit, residentType } = residentQuery.parse(req.query), societyId = oid(idFrom(req));
+      const filter = { societyId, residentType: residentType ?? { $in: residentTypes }, status: 'APPROVED' as const,
+        $or: [{ moveOutDate: null }, { moveOutDate: { $gt: new Date() } }] };
+      const [items, total] = await Promise.all([
+        SocietyMembership.aggregate([{ $match: filter }, { $sort: { _id: 1 } }, { $skip: (page - 1) * limit }, { $limit: limit },
+          { $lookup: { from: User.collection.name, localField: 'userId', foreignField: '_id',
+            pipeline: [{ $project: { fullName: 1, status: 1 } }], as: 'user' } },
+          { $lookup: { from: Flat.collection.name, localField: 'flatId', foreignField: '_id',
+            pipeline: [{ $match: { societyId } }, { $project: { flatNumber: 1 } }], as: 'flat' } },
+          { $project: { residentType: 1, fullName: { $first: '$user.fullName' }, accountStatus: { $first: '$user.status' },
+            flatNumber: { $first: '$flat.flatNumber' } } }]),
+        SocietyMembership.countDocuments(filter),
+      ]);
+      return { items, pagination: { page, limit, total } };
+    },
+  });
   const entries: Entry[] = [
     { method: 'get', path: '/admin/society-setup', output: z.object({ items: z.array(row), pagination,
       totals: z.object({ all: z.number(), active: z.number(), inactive: z.number(), suspended: z.number(), drafts: z.number(), flats: z.number(), residents: z.number() }) }),
@@ -177,27 +200,7 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
       if (!result.deletedCount) throw new HttpError(404, 'DOCUMENT_NOT_FOUND', 'Document unavailable');
       await setup.audit(actor, record.id, 'society.document.removed', id);
     } },
-    { method: 'get', path: '/admin/societies/:id/members', output: windowed, run: async (req, actor) => {
-      const active = await context(req, 'residents:read');
-      if (active.id !== idFrom(req)) throw forbidden();
-      if (actor.platform) {
-        await setup.audit(actor, active.id, req.path.replace(/\/+$/, '').endsWith('/export') ? 'residents.exported' : 'residents.list.viewed');
-      } else if (req.path.endsWith('/members')) await own(actor, req);
-      const { page, limit, residentType } = residentQuery.parse(req.query), societyId = oid(idFrom(req));
-      const filter = { societyId, residentType: residentType ?? { $in: residentTypes }, status: 'APPROVED' as const,
-        $or: [{ moveOutDate: null }, { moveOutDate: { $gt: new Date() } }] };
-      const [items, total] = await Promise.all([
-        SocietyMembership.aggregate([{ $match: filter }, { $sort: { _id: 1 } }, { $skip: (page - 1) * limit }, { $limit: limit },
-          { $lookup: { from: User.collection.name, localField: 'userId', foreignField: '_id',
-            pipeline: [{ $project: { fullName: 1, status: 1 } }], as: 'user' } },
-          { $lookup: { from: Flat.collection.name, localField: 'flatId', foreignField: '_id',
-            pipeline: [{ $match: { societyId } }, { $project: { flatNumber: 1 } }], as: 'flat' } },
-          { $project: { residentType: 1, fullName: { $first: '$user.fullName' }, accountStatus: { $first: '$user.status' },
-            flatNumber: { $first: '$flat.flatNumber' } } }]),
-        SocietyMembership.countDocuments(filter),
-      ]);
-      return { items, pagination: { page, limit, total } };
-    } },
+    residentList('/admin/societies/:id/members', 'setup'),
     { method: 'get', path: '/admin/societies/:id/audit-logs', output: windowed, run: async (req, actor) => {
       await own(actor, req); const { page, limit } = paged.parse(req.query), filter = { societyId: idFrom(req) };
       const [items, total] = await Promise.all([AuditLog.find(filter).select('actorId actorRole action resourceType resourceId changedFields createdAt').sort({ createdAt: -1, _id: -1 })
@@ -310,8 +313,8 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
       await setup.audit(actor, society.id, 'society.settings.updated', society.id, Object.keys(changes));
       return settingsResponse(settings, society, locks);
     } },
-    alias('get', base + '/members', '/admin/residents'),
-    alias('get', base + '/members', '/admin/residents/export'),
+    residentList('/admin/residents', 'directory'),
+    residentList('/admin/residents/export', 'export'),
   ];
   return [...entries, ...platformEntries, ...activeEntries].map(entry => ({
     ...entry, authenticated: true, id: entry.path.includes(':id'),
