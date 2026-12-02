@@ -192,3 +192,18 @@ Final verification scope was the existing responsive login correction, focused P
 ## 2026-12-01 — Independent gate evidence refresh
 
 The login fix was already in main at b9ceebe. This pass added only a browser fixture test and updated quality evidence. There were no application source or design changes. See [Application Quality Gates](APPLICATION_QUALITY_GATES.md).
+
+
+## 2026-12-02 brochure regression audit
+
+Commit c943442 introduced the public landing page form and API client only. The audit fixed two client security defects and added three regression assertions. No brochure backend, database model, worker, PDF template, admin module, or permission was added. See [Brochure module test report](BROCHURE_MODULE_TEST_REPORT.md).
+
+
+## 2026-12-02 Admin API loader fix
+
+The Admin API test script now starts Jest with Node VM module support. The CommonJS Admin API imports shared ESM from backend; the previous Jest invocation could not load that graph. The change is scoped to the test command and uses the installed Jest. Runtime code, TypeScript configuration, and dependencies are unchanged.
+
+
+## 2026-12-02 change-based QA rerun
+
+Change-based QA reviewed the landing brochure client hardening and Admin API test command. No new application fix was needed. Chrome observed that a real HTTP 307 from the local fixture did not cause a redirected POST, and the next successful attempt reused the original submission ID.

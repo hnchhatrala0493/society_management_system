@@ -39,3 +39,14 @@ Reverified login responsiveness at nine widths, preserved all baseline images, a
 
 - Added a public-browser regression covering nine responsive widths on admin login and demo booking, form validation, and browser-fixture failure, retry and success.
 - Updated independent release and development evidence. App source, design, and historical baselines were preserved.
+
+
+## 2026-12-02 brochure regression audit
+
+- Reject dot-segment brochure download tokens and redirects on brochure submissions.
+- Add client security regression tests and record the scope and results of the brochure audit.
+
+
+## 2026-12-02 Admin API loader fix
+
+- Enable Jest VM modules in the Admin API npm test command so existing CommonJS tests can load the shared ESM code.

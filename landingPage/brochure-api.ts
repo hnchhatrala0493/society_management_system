@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 
 export const designations = ['Chairman', 'Secretary', 'Treasurer', 'Committee Member', 'Society Manager', 'Builder', 'Property Developer', 'Facility Manager', 'Security Agency', 'Other'] as const;
 export const properties = ['Residential Society', 'Commercial Property', 'Township', 'Apartment Complex', 'Mixed-use Property', 'Other'] as const;
@@ -31,7 +31,7 @@ const plansSchema = z.array(z.object({ id: z.string().min(1).max(128), name: z.s
 const receiptSchema = z.object({
   referenceNumber: z.string().min(1).max(100),
   emailStatus: z.enum(['pending', 'queued', 'sent', 'delivered', 'failed']),
-  downloadToken: z.string().regex(/^[\w.-]{1,4096}$/).nullish(),
+  downloadToken: z.string().regex(/^(?!\.{1,2}$)[\w.-]{1,4096}$/).nullish(),
 });
 export type BrochureReceipt = z.infer<typeof receiptSchema>;
 export type BrochureOptions = Awaited<ReturnType<typeof loadBrochureOptions>>;
@@ -57,7 +57,7 @@ export async function loadBrochureOptions(signal: AbortSignal) {
 }
 export async function submitBrochure(payload: string) {
   return receiptSchema.parse(await publicData('brochure-requests', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(12000), body: payload,
   }));
 }

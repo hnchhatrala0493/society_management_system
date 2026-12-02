@@ -51,3 +51,23 @@ Reran web and landing production builds and Vitest (8 and 4 cases), both API bui
 32 tests passed (8 Admin Web, 4 landing, 9 per API and 2 Expo). Both API builds and both production web builds passed. ESLint and TypeScript passed across the applicable projects. Expo Doctor 20/20 with process-local Git trust and the offline flag. Both database integration suites connected to an isolated loopback target, received ECONNREFUSED at setup, and cancelled all 23 assertions after Windows Application Control denied mongod startup.
 
 Sandboxed Chrome with loopback previews ran [public-regression.cjs](../../tests/public-regression.cjs). It checked protected-route login rendering and demo form access at nine widths, navigation, required fields, browser-fixture HTTP 503, retry with the same submission ID, and a fixture success reference. No unexpected console errors were observed by the browser check. Authenticated browser and real submission persistence remain blocked. The public test accepts an installed Playwright browser and the two loopback preview URLs.
+
+
+## 2026-12-02 brochure regression audit
+
+Final automated case totals: 37 executed and passed (18 landing, 8 Admin Web, 11 mobile API foundation), 0 failed assertions. Admin API foundation failed before its 9 cases could execute. Another 23 integration cases were blocked by missing disposable data services. Chrome fixture checks and build gates are counted separately. See [Brochure module test report](BROCHURE_MODULE_TEST_REPORT.md).
+
+
+## 2026-12-02 Admin API loader fix
+
+On Node 24.21.0, the normal Admin API npm test command exited 0 after its production TypeScript build and all nine foundation cases passed. ESLint and tsc --noEmit also passed. The existing database integration suite was skipped because its test URLs were unset. Phase 3 regression was not run.
+
+
+## 2026-12-02 Phase 2 infrastructure review
+
+Phase 2 re-ran the Admin API npm test command with both integration URLs unset, ESLint, and no-emit TypeScript. All nine foundation tests and the production compile passed. The integration suite reported its existing configuration skip. No database or authenticated browser tests ran.
+
+
+## 2026-12-02 change-based QA rerun
+
+The current change set passed 46 automated cases: 18 landing, 8 Admin Web, 9 Admin API foundation, and 11 mobile API foundation. The four packages passed their ESLint and TypeScript/build checks. Both integration suites took their existing environment skip. Their 23 cases and authenticated browser tests remain unexecuted. A separate local Chrome fixture passed ten requested viewports, form validation, a 503 and 307 retry sequence, masked queued confirmation, the download link, and Book a Demo route rendering. Redirect target requests observed: zero.

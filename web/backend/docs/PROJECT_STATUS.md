@@ -29,3 +29,13 @@ All independent quality gates and complete production release remain blocked. Th
 ## 2026-12-01 — Independent gate evidence refresh
 
 Production remains RED — NOT READY. The previous responsive fix passes current browser checks. No business feature work was started. See [Application Quality Gates](APPLICATION_QUALITY_GATES.md) for independent decisions.
+
+
+## 2026-12-02 brochure regression audit
+
+Landing-page brochure verification passed with fixture responses. Admin Web static gates passed. Backend development gates remain blocked by the Admin API Jest loader failure and unavailable approved isolated data services. Full brochure verification and release are RED: public submission APIs, PDF, email, and administrative workflows are absent. See [Brochure module test report](BROCHURE_MODULE_TEST_REPORT.md).
+
+
+## 2026-12-02 Admin API loader fix
+
+Phase 1 is complete. Admin API foundation tests, lint and builds pass. Phase 2 requires approval. Isolated integration and production readiness remain unverified.

@@ -82,3 +82,24 @@ P2 login correction reconfirmed in Chrome. No new application defect was confirm
 Windows Application Control, absent approved native toolchains/devices and missing advisory approval are verification blockers. Remaining database-dependent flows cannot be assigned a passing status.
 
 P3 MYE-QA-003 remains open. The closed Roles & Permissions society selector can clip trailing status at 375px. The society summary still displays the status. The authenticated view was unavailable for a fresh browser check, so this pass preserved the control.
+
+
+## 2026-12-02 brochure regression audit
+
+| ID / priority | Reproduction and expected result | Actual result and root cause | Fix and evidence | Status |
+| --- | --- | --- | --- | --- |
+| MYE-BR-QA-001 / P1 | Submit against a fixture with a redirected POST. The request must fail without following the redirect. | Fetch defaulted to following redirects, allowing the contact payload to be replayed on a body-preserving redirect if the destination permits it. | Added `redirect: 'error'` to the brochure POST in `landingPage/brochure-api.ts`. The request-option regression case failed before and passed after. No real data was sent. | Fixed |
+| MYE-BR-QA-002 / P2 | Return `.` or `..` as the download token. The client must reject the receipt. | The token regex accepted both. URL normalization could resolve them outside the intended token-bearing route. | Reject both tokens in `landingPage/brochure-api.ts`. Two regression cases failed before and passed after. | Fixed |
+| MYE-ADMIN-QA-001 / P1 | Run `npm test` in `web/backend`. The foundation suite should load and execute. | The CommonJS Jest graph fails while loading the shared emitted ESM auth module, before any test executes. This path predates the landing-only brochure commit. | Reproduced in the existing test command. No Admin API code or test tooling changed in this audit. | Open, unrelated |
+
+MYE-QA-003 (P3) remains in the historical backlog. Authenticated browser verification was blocked, so its current state was not reconfirmed.
+
+
+## 2026-12-02 Admin API loader fix
+
+MYE-ADMIN-QA-001 (P1) is resolved. Reproduction: the original npm test failed before assertions while requiring the compiled shared ESM auth module. The npm test command now enables Node VM modules. All nine existing cases reached their assertions and passed. No tests or runtime paths changed.
+
+
+## 2026-12-02 change-based QA rerun
+
+No new defect was confirmed. MYE-BR-QA-001, MYE-BR-QA-002 and MYE-ADMIN-QA-001 were reconfirmed fixed. MYE-QA-003 remains unverified because the authenticated browser prerequisites did not change. No UI code or visual baseline was modified.

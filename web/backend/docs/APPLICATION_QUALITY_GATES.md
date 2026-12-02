@@ -30,3 +30,23 @@ Final verification reconfirmed the table above. Each API build and its 9 foundat
 | Complete Production Release | RED — NOT READY | Completed checks listed above | Release criteria unmet | Mandatory database, browser, security, and native evidence | Do not release |
 
 Current run executed and passed 32 of 55 automated cases. The other 23 were cancelled by setup before reaching assertions. Browser fixture checks are reported separately from these totals.
+
+
+## 2026-12-02 brochure regression audit
+
+Brochure release gate remains RED. Admin Web and landing builds passed. Admin API tests fail during suite loading. Database integration and authenticated browser checks remain blocked. For this run see [Brochure module test report](BROCHURE_MODULE_TEST_REPORT.md).
+
+
+## 2026-12-02 Admin API loader fix
+
+The Admin API foundation sub-gate passes: 9/9 tests, ESLint, production TypeScript build and no-emit TypeScript. The existing isolated database and authenticated-browser gates remain outstanding.
+
+
+## 2026-12-02 Phase 2 infrastructure review
+
+Phase 2 is BLOCKED. The Admin API test-only loader fix was reconfirmed, but dedicated MongoDB/Redis connectivity and both integration-suite initializations remain unverified. Phase 3 was not started.
+
+
+## 2026-12-02 change-based QA rerun
+
+Change-based frontend, API foundation, build, and public fixture checks passed. Integrated and release gates remain BLOCKED by absent isolated data services and unimplemented brochure backend workflows. Wait for approved test infrastructure before resuming the gated regression phase.

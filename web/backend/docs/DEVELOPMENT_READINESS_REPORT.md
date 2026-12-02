@@ -33,3 +33,13 @@ No approved MongoDB/Redis Windows services, listeners, Docker installation or ex
 No new P0, P1 or P3 application defect was observed. Current test gaps limit that conclusion. The known P2 login overflow was fixed in b9ceebe and reconfirmed. Database execution policy, dependency approval, and native toolchain/device availability are verification blockers.
 
 P3 MYE-QA-003 remains open. The closed Roles & Permissions society selector can clip trailing status at 375px. The society summary still displays the status. The authenticated view was unavailable for a fresh browser check, so this pass preserved the control.
+
+
+## 2026-12-02 Admin API loader fix
+
+Phase 1 decision: GREEN for proceeding to Phase 2 after approval. Database-backed implementation remains gated on isolated integration and regression evidence.
+
+
+## 2026-12-02 Phase 2 infrastructure review
+
+Phase 3 is not ready. Obtain an approved isolated local, Docker, remote, or CI test stack following [the setup runbook](TEST_INFRASTRUCTURE_SETUP.md). Keep development and production endpoints out of integration tests.
