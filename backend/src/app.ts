@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import cors from 'cors';
 import express, { type ErrorRequestHandler } from 'express';
-import helmet from 'helmet';
+import * as helmetModule from 'helmet';
 import type { Redis } from 'ioredis';
 import pino from 'pino';
 import swagger from 'swagger-ui-express';
@@ -14,6 +14,8 @@ import { createDataServices } from './data-services.js';
 import { errorResponse, HttpError, respond } from './http.js';
 import { openApi } from './openapi.js';
 import { residentRoutes } from './resident/routes.js';
+
+const helmet = helmetModule.default;
 
 export function createApp(config: Config, redis: Redis, provider: OtpProvider, ready: () => Promise<boolean>, logger = pino(), connect?: () => Promise<void>) {
   const app = express();
