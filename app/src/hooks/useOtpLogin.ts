@@ -17,7 +17,7 @@ async function installationId() {
   return id;
 }
 
-export function useOtpLogin(onSignedIn: (guard: boolean) => void) {
+export function useOtpLogin(onSignedIn: () => void) {
   const [challenge, setChallenge] = useState<Challenge>();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,8 +60,13 @@ export function useOtpLogin(onSignedIn: (guard: boolean) => void) {
           device: { deviceId: await installationId(), platform: Platform.OS, appVersion: Constants.expoConfig?.version ?? '1.0.0' } }),
       });
       if (!('accessToken' in data)) { setError('This account is suspended. Contact your society office.'); return; }
+      if (data.user?.roles.includes('SECURITY_GUARD')) {
+        await publicRequest('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + data.accessToken } }).catch(() => {});
+        setError('Use the separate MyEgate Guard app to sign in as a security guard.');
+        return;
+      }
       await startSession(data);
-      onSignedIn(data.user?.roles.includes('SECURITY_GUARD') === true);
+      onSignedIn();
     }),
     reset: () => { setChallenge(undefined); setCode(''); setError(''); setAvailableAt(0); },
   };

@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 
 export type Tokens = { accessToken: string; refreshToken: string; sessionId: string };
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public code?: string) { super(message); }
 }
 export const apiConfigured = Boolean(process.env.EXPO_PUBLIC_API_URL);
 const base = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
@@ -51,15 +51,30 @@ export async function publicRequest<T>(path: string, options: RequestInit = {}):
   const cancel = () => controller.abort();
   options.signal?.addEventListener('abort', cancel);
   if (options.signal?.aborted) cancel();
-  const timeout = setTimeout(cancel, 10000);
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; cancel(); }, 10000);
   try {
     const response = await fetch(base + path, { ...options, signal: controller.signal,
       headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
-    const result = await response.json();
-    if (!response.ok || !result.success) throw new ApiError(response.status, result.message || 'Request failed.');
+    const result = await response.json().catch(error => {
+      if (controller.signal.aborted) throw error;
+      throw new ApiError(response.status, response.status === 503
+        ? 'The MyEgate service is temporarily unavailable. Try again later.'
+        : 'MyEgate returned an unexpected response.');
+    });
+    if (!response.ok || !result?.success) {
+      const code = typeof result?.error?.code === 'string' ? result.error.code : undefined;
+      const message = code === 'CONFIGURATION_UNAVAILABLE' || result?.message === 'Service configuration is unavailable'
+        ? 'MyEgate sign-in is unavailable because the server configuration needs attention.'
+        : code === 'NOT_READY' || code === 'INITIALIZATION_FAILED'
+          ? 'The MyEgate service is temporarily unavailable. Try again later.'
+          : typeof result?.message === 'string' && result.message ? result.message : 'Request failed.';
+      throw new ApiError(response.status, message, code);
+    }
     return result.data as T;
   } catch (error) {
     if (error instanceof ApiError || options.signal?.aborted) throw error;
+    if (timedOut) throw new ApiError(0, 'MyEgate took too long to respond. Try again.');
     throw new ApiError(0, 'Could not reach MyEgate. Check your connection and try again.');
   } finally {
     clearTimeout(timeout);

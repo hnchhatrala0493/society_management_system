@@ -115,8 +115,8 @@ export class AuthService {
     return { ...view, membershipStatus, nextAction, user: { ...view.user, roles } };
   }
 
-  async sessions(claims: Claims, before?: string) {
-    const query = { ...liveSessions(claims), ...(before ? { _id: { $lt: before } } : {}) };
+  async sessions(claims: Claims, before?: string, channel?: 'web-admin') {
+    const query = { ...liveSessions(claims), ...(channel ? { channel } : {}), ...(before ? { _id: { $lt: before } } : {}) };
     const result = await Session.find(query).sort({ _id: -1 }).limit(51);
     const items = result.slice(0, 50).map(session => ({
       id: session.id as string, device: {

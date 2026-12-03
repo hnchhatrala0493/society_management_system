@@ -51,7 +51,7 @@ export function Portal() {
   </div></main>;
   const redirect = data.data && administratorHome(data.data.platformAdmin, location.pathname);
   if (redirect) return <Navigate to={redirect} replace />;
-  if (data.data?.platformAdmin) return <Suspense fallback={<main className="gate" role="status">Loading platform...</main>}><SuperAdminLayout administrator={data.data.administrator} signOut={signOut} /></Suspense>;
+  if (data.data?.platformAdmin) return <Suspense fallback={<main className="gate" role="status">Loading platform...</main>}><SuperAdminLayout administrator={data.data.administrator} links={data.data.navigation} signOut={signOut} /></Suspense>;
   if (!society && data.data?.canSetup && (options.length === 0 || /^\/setup(?:\/|$)/.test(location.pathname))) {
     return <main className="workspace">
       <div className="panel flex items-center justify-between gap-3 mb-4"><Brand />

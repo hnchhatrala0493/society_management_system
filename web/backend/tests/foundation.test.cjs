@@ -5,6 +5,12 @@ const { createApp } = require('../dist/web/backend/src/app');
 const { loadPortalConfig } = require('../dist/web/backend/src/config');
 const { categories, defaults, values } = require('../dist/web/backend/src/settings-registry');
 const { effectiveRolePermissions } = require('../dist/web/backend/src/society-role-policy');
+const { Challenges } = require('../dist/backend/src/auth/challenges');
+const { HttpError } = require('../dist/backend/src/http');
+const { AuthService } = require('../dist/backend/src/auth/service');
+const { Session, User } = require('../dist/backend/src/auth/models');
+const { SocietyCommittee } = require('../dist/web/backend/src/setup/models');
+const { Society } = require('../dist/backend/src/resident/models');
 
 const environment = {
   NODE_ENV: 'test', MONGODB_URI: 'mongodb://localhost/test', REDIS_URL: 'redis://localhost',
@@ -13,6 +19,78 @@ const environment = {
 };
 const config = loadPortalConfig(environment);
 const app = createApp(config, { eval: async () => 1 }, { mode: 'local', send: async () => {} }, pino({ level: 'silent' }));
+const browser = request => request.set('Origin', 'http://localhost:5173').set('X-MyEgate-Portal', '1');
+afterEach(() => jest.restoreAllMocks());
+
+test('portal normalizes valid phone numbers before sending and rejects invalid numbers', async () => {
+  const send = jest.spyOn(Challenges.prototype, 'send').mockResolvedValue({ challengeId: 'fixture', expiresIn: 300, resendAfter: 60, maskedMobileNumber: '+91******3241' });
+  const post = () => browser(request(app).post('/api/v1/auth/otp/send'));
+  await post().send({ countryCode: '+91', numbers: '9876543241' }).expect(400);
+  await post().send({ countryCode: '+91', mobileNumber: '0123456789' }).expect(400);
+  expect(send).not.toHaveBeenCalled();
+  const response = await post().send({ countryCode: '+91', mobileNumber: '98765 43241' }).expect(200);
+  expect(send).toHaveBeenCalledWith('+919876543241');
+  expect(response.body.data.otp).toBeUndefined();
+});
+
+test('unknown and suspended users receive no browser session after challenge verification', async () => {
+  jest.spyOn(Challenges.prototype, 'verify').mockResolvedValue('+919876543241');
+  jest.spyOn(User, 'findOne').mockResolvedValueOnce(null).mockResolvedValueOnce({ status: 'suspended' });
+  jest.spyOn(SocietyCommittee, 'distinct').mockResolvedValue([]);
+  jest.spyOn(Society, 'exists').mockResolvedValue(null);
+  const update = jest.spyOn(User, 'updateOne').mockResolvedValue({});
+  const createSession = jest.spyOn(AuthService.prototype, 'createSession');
+  const post = () => browser(request(app).post('/api/v1/auth/otp/verify')).send({
+    challengeId: '123e4567-e89b-42d3-a456-426614174000', otp: '000000',
+    device: { deviceId: 'fixture-device', platform: 'web', appVersion: '1.0.0' },
+  });
+  expect((await post().expect(403)).headers['set-cookie']).toBeUndefined();
+  expect((await post().expect(403)).headers['set-cookie']).toBeUndefined();
+  expect(update).not.toHaveBeenCalled();
+  expect(createSession).not.toHaveBeenCalled();
+});
+
+test('OTP verification rejects invalid proof and fails closed if challenge storage fails', async () => {
+  const verify = jest.spyOn(Challenges.prototype, 'verify')
+    .mockRejectedValueOnce(new HttpError(400, 'INVALID_OTP', 'Verification code is invalid or expired'))
+    .mockRejectedValueOnce(new Error('private Redis details'));
+  const accountLookup = jest.spyOn(User, 'findOne');
+  const post = () => browser(request(app).post('/api/v1/auth/otp/verify')).send({
+    challengeId: '123e4567-e89b-42d3-a456-426614174000', otp: '000000',
+    device: { deviceId: 'fixture-device', platform: 'web', appVersion: '1.0.0' },
+  });
+  expect((await post().expect(400)).body.error.code).toBe('INVALID_OTP');
+  const unavailable = await post().expect(503);
+  expect(unavailable.body.error.code).toBe('NOT_READY');
+  expect(unavailable.headers['set-cookie']).toBeUndefined();
+  expect(unavailable.text).not.toContain('private Redis details');
+  expect(verify).toHaveBeenCalledTimes(2);
+  expect(accountLookup).not.toHaveBeenCalled();
+});
+
+test('logout all and individual revocation target the portal channel', async () => {
+  const userId = '507f1f77bcf86cd799439011';
+  const target = '507f1f77bcf86cd799439012';
+  jest.spyOn(AuthService.prototype, 'authenticate').mockResolvedValue({ claims: { sub: userId, sid: target, v: 1 } });
+  const one = jest.spyOn(Session, 'updateOne').mockResolvedValue({});
+  const all = jest.spyOn(Session, 'updateMany').mockResolvedValue({});
+  await browser(request(app).delete('/api/v1/auth/sessions/' + target)).expect(200);
+  await browser(request(app).post('/api/v1/auth/logout-all')).expect(200);
+  expect(one).toHaveBeenCalledWith(expect.objectContaining({ _id: target, userId, channel: 'web-admin' }), expect.any(Object));
+  expect(all).toHaveBeenCalledWith(expect.objectContaining({ userId, channel: 'web-admin' }), expect.any(Object));
+});
+
+test('OTP throttling and Redis unavailability stop processing before provider delivery', async () => {
+  const send = jest.fn();
+  const provider = { mode: 'local', send };
+  const post = redis => browser(request(createApp(config, redis, provider, pino({ level: 'silent' }))).post('/api/v1/auth/otp/send'))
+    .send({ countryCode: '+91', mobileNumber: '9876543241' });
+  await post({ eval: async () => 21 }).expect(429);
+  const unavailable = await post({ eval: async () => { throw new Error('private connection details'); } }).expect(503);
+  expect(unavailable.body.error.code).toBe('NOT_READY');
+  expect(unavailable.text).not.toContain('private connection details');
+  expect(send).not.toHaveBeenCalled();
+});
 test('custom roles intersect both base permissions and society restrictions', () => {
   const user = '507f1f77bcf86cd799439011';
   const policy = { version: 2, assignments: { [user]: 'CUSTOM_DEMO' }, roles: [
@@ -34,6 +112,9 @@ test('platform registry validates every default and rejects unregistered and inv
 test('validates portal configuration and uses a separate default port', () => {
   expect(config.PORT).toBe(5001);
   expect(() => loadPortalConfig({ ...environment, CORS_ORIGINS: '' })).toThrow('CORS_ORIGINS');
+  expect(() => loadPortalConfig({ ...environment, OTP_PROVIDER: 'fast2sms', FAST2SMS_ROUTE: 'q', FAST2SMS_API_KEY: 'fixture-key' })).toThrow('FAST2SMS_ROUTE');
+  expect(loadPortalConfig({ ...environment, OTP_PROVIDER: 'fast2sms', FAST2SMS_API_KEY: 'fixture-key',
+    FAST2SMS_SENDER_ID: 'VMSOTP', FAST2SMS_MESSAGE_ID: '12345' }).FAST2SMS_ROUTE).toBe('dlt');
 });
 test('cookie mutations require both a trusted browser origin and portal header', async () => {
   await request(app).post('/api/v1/auth/refresh').expect(403);
@@ -63,14 +144,14 @@ test('administration requires a bearer and the documentation describes cookie se
   await request(app).get('/api/docs/').expect(200);
 });
 
-const dev = { ...environment, NODE_ENV: 'development', MONGODB_URI: 'mongodb://127.0.0.1:27017/myegate_admin_dev',
+const dev = { ...environment, NODE_ENV: 'development', MONGODB_URI: 'mongodb://127.0.0.1:27017/myegate_staging',
   ENABLE_DEV_LOGIN: 'true', DEV_LOGIN_OTP: '123456', DEV_LOGIN_ALLOWED_MOBILES: '+919000000001,+919000000002' };
 
 test('developer login is opt-in and requires isolated local configuration', () => {
   expect(loadPortalConfig(dev).devLogin.mobiles.size).toBe(2);
   expect(loadPortalConfig(environment).devLogin).toBeUndefined();
   for (const override of [{ NODE_ENV: 'test' }, { NODE_ENV: 'production' }, { HOST: '0.0.0.0' },
-    { MONGODB_URI: 'mongodb://db.example/myegate_admin_dev' }, { MONGODB_URI: 'mongodb://localhost/shared' },
+    { MONGODB_URI: 'mongodb://db.example/myegate_staging' }, { MONGODB_URI: 'mongodb://localhost/shared' },
     { REDIS_URL: 'redis://db.example' }, { CORS_ORIGINS: 'https://example.test' },
     { DEV_LOGIN_ALLOWED_MOBILES: '+919000000003' }]) {
     expect(() => loadPortalConfig({ ...dev, ...override })).toThrow();

@@ -25,21 +25,29 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
   const verifying = Boolean(challenge || devMobile);
   const [deadline, setDeadline] = useState(0);
   const [remaining, setRemaining] = useState(0);
+  const [expiresAt, setExpiresAt] = useState(0);
+  const [expired, setExpired] = useState(false);
   const [error, setError] = useState('');
   const [denied, setDenied] = useState(false);
   const [resending, setResending] = useState(false);
   const phone = useForm<z.infer<typeof phoneSchema>>({ resolver: zodResolver(phoneSchema), defaultValues: { countryCode: '+91', mobileNumber: '' } });
   const code = useForm<z.infer<typeof codeSchema>>({ resolver: zodResolver(codeSchema), defaultValues: { otp: '' } });
   useEffect(() => {
-    if (!deadline) return;
-    const tick = () => setRemaining(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    if (!challenge) return;
+    const tick = () => {
+      const now = Date.now();
+      setRemaining(Math.max(0, Math.ceil((deadline - now) / 1000)));
+      setExpired(now >= expiresAt);
+    };
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [deadline]);
+  }, [challenge, deadline, expiresAt]);
   const setIssued = (value: Challenge) => {
     setChallenge(value);
     setDenied(false);
     setDeadline(Date.now() + value.resendAfter * 1000);
+    setExpiresAt(Date.now() + value.expiresIn * 1000);
+    setExpired(false);
     setRemaining(value.resendAfter);
     code.reset();
   };
@@ -56,6 +64,10 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
   });
   const verify = code.handleSubmit(async input => {
     if (!challenge && !devMobile) return;
+    if (challenge && !devMobile && Date.now() >= expiresAt) {
+      setExpired(true);
+      return;
+    }
     setError('');
     try {
       if (devMobile) await devLogin(devMobile, input.otp);
@@ -71,7 +83,13 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
     if (!challenge || remaining || resending) return;
     setError('');
     setResending(true);
-    try { setIssued(await otpResend(challenge.challengeId)); }
+    try {
+      const { countryCode, mobileNumber } = phone.getValues();
+      const issued = Date.now() >= expiresAt
+        ? await otpSend(countryCode, mobileNumber)
+        : await otpResend(challenge.challengeId);
+      setIssued(issued);
+    }
     catch (cause) { setError(errorMessage(cause)); }
     finally { setResending(false); }
   }
@@ -81,7 +99,7 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
       <div className="auth-wordmark"><Brand /></div>
       <div className="auth-card">
         <div className="auth-mark">{verifying ? <LockKeyhole size={23} /> : <ShieldCheck size={23} />}</div>
-        <h1>{denied || reason === 'unauthorized' ? 'Administrator access required' : verifying ? 'Verify your mobile number' : 'Administrator Portal'}</h1>
+        <h1>{denied || reason === 'unauthorized' ? 'Administrator access required' : verifying ? 'Verify your mobile number' : 'Admin Portal'}</h1>
         {developerMode && <small className="muted">Developer Mode</small>}
         <p className="muted">{devMobile && !denied ? 'Enter the configured development code.' :
           challenge ? 'Enter the code sent to ' + challenge.maskedMobileNumber : 'Sign in with the mobile number linked to your society assignment.'}</p>
@@ -94,15 +112,16 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
           <div className="phone-field">
             <div className="country-select"><select aria-label="Calling code" {...phone.register('countryCode')}><option>+91</option><option>+1</option><option>+44</option><option>+971</option></select><ChevronDown size={15} /></div>
             <Smartphone size={16} />
-            <input id="mobile" type="tel" autoComplete="tel-national" placeholder="98765 43210" aria-invalid={!!phone.formState.errors.mobileNumber} {...phone.register('mobileNumber')} />
+            <input id="mobile" type="tel" autoComplete="tel-national" placeholder="Enter a Mobile no." aria-invalid={!!phone.formState.errors.mobileNumber} {...phone.register('mobileNumber')} />
           </div>
           {phone.formState.errors.mobileNumber && <p className="field-error">{phone.formState.errors.mobileNumber.message}</p>}
           <Button type="submit" className="w-full" disabled={phone.formState.isSubmitting || capability.isFetching}>{phone.formState.isSubmitting ? 'Sending code…' : developerMode ? 'Continue' : 'Send OTP'}</Button>
         </form> : <form onSubmit={verify}>
           <label htmlFor="otp">One-time code</label>
           <input className="otp-field" id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" maxLength={6} {...code.register('otp')} />
+          {challenge && expired && <p role="status" className="status-info">This code expired. Request a new code to continue.</p>}
           {code.formState.errors.otp && <p className="field-error">{code.formState.errors.otp.message}</p>}
-          <Button type="submit" className="w-full" disabled={code.formState.isSubmitting || resending}>{code.formState.isSubmitting ? 'Verifying…' : 'Verify OTP'}</Button>
+          <Button type="submit" className="w-full" disabled={code.formState.isSubmitting || resending || Boolean(challenge && expired)}>{code.formState.isSubmitting ? 'Verifying…' : 'Verify OTP'}</Button>
           <div className="auth-actions">{challenge && <Button variant="ghost" disabled={!!remaining || resending || code.formState.isSubmitting} onClick={() => void resend()}>{remaining ? 'Resend in ' + timeLabel(remaining) : resending ? 'Sending…' : 'Resend OTP'}</Button>}
             <Button variant="ghost" disabled={resending || code.formState.isSubmitting} onClick={() => { setChallenge(null); setDevMobile(''); setError(''); }}>Change number</Button></div>
         </form>}

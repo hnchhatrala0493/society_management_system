@@ -98,11 +98,13 @@ let deviceId: string | undefined;
 export async function otpVerify(challengeId: string, otp: string) {
   deviceId ??= crypto.randomUUID();
   const start = ++generation;
-  const { data } = await browserLock(() => publicApi.post<Envelope<Session>>('/auth/otp/verify', { challengeId, otp,
+  const { data } = await browserLock(() => publicApi.post<Envelope<Session & { account?: Bootstrap }>>('/auth/otp/verify', { challengeId, otp,
     device: { deviceId, platform: 'web', appVersion: '1.0.0' } }));
   if (start !== generation) return;
   queryClient.clear();
-  store.dispatch(signedIn(data.data));
+  const { account, ...session } = data.data;
+  if (account) queryClient.setQueryData(['bootstrap', session.sessionId], account);
+  store.dispatch(signedIn(session));
 }
 
 export async function logout(reason: 'expired' | 'unauthorized' | null = null) {

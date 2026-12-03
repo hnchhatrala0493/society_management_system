@@ -4,7 +4,7 @@ import { SocietySettings } from './setup/models';
 import { HttpError } from '../../../backend/src/http';
 import { platformSettings } from './settings-service';
 import { rolePermissions, roles, type Permission } from './role-catalog';
-import { effectiveRolePermissions, rolePolicies } from './society-role-policy';
+import { assignedCustomRole, effectiveRolePermissions, rolePolicies } from './society-role-policy';
 import { permissionRegistry, portalModules } from './role-registry';
 export { permissions, roles, rolePermissions, type Permission } from './role-catalog';
 const grants = new Schema({
@@ -49,6 +49,7 @@ export async function assignedSocieties(userId: string) {
     return role && role !== 'SUPER_ADMIN' && Object.hasOwn(rolePermissions, role) ? [{ id: society._id.toString(), name: society.name, logo: society.logo ?? null,
       timezone: typeof settings?.timezone === 'string' ? settings.timezone : society.timezone ?? 'UTC', role,
       permissionVersion: policy?.version ?? 0,
+      customRole: assignedCustomRole(policy, role, userId)?.id ?? null,
       navigation: modulesForNavigation,
       permissions: effectiveRolePermissions(policy, role, userId).filter(permission => enabledPermissions.has(permission) && (!platformKeys[permission] || platformFeatures.values[platformKeys[permission]!] !== false) &&
         (!keys[permission] || modules?.[keys[permission]!] !== false) &&

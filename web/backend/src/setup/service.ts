@@ -135,6 +135,10 @@ export async function saveSetup(actor: Actor, id: string, version: number, chang
 export async function invite(societyId: string, entry: NonNullable<NonNullable<Setup['management']>['committee']>[number]) {
   await SocietyCommittee.updateOne({ societyId, phone: entry.phone, position: entry.position }, { $setOnInsert: entry }, { upsert: true });
 }
+export async function hasActiveCommitteeInvitation(mobileNumber: string) {
+  const societyIds = await SocietyCommittee.distinct('societyId', { phone: mobileNumber, acceptedAt: { $exists: false }, userId: { $exists: false } });
+  return Boolean(await Society.exists({ _id: { $in: societyIds }, status: 'ACTIVE' }));
+}
 export async function acceptInvitations(userId: string) {
   const user = await User.findOne({ _id: userId, status: 'active', mobileVerifiedAt: { $type: 'date' } }).select('mobileNumber').lean();
   if (!user) return;

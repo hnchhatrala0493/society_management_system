@@ -1,0 +1,372 @@
+import { Types, type QueryFilter } from 'mongoose';
+import type { Env } from '../config/env';
+import { NOTIFICATION_TYPES, REALTIME_EVENTS, type ApprovalStatus, type VisitorCategory, type VisitStatus } from '../constants';
+import { Upload } from '../models/guard';
+import { Block, Flat, SocietyMembership, Visitor, type VisitorDoc } from '../models/shared';
+import { publish, rooms } from '../sockets/publisher';
+import { deterministicId } from '../utils/crypto';
+import { AppError, errors } from '../utils/http';
+import { pageResult, skip, type PageInput } from '../utils/pagination';
+import { maskMobile, normalizeMobile } from '../utils/phone';
+import type { Assignment } from './assignment.service';
+import { audit } from './audit.service';
+import { notify } from './notification.service';
+
+export type GuardContext = { userId: string; sessionId: string; assignment: Assignment };
+type Lean<T> = T & { _id: Types.ObjectId };
+
+export type VisitorInput = {
+  clientRequestId: string; flatId: string; name: string; category: VisitorCategory; purpose: string;
+  mobileNumber?: string; countryCode?: string; visitorCount?: number; vehicleNumber?: string; vehicleType?: string;
+  photoKey?: string; notes?: string; company?: string; deliveryCategory?: string; serviceType?: string; requestApproval?: boolean;
+};
+export type VisitorChanges = Partial<Pick<VisitorInput, 'name' | 'purpose' | 'mobileNumber' | 'countryCode' | 'visitorCount' | 'vehicleNumber' | 'vehicleType' | 'photoKey' | 'notes' | 'company'>>;
+export type VisitorListQuery = PageInput & {
+  status?: string; approvalStatus?: ApprovalStatus; visitStatus?: VisitStatus; category?: string | string[]; flatId?: string;
+  search?: string; from?: Date; to?: Date; scope?: 'gate' | 'society';
+};
+
+const MAX_APPROVAL_REQUESTS = 5;
+const RESEND_COOLDOWN_MS = 30_000;
+const TERMINAL = ['CHECKED_OUT', 'REJECTED', 'CANCELLED'];
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Derives the approval and visit statuses from the canonical shared status. */
+export function deriveStatuses(row: { status: string; approvalExpiresAt?: Date | null }, now = new Date()): { approvalStatus: ApprovalStatus; visitStatus: VisitStatus } {
+  const expired = !row.approvalExpiresAt || row.approvalExpiresAt <= now;
+  switch (row.status) {
+    case 'PENDING': return { approvalStatus: expired ? 'EXPIRED' : 'PENDING', visitStatus: 'AWAITING_APPROVAL' };
+    case 'APPROVED': return expired ? { approvalStatus: 'EXPIRED', visitStatus: 'AWAITING_APPROVAL' } : { approvalStatus: 'APPROVED', visitStatus: 'READY_FOR_CHECK_IN' };
+    case 'REJECTED': return { approvalStatus: 'REJECTED', visitStatus: 'DENIED' };
+    case 'CHECKED_IN': return { approvalStatus: 'APPROVED', visitStatus: 'CHECKED_IN' };
+    case 'CHECKED_OUT': return { approvalStatus: 'APPROVED', visitStatus: 'CHECKED_OUT' };
+    default: return { approvalStatus: 'CANCELLED', visitStatus: 'CANCELLED' };
+  }
+}
+
+/** Filter equivalent of a derived status, for list queries. */
+function derivedFilter(query: Pick<VisitorListQuery, 'approvalStatus' | 'visitStatus'>, now: Date): QueryFilter<VisitorDoc> {
+  const live = { approvalExpiresAt: { $gt: now } };
+  const dead = { $or: [{ approvalExpiresAt: { $lte: now } }, { approvalExpiresAt: null }] };
+  const approval: Record<ApprovalStatus, QueryFilter<VisitorDoc>> = {
+    PENDING: { status: 'PENDING', ...live },
+    APPROVED: { $or: [{ status: 'APPROVED', ...live }, { status: { $in: ['CHECKED_IN', 'CHECKED_OUT'] } }] },
+    REJECTED: { status: 'REJECTED' },
+    EXPIRED: { status: { $in: ['PENDING', 'APPROVED'] }, ...dead },
+    CANCELLED: { status: 'CANCELLED' },
+  };
+  const visit: Record<VisitStatus, QueryFilter<VisitorDoc>> = {
+    AWAITING_APPROVAL: { $or: [{ status: 'PENDING' }, { status: 'APPROVED', ...dead }] },
+    READY_FOR_CHECK_IN: { status: 'APPROVED', ...live },
+    CHECKED_IN: { status: 'CHECKED_IN' }, CHECKED_OUT: { status: 'CHECKED_OUT' },
+    CANCELLED: { status: 'CANCELLED' }, DENIED: { status: 'REJECTED' },
+  };
+  const parts = [query.approvalStatus && approval[query.approvalStatus], query.visitStatus && visit[query.visitStatus]].filter(Boolean) as QueryFilter<VisitorDoc>[];
+  return parts.length ? { $and: parts } : {};
+}
+
+export async function flatLabels(ids: (Types.ObjectId | string)[]) {
+  const flats = ids.length ? await Flat.find({ _id: { $in: [...new Set(ids.map(String))] } }).select('blockId flatNumber').lean() : [];
+  const blocks = flats.length ? await Block.find({ _id: { $in: flats.map(row => row.blockId) } }).select('blockCode blockName').lean() : [];
+  return new Map(flats.map(flat => {
+    const block = blocks.find(row => row._id.equals(flat.blockId));
+    const prefix = block ? block.blockCode + '-' : '';
+    return [String(flat._id), { id: String(flat._id), label: flat.flatNumber.startsWith(prefix) ? flat.flatNumber : prefix + flat.flatNumber, blockName: block?.blockName ?? null }];
+  }));
+}
+
+export function visitorView(row: Lean<VisitorDoc>, flats: Map<string, { id: string; label: string; blockName: string | null }>, options: { fullMobile?: boolean } = {}) {
+  const now = new Date();
+  return {
+    id: String(row._id), societyId: String(row.societyId), gateId: row.gateId ? String(row.gateId) : null,
+    flat: flats.get(String(row.flatId)) ?? { id: String(row.flatId), label: 'Unknown flat', blockName: null },
+    flatId: String(row.flatId), name: row.fullName ?? '', category: row.category ?? 'Other', purpose: row.purpose ?? '',
+    mobileNumber: options.fullMobile ? row.mobileNumber ?? null : maskMobile(row.mobileNumber),
+    visitorCount: row.visitorCount ?? 1, vehicleNumber: row.vehicleNumber ?? null, vehicleType: row.vehicleType ?? null,
+    company: row.company ?? null, deliveryCategory: row.deliveryCategory ?? null, serviceType: row.serviceType ?? null,
+    photoKey: row.photoKey ?? null, notes: row.notes ?? null, source: row.source ?? 'GATE',
+    status: row.status, ...deriveStatuses(row, now),
+    approvalRequestedAt: row.approvalRequestedAt ?? null, approvalExpiresAt: row.approvalExpiresAt ?? null,
+    approvalRequestCount: row.approvalRequestCount ?? 0, decidedAt: row.decidedAt ?? null,
+    entryTime: row.checkedInAt ?? null, exitTime: row.checkedOutAt ?? null, cancelReason: row.cancelReason ?? null,
+    createdAt: row.createdAt, updatedAt: row.updatedAt,
+  };
+}
+export type VisitorView = ReturnType<typeof visitorView>;
+
+async function view(row: Lean<VisitorDoc>, fullMobile = true) {
+  return visitorView(row, await flatLabels([row.flatId]), { fullMobile });
+}
+export async function views(rows: Lean<VisitorDoc>[]) {
+  const labels = await flatLabels(rows.map(row => row.flatId));
+  return rows.map(row => visitorView(row, labels));
+}
+
+const stateError = (row: { status: string; approvalExpiresAt?: Date | null }, action: string) => {
+  const { approvalStatus } = deriveStatuses(row);
+  if (action === 'check-in') {
+    if (row.status === 'CHECKED_IN') return errors.conflict('ALREADY_CHECKED_IN', 'Visitor is already checked in');
+    if (row.status === 'CHECKED_OUT') return errors.conflict('ALREADY_CHECKED_OUT', 'Visit already completed');
+    if (approvalStatus === 'PENDING') return errors.conflict('APPROVAL_PENDING', 'Resident approval is still pending');
+    if (approvalStatus === 'EXPIRED') return errors.conflict('APPROVAL_EXPIRED', 'Resident approval expired. Request approval again.');
+    if (row.status === 'REJECTED') return errors.conflict('VISITOR_REJECTED', 'Resident rejected this visitor');
+  }
+  if (action === 'check-out') {
+    if (row.status === 'CHECKED_OUT') return errors.conflict('ALREADY_CHECKED_OUT', 'Visitor is already checked out');
+    return errors.conflict('NOT_CHECKED_IN', 'Visitor is not checked in');
+  }
+  if (row.status === 'CANCELLED') return errors.conflict('VISIT_CANCELLED', 'Visit was cancelled');
+  return errors.conflict('INVALID_STATUS_TRANSITION', `Cannot ${action} a visitor in status ${row.status}`);
+};
+
+export class VisitorService {
+  constructor(private env: Env) {}
+
+  private gateScope(ctx: GuardContext) {
+    return { societyId: ctx.assignment.societyId, gateId: ctx.assignment.gateId };
+  }
+  private societyScope(ctx: GuardContext) {
+    return { societyId: ctx.assignment.societyId };
+  }
+  private emit(ctx: GuardContext, event: string, payload: unknown) {
+    publish([rooms.gate(ctx.assignment.societyId, ctx.assignment.gateId), rooms.society(ctx.assignment.societyId)], event, payload as object);
+    publish([rooms.gate(ctx.assignment.societyId, ctx.assignment.gateId)], REALTIME_EVENTS.dashboardUpdated, { societyId: ctx.assignment.societyId, gateId: ctx.assignment.gateId });
+  }
+
+  /** Flat must be active, belong to the assigned society and have at least one approved resident. */
+  async verifyFlat(societyId: string, flatId: string) {
+    const flat = await Flat.findOne({ _id: flatId, societyId, status: 'ACTIVE' }).select('blockId').lean();
+    if (!flat || !await Block.exists({ _id: flat.blockId, societyId, status: 'ACTIVE' })) throw errors.notFound('Flat');
+    const residents = await this.residentIds(societyId, flatId);
+    if (!residents.length) throw errors.conflict('NO_ACTIVE_RESIDENT', 'No approved resident is available to approve visitors for this flat');
+    return residents;
+  }
+
+  async residentIds(societyId: string, flatId: string | Types.ObjectId) {
+    const now = new Date();
+    const rows = await SocietyMembership.find({ societyId, flatId, status: 'APPROVED', $or: [{ moveOutDate: null }, { moveOutDate: { $gt: now } }] })
+      .select('userId').lean();
+    return rows.map(row => String(row.userId));
+  }
+
+  async verifyUpload(societyId: string, key: string | undefined, purposes: string[]) {
+    if (!key) return;
+    if (!await Upload.exists({ societyId, storageKey: key, purpose: { $in: purposes } })) {
+      throw errors.invalid('INVALID_UPLOAD', 'Attachment not found for this society');
+    }
+  }
+
+  async create(ctx: GuardContext, input: VisitorInput) {
+    const { societyId } = ctx.assignment;
+    const residents = await this.verifyFlat(societyId, input.flatId);
+    await this.verifyUpload(societyId, input.photoKey, ['visitor-photo']);
+    const mobile = input.mobileNumber ? normalizeMobile(input.countryCode ?? '+91', input.mobileNumber).e164 : undefined;
+    const id = new Types.ObjectId(deterministicId('guard-visitor', societyId, ctx.userId, input.clientRequestId));
+    const now = new Date();
+    const request = input.requestApproval !== false;
+    const record = {
+      _id: id, societyId, gateId: ctx.assignment.gateId, guardId: ctx.assignment.guardId, flatId: input.flatId,
+      fullName: input.name, category: input.category, purpose: input.purpose, mobileNumber: mobile, visitorCount: input.visitorCount ?? 1,
+      vehicleNumber: input.vehicleNumber, vehicleType: input.vehicleType, photoKey: input.photoKey, notes: input.notes,
+      company: input.company, deliveryCategory: input.deliveryCategory, serviceType: input.serviceType,
+      source: 'GATE' as const, createdBy: ctx.userId, status: 'PENDING' as const,
+      // A draft (requestApproval=false) is created already expired so residents never see it until requested.
+      approvalExpiresAt: request ? new Date(now.getTime() + this.env.APPROVAL_EXPIRY_MINUTES * 60_000) : now,
+      ...(request ? { approvalRequestedAt: now, approvalRequestCount: 1 } : { approvalRequestCount: 0 }),
+    };
+    try {
+      await Visitor.create(record);
+    } catch (error) {
+      if ((error as { code?: number }).code !== 11000) throw error;
+      const existing = await Visitor.findOne({ _id: id, societyId }).lean<Lean<VisitorDoc>>();
+      if (!existing || String(existing.flatId) !== input.flatId || existing.fullName !== input.name) {
+        throw errors.conflict('IDEMPOTENCY_CONFLICT', 'clientRequestId was already used for a different visitor');
+      }
+      return { visitor: await view(existing), duplicate: true };
+    }
+    const row = (await Visitor.findById(id).lean<Lean<VisitorDoc>>())!;
+    const result = await view(row);
+    if (request) await this.notifyResidents(row, residents);
+    await audit({ actorId: ctx.userId, societyId, action: 'guard.visitor.created', resourceType: 'visitor', resourceId: id,
+      changedFields: Object.keys(input).filter(key => key !== 'mobileNumber') });
+    this.emit(ctx, REALTIME_EVENTS.visitorCreated, { visitor: result });
+    return { visitor: result, duplicate: false };
+  }
+
+  private async notifyResidents(row: Lean<VisitorDoc>, residents?: string[]) {
+    const userIds = residents ?? await this.residentIds(String(row.societyId), row.flatId);
+    const delivery = row.category === 'Delivery';
+    await notify({
+      userIds, societyId: String(row.societyId), app: 'resident',
+      type: delivery ? NOTIFICATION_TYPES.deliveryRequest : NOTIFICATION_TYPES.visitorApprovalRequest,
+      title: delivery ? 'Delivery at the gate' : 'Visitor at the gate',
+      message: `${row.fullName ?? 'A visitor'}${row.company ? ' (' + row.company + ')' : ''} is waiting for your approval.`,
+      resourceType: 'visitor', resourceId: String(row._id),
+    });
+  }
+
+  async list(ctx: GuardContext, query: VisitorListQuery) {
+    const now = new Date();
+    const filter: QueryFilter<VisitorDoc> = {
+      ...(query.scope === 'society' ? this.societyScope(ctx) : this.gateScope(ctx)),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.category ? { category: Array.isArray(query.category) ? { $in: query.category } : query.category } : {}),
+      ...(query.flatId ? { flatId: query.flatId } : {}),
+      ...(query.from || query.to ? { createdAt: { ...(query.from ? { $gte: query.from } : {}), ...(query.to ? { $lt: query.to } : {}) } } : {}),
+      ...derivedFilter(query, now),
+    };
+    if (query.search) {
+      const pattern = new RegExp(escapeRegex(query.search), 'i');
+      Object.assign(filter, { $and: [...((filter.$and as QueryFilter<VisitorDoc>[]) ?? []), { $or: [{ fullName: pattern }, { vehicleNumber: pattern }, { company: pattern }] }] });
+    }
+    const [rows, total] = await Promise.all([
+      Visitor.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip(query)).limit(query.limit).lean<Lean<VisitorDoc>[]>(),
+      Visitor.countDocuments(filter),
+    ]);
+    return pageResult(await views(rows), total, query);
+  }
+
+  pending(ctx: GuardContext, page: PageInput & { category?: string | string[] }) { return this.list(ctx, { ...page, approvalStatus: 'PENDING' }); }
+  approved(ctx: GuardContext, page: PageInput & { category?: string | string[] }) { return this.list(ctx, { ...page, visitStatus: 'READY_FOR_CHECK_IN' }); }
+  inside(ctx: GuardContext, page: PageInput & { category?: string | string[] }) { return this.list(ctx, { ...page, status: 'CHECKED_IN', scope: 'society' }); }
+  /** Completed, denied, cancelled and expired visits at the guard's gate. */
+  async history(ctx: GuardContext, query: VisitorListQuery) {
+    const now = new Date();
+    const filter: QueryFilter<VisitorDoc> = {
+      ...this.gateScope(ctx),
+      $or: [{ status: { $in: TERMINAL } }, { status: { $in: ['PENDING', 'APPROVED'] }, approvalExpiresAt: { $lte: now } }],
+      ...(query.category ? { category: Array.isArray(query.category) ? { $in: query.category } : query.category } : {}),
+      ...(query.flatId ? { flatId: query.flatId } : {}),
+      ...(query.from || query.to ? { createdAt: { ...(query.from ? { $gte: query.from } : {}), ...(query.to ? { $lt: query.to } : {}) } } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      Visitor.find(filter).sort({ updatedAt: -1, _id: -1 }).skip(skip(query)).limit(query.limit).lean<Lean<VisitorDoc>[]>(),
+      Visitor.countDocuments(filter),
+    ]);
+    return pageResult(await views(rows), total, query);
+  }
+
+  /** Detail is readable across the guard's society (visitors may exit via another gate). */
+  async get(ctx: GuardContext, id: string, category?: string[]) {
+    const row = await Visitor.findOne({ _id: id, ...this.societyScope(ctx), ...(category ? { category: { $in: category } } : {}) }).lean<Lean<VisitorDoc>>();
+    if (!row) throw errors.notFound('Visitor');
+    return view(row);
+  }
+
+  async update(ctx: GuardContext, id: string, changes: VisitorChanges) {
+    const existing = await Visitor.findOne({ _id: id, ...this.gateScope(ctx) }).lean<Lean<VisitorDoc>>();
+    if (!existing) throw errors.notFound('Visitor');
+    const keys = Object.keys(changes);
+    const notesOnly = keys.every(key => key === 'notes');
+    if (TERMINAL.includes(existing.status) || (existing.status !== 'PENDING' && !notesOnly)) {
+      throw errors.conflict('VISITOR_LOCKED', 'Only notes can be changed after the resident decision');
+    }
+    await this.verifyUpload(ctx.assignment.societyId, changes.photoKey, ['visitor-photo']);
+    const set: Record<string, unknown> = {
+      ...(changes.name !== undefined && { fullName: changes.name }),
+      ...(changes.purpose !== undefined && { purpose: changes.purpose }),
+      ...(changes.mobileNumber !== undefined && { mobileNumber: normalizeMobile(changes.countryCode ?? '+91', changes.mobileNumber).e164 }),
+      ...(changes.visitorCount !== undefined && { visitorCount: changes.visitorCount }),
+      ...(changes.vehicleNumber !== undefined && { vehicleNumber: changes.vehicleNumber }),
+      ...(changes.vehicleType !== undefined && { vehicleType: changes.vehicleType }),
+      ...(changes.photoKey !== undefined && { photoKey: changes.photoKey }),
+      ...(changes.notes !== undefined && { notes: changes.notes }),
+      ...(changes.company !== undefined && { company: changes.company }),
+    };
+    const row = await Visitor.findOneAndUpdate({ _id: id, ...this.gateScope(ctx), status: existing.status, updatedAt: existing.updatedAt },
+      { $set: set }, { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
+    if (!row) throw errors.conflict('VISITOR_STATE_CHANGED', 'Visitor changed concurrently. Reload and try again.');
+    await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.visitor.updated', resourceType: 'visitor', resourceId: id, changedFields: keys });
+    return view(row);
+  }
+
+  async checkIn(ctx: GuardContext, id: string, category?: string[]) {
+    const now = new Date();
+    const scope = { _id: id, ...this.gateScope(ctx), ...(category ? { category: { $in: category } } : {}) };
+    // Atomic precondition: resident-approved, approval unexpired, at the guard's assigned gate.
+    const row = await Visitor.findOneAndUpdate(
+      { ...scope, status: 'APPROVED', decisionBy: { $type: 'objectId' }, approvalExpiresAt: { $gt: now } },
+      { $set: { status: 'CHECKED_IN', checkedInAt: now, checkInGateId: ctx.assignment.gateId, lastGateActorId: ctx.userId } },
+      { returnDocument: 'after' },
+    ).lean<Lean<VisitorDoc>>();
+    if (!row) {
+      const existing = await Visitor.findOne(scope).lean<Lean<VisitorDoc>>();
+      if (!existing) throw errors.notFound('Visitor');
+      throw stateError(existing, 'check-in');
+    }
+    await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.visitor.checked_in', resourceType: 'visitor', resourceId: id });
+    const result = await view(row);
+    this.emit(ctx, REALTIME_EVENTS.visitorCheckedIn, { visitor: result });
+    return result;
+  }
+
+  async checkOut(ctx: GuardContext, id: string, category?: string[]) {
+    const now = new Date();
+    const scope = { _id: id, ...this.societyScope(ctx), ...(category ? { category: { $in: category } } : {}) };
+    const row = await Visitor.findOneAndUpdate({ ...scope, status: 'CHECKED_IN' },
+      { $set: { status: 'CHECKED_OUT', checkedOutAt: now, checkOutGateId: ctx.assignment.gateId, lastGateActorId: ctx.userId } },
+      { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
+    if (!row) {
+      const existing = await Visitor.findOne(scope).lean<Lean<VisitorDoc>>();
+      if (!existing) throw errors.notFound('Visitor');
+      throw stateError(existing, 'check-out');
+    }
+    await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.visitor.checked_out', resourceType: 'visitor', resourceId: id });
+    const result = await view(row);
+    this.emit(ctx, REALTIME_EVENTS.visitorCheckedOut, { visitor: result });
+    return result;
+  }
+
+  async cancel(ctx: GuardContext, id: string, reason?: string, onlyPending = false) {
+    const row = await Visitor.findOneAndUpdate({ _id: id, ...this.gateScope(ctx), status: { $in: onlyPending ? ['PENDING'] : ['PENDING', 'APPROVED'] } },
+      { $set: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason, lastGateActorId: ctx.userId } }, { returnDocument: 'after' })
+      .lean<Lean<VisitorDoc>>();
+    if (!row) {
+      const existing = await Visitor.findOne({ _id: id, ...this.gateScope(ctx) }).lean<Lean<VisitorDoc>>();
+      if (!existing) throw errors.notFound('Visitor');
+      if (existing.status === 'CANCELLED') throw errors.conflict('VISIT_CANCELLED', 'Visit was already cancelled');
+      throw errors.conflict('INVALID_STATUS_TRANSITION', `Cannot cancel a visitor in status ${existing.status}`);
+    }
+    await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: onlyPending ? 'guard.approval.cancelled' : 'guard.visitor.cancelled', resourceType: 'visitor', resourceId: id });
+    const result = await view(row);
+    this.emit(ctx, REALTIME_EVENTS.visitorApprovalUpdated, { visitor: result });
+    return result;
+  }
+
+  /** Sends (or re-sends) the approval request. Never changes a resident decision except an expired approval. */
+  async requestApproval(ctx: GuardContext, id: string, resend: boolean) {
+    const now = new Date();
+    const existing = await Visitor.findOne({ _id: id, ...this.gateScope(ctx) }).lean<Lean<VisitorDoc>>();
+    if (!existing) throw errors.notFound('Visitor');
+    const { approvalStatus } = deriveStatuses(existing, now);
+    const eligible = approvalStatus === 'EXPIRED' || (approvalStatus === 'PENDING' && (resend || !existing.approvalRequestedAt));
+    if (!eligible) {
+      if (approvalStatus === 'PENDING') throw errors.conflict('APPROVAL_ALREADY_REQUESTED', 'Approval already requested. Use resend-approval.');
+      throw errors.conflict('INVALID_STATUS_TRANSITION', `Approval cannot be requested in status ${existing.status}`);
+    }
+    if ((existing.approvalRequestCount ?? 0) >= MAX_APPROVAL_REQUESTS) throw errors.conflict('APPROVAL_REQUEST_LIMIT', 'Approval request limit reached for this visitor');
+    if (existing.approvalRequestedAt && now.getTime() - existing.approvalRequestedAt.getTime() < RESEND_COOLDOWN_MS) {
+      throw new AppError(429, 'APPROVAL_COOLDOWN', 'Please wait before resending the approval request');
+    }
+    const residents = await this.verifyFlat(ctx.assignment.societyId, String(existing.flatId));
+    const row = await Visitor.findOneAndUpdate({ _id: id, ...this.gateScope(ctx), status: existing.status, updatedAt: existing.updatedAt }, {
+      $set: { status: 'PENDING', approvalRequestedAt: now, approvalExpiresAt: new Date(now.getTime() + this.env.APPROVAL_EXPIRY_MINUTES * 60_000) },
+      $unset: { decisionBy: 1, decidedAt: 1, guardDecisionNotifiedAt: 1 }, $inc: { approvalRequestCount: 1 },
+    }, { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
+    if (!row) throw errors.conflict('VISITOR_STATE_CHANGED', 'Visitor changed concurrently. Reload and try again.');
+    await this.notifyResidents(row, residents);
+    await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: resend ? 'guard.approval.resent' : 'guard.approval.requested', resourceType: 'visitor', resourceId: id });
+    const result = await view(row);
+    this.emit(ctx, REALTIME_EVENTS.visitorApprovalUpdated, { visitor: result });
+    return result;
+  }
+
+  async approvalStatus(ctx: GuardContext, id: string) {
+    const row = await Visitor.findOne({ _id: id, ...this.societyScope(ctx) }).lean<Lean<VisitorDoc>>();
+    if (!row) throw errors.notFound('Visitor');
+    const derived = deriveStatuses(row);
+    return { visitorId: id, status: row.status, ...derived, requestedAt: row.approvalRequestedAt ?? null, expiresAt: row.approvalExpiresAt ?? null,
+      decidedAt: row.decidedAt ?? null, decidedBy: row.decisionBy ? 'RESIDENT' : null, requestCount: row.approvalRequestCount ?? 0,
+      canCheckIn: derived.visitStatus === 'READY_FOR_CHECK_IN' && String(row.gateId) === ctx.assignment.gateId };
+  }
+}

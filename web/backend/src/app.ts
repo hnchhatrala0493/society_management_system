@@ -14,7 +14,7 @@ import type { OtpProvider } from '../../../backend/src/auth/delivery';
 import { objectId, normalizeMobile, schemas } from '../../../backend/src/auth/schemas';
 import { AuthService } from '../../../backend/src/auth/service';
 import { Session, User } from '../../../backend/src/auth/models';
-import { liveSession } from '../../../backend/src/auth/repository';
+import { liveSession, liveSessions } from '../../../backend/src/auth/repository';
 import { verify } from '../../../backend/src/auth/tokens';
 import type { Config } from '../../../backend/src/config';
 import { errorResponse, HttpError, respond, unauthorized } from '../../../backend/src/http';
@@ -32,15 +32,29 @@ import { devPortalAccounts } from './dev-accounts';
 import { operationalLists, platformRoutes } from './platform';
 import { setupRoutes } from './setup/routes';
 import { type InvitationProvider } from './setup/registration';
-import { acceptInvitations, canSetup as requireSetup, platformIds, recordFor, writableIds } from './setup/service';
+import { AuditLog } from './setup/models';
+import { acceptInvitations, hasActiveCommitteeInvitation, canSetup as requireSetup, platformIds, recordFor, writableIds } from './setup/service';
 
 const channel = 'web-admin';
 const challenge = z.object({ challengeId: z.uuid(), expiresIn: z.number(), resendAfter: z.number(), maskedMobileNumber: z.string() });
 const token = z.object({ accessToken: z.string(), accessExpiresIn: z.number(), sessionId: objectId });
-const society = z.object({ id: objectId, name: z.string(), logo: z.string().nullable(), timezone: z.string(), role: z.string(), permissions: z.array(z.string()), permissionVersion: z.number().optional(),
+const society = z.object({ id: objectId, name: z.string(), logo: z.string().nullable(), timezone: z.string(), role: z.string(), permissions: z.array(z.string()), permissionVersion: z.number().optional(), customRole: z.string().nullable().optional(),
   navigation: z.array(z.object({ path: z.string(), label: z.string(), icon: z.string(), group: z.string(), permission: z.string() })) });
 const administrator = z.object({ id: objectId, fullName: z.string().nullable(), mobileNumber: z.string(), avatar: z.string().nullable() });
-const bootstrap = z.object({ platformAdmin: z.boolean(), canSetup: z.boolean(), setupSocietyIds: z.array(objectId), administrator: administrator.extend({ role: z.string().nullable() }), societies: z.array(society), activeSociety: society.nullable(), permissions: z.array(z.string()), enabledModules: z.array(z.string()), unreadNotificationCount: z.number().nullable() });
+const navigation = society.shape.navigation;
+const platformNavigation = ([
+  ['dashboard', 'Dashboard', 'LayoutDashboard', 'platform:report'],
+  ['societies', 'Society Management', 'Building2', 'societies:manage'],
+  ['demo-requests', 'Demo Requests', 'CalendarCheck', 'demo:manage'],
+  ['administrators', 'Society Administrators', 'Users', 'administrators:manage'],
+  ['users', 'Platform Users', 'Users', 'users:read'],
+  ['roles', 'Roles and Permissions', 'ShieldCheck', 'administrators:manage'],
+  ['audit-logs', 'Audit Logs', 'Activity', 'audit:read'],
+  ['platform-settings', 'Platform Settings', 'Settings', 'platform:settings'],
+  ['reports', 'Reports and Analytics', 'Activity', 'platform:report'],
+  ['profile', 'My Profile', 'Users', 'platform:profile'],
+] as const).map(([path, label, icon, permission]) => ({ path: '/super-admin/' + path, label, icon, permission, group: 'Platform' }));
+const bootstrap = z.object({ platformAdmin: z.boolean(), canSetup: z.boolean(), setupSocietyIds: z.array(objectId), administrator: administrator.extend({ role: z.string().nullable() }), societies: z.array(society), activeSociety: society.nullable(), permissions: z.array(z.string()), enabledModules: z.array(z.string()), navigation, requiresSocietySelection: z.boolean(), unreadNotificationCount: z.number().nullable() });
 const switchBody = z.strictObject({ societyId: objectId });
 const devLoginBody = z.strictObject({ mobileNumber: z.string().trim().regex(/^\+[0-9 ()-]{7,24}$/), otp: z.string().regex(/^\d{6}$/) });
 const empty = z.object({});
@@ -84,7 +98,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   if (devLogin && (!canUseDevLogin(config) || provider.mode !== 'local')) {
     throw new Error('Developer login is restricted to local development');
   }
-  const challenges = new Challenges(config, redis, provider);
+  const challenges = new Challenges(config, redis, provider, { namespace: 'myegate:portal:otp:v2' });
   const auth = new AuthService(config, challenges);
   const production = config.NODE_ENV === 'production';
   const cookieName = production ? '__Host-myegate-admin' : 'myegate-admin';
@@ -144,8 +158,11 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
         { $set: { adminActiveSocietyId: only.id } });
       if (result.matchedCount) active = only;
     }
-    const permissions = active?.permissions ?? [];
-    return { platformAdmin, canSetup, setupSocietyIds, activeSociety: active ?? null, permissions, enabledModules: [...new Set(permissions.map(permission => permission.split(':')[0]))],
+    const permissions = platformAdmin ? [...new Set(platformNavigation.map(item => item.permission))] : active?.permissions ?? [];
+    const links = platformAdmin ? platformNavigation : active?.navigation.filter(item => active.permissions.some(permission => permission === item.permission)) ?? [];
+    const enabledModules = platformAdmin ? links.map(item => item.path.split('/').at(-1)!) : [...new Set(permissions.map(permission => permission.split(':')[0]))];
+    return { platformAdmin, canSetup, setupSocietyIds, activeSociety: active ?? null, permissions, enabledModules, navigation: links,
+      requiresSocietySelection: !platformAdmin && !active && societies.length > 1,
       unreadNotificationCount: active ? await unreadCount(active, claims.sub) : null,
       administrator: { id: claims.sub, fullName: user.fullName ?? null, mobileNumber: user.mobileNumber, role: platformAdmin ? 'SUPER_ADMIN' : active?.role ?? null,
       avatar: user.avatar ?? null }, societies };
@@ -154,12 +171,42 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   const routes: Route[] = [
     { method: 'post', path: '/auth/otp/send', body: schemas.send, output: challenge, run: req => challenges.send(normalizeMobile(schemas.send.parse(req.body))) },
     { method: 'post', path: '/auth/otp/resend', body: schemas.resend, output: challenge, run: req => challenges.resend(schemas.resend.parse(req.body).challengeId) },
-    { method: 'post', path: '/auth/otp/verify', body: schemas.verify, output: token, run: async (req, res) => {
+    { method: 'post', path: '/auth/otp/verify', body: schemas.verify, output: token.extend({ account: bootstrap }), run: async (req, res) => {
       const input = schemas.verify.parse(req.body);
       if (input.device.platform !== 'web') throw new HttpError(400, 'WEB_DEVICE_REQUIRED', 'Use a web device');
-      const value = await auth.login(input, { authorize: async userId => { await acceptInvitations(userId); await requireWeb(userId); } });
-      if (!('accessToken' in value)) throw new HttpError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended');
-      return grantSession(res, value);
+      let mobileNumber: string;
+      try {
+        mobileNumber = await challenges.verify(input.challengeId, input.otp, input.device.deviceId);
+      } catch (error) {
+        if (error instanceof HttpError) throw error;
+        throw new HttpError(503, 'NOT_READY', 'Verification service is temporarily unavailable. Try again.');
+      }
+      let user = await User.findOne({ mobileNumber });
+      if (!user && await hasActiveCommitteeInvitation(mobileNumber)) {
+        await User.updateOne({ mobileNumber }, { $setOnInsert: {
+          mobileNumber, countryCode: '+' + parsePhoneNumberFromString(mobileNumber)!.countryCallingCode,
+        } }, { upsert: true, runValidators: true });
+        user = await User.findOne({ mobileNumber });
+      }
+      if (!user) throw new HttpError(403, 'ADMIN_ACCESS_REQUIRED', 'Administrator access is required');
+      if (user.status !== 'active') throw new HttpError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended');
+      const filter = { _id: user.id, status: 'active' as const, authVersion: user.authVersion };
+      const verified = await User.updateOne(filter, { $set: { mobileVerifiedAt: new Date() } });
+      if (!verified.matchedCount) throw unauthorized();
+      await acceptInvitations(user.id);
+      await requireWeb(user.id);
+      const { tokens, claims } = await auth.createSession(user, input.device, channel);
+      try {
+        const view = await account(await auth.authenticate('Bearer ' + tokens.accessToken, channel));
+        const updated = await User.updateOne(filter, { $set: { lastLoginAt: new Date() } });
+        if (!updated.matchedCount) throw unauthorized();
+        await AuditLog.create({ actorId: user.id, actorRole: view.administrator.role ?? undefined,
+          societyId: view.activeSociety?.id, action: 'auth.portal.login', resourceType: 'session', resourceId: claims.sid });
+        return { ...grantSession(res, tokens), account: view };
+      } catch (error) {
+        await Session.updateOne({ ...liveSession(claims), channel }, { $set: { revokedAt: new Date() } });
+        throw error;
+      }
     } },
     { method: 'post', path: '/auth/refresh', output: token, cookieAuth: true, run: async (req, res) => {
       try {
@@ -182,18 +229,28 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
       }
     } },
     { method: 'post', path: '/auth/logout-all', authenticated: true, output: empty, run: async (req, res) => {
-      await auth.logoutAll((await authorized(req)).claims);
+      const { claims } = await identity(req);
+      await Session.updateMany({ ...liveSessions(claims), channel }, { $set: { revokedAt: new Date() } });
       res.clearCookie(cookieName, cookieOptions);
     } },
     { method: 'get', path: '/auth/me', authenticated: true, output: bootstrap, run: boot },
+    { method: 'get', path: '/auth/me/roles', authenticated: true, output: z.array(z.string()), run: async req => {
+      const view = await boot(req);
+      if (view.platformAdmin) return ['SUPER_ADMIN'];
+      const active = view.activeSociety;
+      return active ? [active.role, ...(active.customRole ? [active.customRole] : [])] : [];
+    } },
+    { method: 'get', path: '/auth/me/permissions', authenticated: true, output: z.array(z.string()), run: async req => (await boot(req)).permissions },
+    { method: 'get', path: '/auth/me/modules', authenticated: true, output: z.array(z.string()), run: async req => (await boot(req)).enabledModules },
+    { method: 'get', path: '/auth/me/navigation', authenticated: true, output: navigation, run: async req => (await boot(req)).navigation },
     { method: 'get', path: '/admin/bootstrap', authenticated: true, output: bootstrap, run: boot },
     { method: 'get', path: '/admin/societies', authenticated: true, output: z.array(society), run: async req => (await boot(req)).societies },
     { method: 'get', path: '/auth/sessions', authenticated: true, output: sessionList, query: objectId.optional(), run: async req =>
-      auth.sessions((await authorized(req)).claims, objectId.optional().parse(req.query.before)) },
+      auth.sessions((await authorized(req)).claims, objectId.optional().parse(req.query.before), channel) },
     { method: 'delete', path: '/auth/sessions/:id', authenticated: true, id: true, output: empty, run: async (req, res) => {
-      const { claims } = await authorized(req);
+      const { claims } = await identity(req);
       const sid = objectId.parse(req.params.id);
-      await auth.logout({ ...claims, sid });
+      await Session.updateOne({ ...liveSession({ ...claims, sid }), channel }, { $set: { revokedAt: new Date() } });
       if (sid === claims.sid) res.clearCookie(cookieName, cookieOptions);
     } },
     { method: 'post', path: '/auth/switch-society', authenticated: true, body: switchBody, output: society,
@@ -264,7 +321,12 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     }
     if (route.body && !req.is('application/json')) throw new HttpError(415, 'UNSUPPORTED_BODY', 'Content-Type must be application/json');
     if (route.path.startsWith('/auth/otp/')) {
-      await challenges.limit('portal-ip:' + route.path, req.ip ?? '', route.path.endsWith('verify') ? 60 : 20, 900);
+      if (redis.status && redis.status !== 'ready') throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
+      try { await challenges.limit('portal-ip:' + route.path, req.ip ?? '', route.path.endsWith('verify') ? 60 : 20, 900); }
+      catch (error) {
+        if (error instanceof HttpError) throw error;
+        throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
+      }
     }
     respond(res, await route.run(req, res));
   });

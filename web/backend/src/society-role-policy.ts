@@ -90,9 +90,13 @@ export function effectiveRolePermissions(policy: RolePolicy | undefined, base: S
   const builtIn = policy.roles.find(role => role.id === base)?.permissions ?? ceiling;
   const assignment = policy.assignments[userId];
   if (!assignment || base === 'SOCIETY_ADMIN') return ceiling.filter(permission => builtIn.includes(permission));
-  const custom = policy.roles.find(role => role.id === assignment && role.isCustom && role.base === base && role.active);
+  const custom = assignedCustomRole(policy, base, userId);
   const delegated = custom?.permissions ?? ['dashboard:read'];
   return ceiling.filter(permission => builtIn.includes(permission) && delegated.includes(permission));
+}
+export function assignedCustomRole(policy: RolePolicy | undefined, base: SocietyRole, userId: string) {
+  if (base === 'SOCIETY_ADMIN') return undefined;
+  return policy?.roles.find(role => role.id === policy.assignments[userId] && role.isCustom && role.base === base && role.active);
 }
 export const roleConflict = () => new HttpError(409, 'ROLE_VERSION_CONFLICT', 'Society permissions changed. Reload before saving.');
 export async function saveRolePolicy(societyId: string, expected: number, next: RolePolicy,

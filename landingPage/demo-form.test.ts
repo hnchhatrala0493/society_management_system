@@ -6,7 +6,7 @@ const valid = {
   fullName: 'Test Contact', email: 'test@example.test', phone: '+919000000098', designation: 'Society administrator',
   organizationName: 'Example Society', city: 'Surat', state: 'Gujarat', totalFlats: '50',
   organizationType: 'Residential Societies', existingSoftware: '', interestedModules: ['Society Notices'],
-  preferredDate: '2026-12-10', preferredTime: '14:00', requirements: '', consent: true,
+  preferredDate: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10), preferredTime: '14:00', requirements: '', consent: true,
 };
 
 describe('demo request form', () => {
@@ -20,6 +20,9 @@ describe('demo request form', () => {
   });
   it('requires both a date and time when scheduling preferences are supplied', () => {
     expect(formSchema.safeParse({ ...valid, preferredTime: '' }).success).toBe(false);
+  });
+  it('rejects past scheduling preferences', () => {
+    expect(formSchema.safeParse({ ...valid, preferredDate: '2000-01-01' }).success).toBe(false);
   });
   it('keeps only bounded campaign fields', () => {
     expect(campaign('?utm_source=%3Cnewsletter%3E&email=test@example.test&utm_campaign=pilot')).toEqual({

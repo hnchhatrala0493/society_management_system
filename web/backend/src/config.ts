@@ -6,7 +6,10 @@ export type DevLoginConfig = { otp: string; mobiles: ReadonlySet<string> };
 
 export function loadPortalConfig(env: NodeJS.ProcessEnv) {
   try {
-    const config = loadConfig({ ...env, PORT: env.PORT ?? '5001' });
+    const config = loadConfig({ ...env, PORT: env.PORT ?? '5001', FAST2SMS_ROUTE: env.FAST2SMS_ROUTE ?? 'dlt' });
+    if (config.OTP_PROVIDER === 'fast2sms' && config.FAST2SMS_ROUTE !== 'dlt') {
+      throw new PortalConfigurationError('FAST2SMS_ROUTE must be dlt for Admin Portal OTP');
+    }
     if (!config.CORS_ORIGINS.length) throw new PortalConfigurationError('CORS_ORIGINS must include the portal origin');
     if (env.PORTAL_FIXED_DEV_OTP === '1') throw new PortalConfigurationError('Replace PORTAL_FIXED_DEV_OTP with ENABLE_DEV_LOGIN and the seeded account allowlist');
     let devLogin: DevLoginConfig | undefined;
@@ -50,7 +53,7 @@ export function canUseDevLogin(config: ReturnType<typeof loadConfig>) {
     const mongo = new URL(config.MONGODB_URI);
     const redis = new URL(config.REDIS_URL);
     const loopback = ['localhost', '127.0.0.1', '[::1]'];
-    return mongo.protocol === 'mongodb:' && loopback.includes(mongo.hostname) && mongo.pathname === '/myegate_admin_dev'
+    return mongo.protocol === 'mongodb:' && loopback.includes(mongo.hostname) && mongo.pathname === '/myegate_staging'
       && !mongo.search && loopback.includes(redis.hostname) &&
       config.CORS_ORIGINS.every(origin => {
         const url = new URL(origin);

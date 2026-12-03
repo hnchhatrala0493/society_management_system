@@ -1,9 +1,10 @@
 const request = require('supertest');
+const { createHmac } = require('node:crypto');
 const pino = require('pino');
 const { default: vercelApp, createApp } = require('../dist/app.js');
 const { loadConfig } = require('../dist/config.js');
 const { sign, verify } = require('../dist/auth/tokens.js');
-const { generateOtp } = require('../dist/auth/challenges.js');
+const { Challenges, generateOtp } = require('../dist/auth/challenges.js');
 const { normalizeMobile } = require('../dist/auth/schemas.js');
 const { codeDelivery } = require('../dist/auth/delivery.js');
 const { testConfig } = require('./environment.cjs');
@@ -35,6 +36,19 @@ test('health, readiness, request IDs and browser CORS use the configured contrac
   expect(unavailable.headers['access-control-allow-origin']).toBeUndefined();
   expect(unavailable.body.error.code).toBe('NOT_READY');
   expect(unavailable.body.requestId).toBe(unavailable.headers['x-request-id']);
+});
+
+test('mobile OTP does not access Redis or the SMS provider until data services connect', async () => {
+  const redis = { eval: jest.fn() };
+  const send = jest.fn();
+  const connect = jest.fn().mockRejectedValue(new Error('private database connection details'));
+  const api = request(createApp(config, redis, { mode: 'local', send }, async () => false, pino({ level: 'silent' }), connect));
+  const response = await api.post('/api/v1/auth/otp/send').send({ countryCode: '+91', mobileNumber: '9876543210' }).expect(503);
+  expect(response.body.error.code).toBe('NOT_READY');
+  expect(response.text).not.toContain('private database connection details');
+  expect(connect).toHaveBeenCalledTimes(1);
+  expect(redis.eval).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
 });
 
 test('production security headers protect API responses and allow Swagger to boot', async () => {
@@ -124,6 +138,56 @@ test('MSG91 adapter sends the chosen template variable and refuses unsuccessful 
   } finally {
     fetch.mockRestore();
   }
+});
+
+test('Fast2SMS validates the selected DLT configuration and sends one recipient', async () => {
+  const settings = { OTP_PROVIDER: 'fast2sms', FAST2SMS_API_KEY: 'fixture-key', FAST2SMS_ROUTE: 'dlt', FAST2SMS_SENDER_ID: 'VMSOTP', FAST2SMS_MESSAGE_ID: '12345' };
+  expect(() => testConfig({ ...settings, FAST2SMS_API_URL: 'https://example.test' })).toThrow('FAST2SMS_API_URL');
+  expect(() => testConfig({ ...settings, FAST2SMS_ROUTE: 'otp' })).toThrow('FAST2SMS_ROUTE');
+  expect(testConfig({ OTP_PROVIDER: 'fast2sms', FAST2SMS_API_KEY: 'fixture-key' }).FAST2SMS_ROUTE).toBe('q');
+  expect(() => testConfig({ ...settings, FAST2SMS_SENDER_ID: '' })).toThrow('FAST2SMS_SENDER_ID');
+  expect(() => testConfig({ ...settings, FAST2SMS_MESSAGE_ID: '' })).toThrow('FAST2SMS_MESSAGE_ID');
+  const provider = codeDelivery(testConfig(settings));
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  try {
+    await expect(provider.send('+919876543210,9876543211', '012345')).rejects.toMatchObject({ code: 'INVALID_MOBILE' });
+    expect(fetch).not.toHaveBeenCalled();
+    fetch.mockResolvedValueOnce(Response.json({ return: true }));
+    await provider.send('+919876543210', '012345');
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('https://www.fast2sms.com/dev/bulkV2');
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error', headers: { Authorization: 'fixture-key' } });
+    expect(JSON.parse(init.body)).toEqual({
+      route: 'dlt', sender_id: 'VMSOTP', message: 12345, variables_values: '012345', numbers: '9876543210',
+    });
+    for (const [status_code, code] of [[412, 'DELIVERY_CREDENTIALS_INVALID'], [416, 'DELIVERY_BALANCE_LOW'],
+      ['425', 'DELIVERY_TEMPLATE_INVALID'], [500, 'DELIVERY_UNAVAILABLE']]) {
+      fetch.mockResolvedValueOnce(Response.json({ return: false, status_code, message: 'private provider diagnostics' }));
+      await expect(provider.send('+919876543210', '012345')).rejects.toMatchObject({ status: 503, code });
+    }
+    fetch.mockRejectedValueOnce(new DOMException('private provider diagnostics', 'TimeoutError'));
+    await expect(provider.send('+919876543210', '012345')).rejects.toMatchObject({ status: 503, code: 'DELIVERY_TIMEOUT' });
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+test('OTP verification rejects an expired challenge and consumes a valid proof once', async () => {
+  const id = 'fixture-challenge';
+  const otp = '012345';
+  const mobile = '+919876543210';
+  const proof = createHmac('sha256', config.OTP_HMAC_SECRET).update(JSON.stringify(['proof', id, otp])).digest('hex');
+  const redis = {
+    eval: jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce([])
+      .mockResolvedValueOnce(1).mockResolvedValueOnce([mobile, proof])
+      .mockResolvedValueOnce(1).mockResolvedValueOnce([]),
+    del: jest.fn().mockResolvedValueOnce(1),
+  };
+  const challenges = new Challenges(config, redis, { mode: 'local', send: async () => {} });
+  await expect(challenges.verify('expired-fixture', otp, 'fixture-device')).rejects.toMatchObject({ code: 'INVALID_OTP' });
+  await expect(challenges.verify(id, otp, 'fixture-device')).resolves.toBe(mobile);
+  await expect(challenges.verify(id, otp, 'fixture-device')).rejects.toMatchObject({ code: 'INVALID_OTP' });
+  expect(redis.del).toHaveBeenCalledTimes(1);
 });
 
 test('Twilio adapter uses the provider SID for checks and cancels an earlier verification', async () => {

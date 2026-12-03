@@ -2,20 +2,23 @@ import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type R
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { motion, MotionConfig } from 'framer-motion';
-import { Bell, Building2, CalendarDays, Check, ChevronDown, CirclePlay, CreditCard, Headphones, House, LayoutDashboard, Menu, ScanLine, ShieldCheck, Smartphone, Sparkles, UsersRound, X } from 'lucide-react';
+import { Bell, Building2, CalendarDays, Check, ChevronDown, CirclePlay, CreditCard, House, LayoutDashboard, Menu, ScanLine, ShieldCheck, Smartphone, Sparkles, UsersRound, X } from 'lucide-react';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/plus-jakarta-sans';
 import './style.css';
 import './reference-layout.css';
+import './premium.css';
 import gate from './gate-preview.webp';
 import residentScreen from './resident-preview.png';
 import adminScreen from './admin-preview.png';
+import superAdminScreen from './super-admin-preview.png';
 import emblem from './myegate-favicon.png';
 import fullLogo from './myegate-brand.png';
 import { faq, features, plans, solutions } from './content';
-import { campaign, track } from './marketing';
+import { analyticsConsent, campaign, track } from './marketing';
 import pageMetadata from './page-metadata.json';
 import { configAsset, loadPlatform, PlatformConfig, usePlatform, type LandingConfig } from './platform-config';
+import { Comparison, Ecosystem, PlayStore, Security, WorkflowTour, playStoreUrl } from './showcase';
 
 const BrochureForm = lazy(() => import('./brochure-form'));
 const DemoForm = lazy(() => import('./demo-form'));
@@ -30,6 +33,7 @@ const previewTabs = [
   { label: 'Resident App', icon: Smartphone, heading: 'See who’s at your gate', copy: 'Review visitor requests, notices, and community events from the resident app.' },
   { label: 'Security Guard App', icon: ScanLine, heading: 'A clear workflow at every gate', copy: 'Capture arrivals, verify approval status, and review the gate register.' },
   { label: 'Society Admin Portal', icon: LayoutDashboard, heading: 'Your society at a glance', copy: 'View live dashboard summaries and manage the operations your role gives you access to.' },
+  { label: 'Super Admin', icon: Building2, heading: 'Manage societies across the platform', copy: 'Review society status, administrator assignments, platform settings, and demo requests.' },
   { label: 'AI Society Assistant', icon: Sparkles, heading: 'Answers from society documents', copy: 'Preview planned assistance for policies, amenities, and other authorized information.' },
 ];
 
@@ -54,7 +58,7 @@ function Header() {
   const mobile = useRef<HTMLDialogElement>(null);
   const { pathname } = useLocation();
   useEffect(() => { mobile.current?.close(); }, [pathname]);
-  return <header className={'header' + (pathname === '/' ? ' header-dark' : '')}><div className="container nav">
+  return <header className="header premium-header"><div className="container nav">
     <Brand /><nav aria-label="Main navigation" className="nav-links">{visibleRoutes.filter(([path]) => path !== '/ai-assistant' && path !== '/about').map(([path, label]) =>
       path === '/features' || path === '/solutions' ? <details key={path} className="nav-dropdown">
         <summary>{label}<ChevronDown size={14} /></summary><div>
@@ -62,40 +66,33 @@ function Header() {
           {(path === '/features' ? features.slice(0, 4).map(item => item.title) : solutions.slice(0, 4).map(([name]) => name)).map((name, index) =>
             <Link key={name} to={path + '#item-' + index} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>{name}</Link>)}
         </div></details> : <NavLink key={path} to={path} end>{label}</NavLink>)}
-      <details className="nav-dropdown"><summary>Resources<ChevronDown size={14} /></summary><div>
-        {[['/ai-assistant', 'AI Assistant'], ['/about', 'About Us'], ['/contact', 'Contact'], ['/request-brochure', 'Product Brochure'], ['/pricing#faq', 'FAQ']].filter(([path]) => pricingVisible !== false || path !== '/pricing#faq').map(([path, label]) =>
-          <Link key={path} to={path} onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>{label}</Link>)}
-      </div></details>
+      <Link to="/#how-it-works">How It Works</Link><Link to="/#reviews">Reviews</Link><Link to="/#faq">FAQ</Link>
     </nav>
-    <div className="nav-actions"><DemoLink className="btn header-demo">Book a Demo</DemoLink><a className="btn header-start" href={adminUrl}>Get Started</a></div>
+    <div className="nav-actions"><a className="login-link" href={adminUrl}>Login</a><DemoLink className="btn header-start" /></div>
     <button className="icon-btn nav-toggle" aria-label="Open menu" onClick={() => mobile.current?.showModal()}><Menu /></button>
     <dialog ref={mobile} className="mobile-nav" aria-label="Mobile navigation"><div className="mobile-head"><Brand />
       <button className="icon-btn" aria-label="Close menu" onClick={() => mobile.current?.close()}><X /></button></div>
       <nav>{visibleRoutes.map(([path, label]) => <NavLink key={path} to={path} onClick={() => mobile.current?.close()}>{label}</NavLink>)}
-        <BrochureLink className="footer-link">Get Product Brochure</BrochureLink><a href={adminUrl}>Get Started</a><DemoLink /></nav>
+        {[['/#how-it-works', 'How It Works'], ['/#reviews', 'Reviews'], ['/#faq', 'FAQ']].map(([path, label]) =>
+          <Link key={path} to={path} onClick={() => mobile.current?.close()}>{label}</Link>)}
+        <BrochureLink className="footer-link">Get Product Brochure</BrochureLink><a href={adminUrl}>Login</a><DemoLink /></nav>
     </dialog>
   </div></header>;
 }
 function ProductMockup({ variant = 0 }: { variant?: number }) {
   const preview = previewTabs[variant]!;
-  const activity = variant === 3 ? ['Gym access policy', 'Resident handbook', 'Community bulletin'] :
+  const activity = variant === 4 ? ['Gym access policy', 'Resident handbook', 'Community bulletin'] : variant === 3 ? ['Society onboarding', 'Demo requests', 'Administrator assignments'] :
     variant === 1 ? ['Guest at main gate', 'Resident confirmation', 'Entry recorded'] : ['Visitor approval', 'Community notice', 'Maintenance request'];
   return <div className="mockup" aria-label={preview.label + ' illustrative preview'}>
     <div className="mock-bar"><span><i /><i /><i /></span><small>{preview.label}</small><span /></div>
     <div className="mock-body"><div className="mock-rail" aria-hidden="true"><LayoutDashboard /><UsersRound /><ShieldCheck /><CalendarDays /></div>
-      <div className="mock-content"><span className="mock-caption">DEMONSTRATION</span><b>{variant === 1 ? 'Gate register' : variant === 3 ? 'Society Assistant' : 'Society overview'}</b>
-        <div className="mock-stats">{(variant === 1 ? ['Expected arrivals', 'At the gate', 'Entry log'] : variant === 3 ? ['Gym policy', 'Help desk', 'Society notices'] : ['Visitors', 'Residents', 'Notices']).map(label =>
+      <div className="mock-content"><span className="mock-caption">CONCEPT PREVIEW</span><b>{variant === 1 ? 'Gate register' : variant === 4 ? 'Society Assistant' : variant === 3 ? 'Platform overview' : 'Society overview'}</b>
+        <div className="mock-stats">{(variant === 1 ? ['Expected arrivals', 'At the gate', 'Entry log'] : variant === 4 ? ['Gym policy', 'Help desk', 'Society notices'] : variant === 3 ? ['Societies', 'Administrators', 'Demo requests'] : ['Visitors', 'Residents', 'Notices']).map(label =>
           <div key={label}><span>{label}</span><i /></div>)}</div>
-        <div className="mock-list"><b>{variant === 3 ? 'Sample knowledge sources' : 'Recent activity'}</b>{activity.map(label =>
+        <div className="mock-list"><b>{variant === 4 ? 'Sample knowledge sources' : 'Recent activity'}</b>{activity.map(label =>
           <div key={label}><span className="mock-dot" />{label}</div>)}</div>
       </div></div>
   </div>;
-}
-function PhoneMockup() {
-  return <div className="phone" aria-label="Resident app demonstration"><div className="phone-camera" />
-    <div className="phone-top"><img src={emblem} alt="" width={17} height={17} />MyEgate<Bell size={12} /></div><small>Resident app preview</small>
-    <b>Visitor request</b><p>Guest at the main gate</p><div className="phone-button">Review request</div>
-    <div className="phone-line" /><div className="phone-line short" /></div>;
 }
 function DevicePair({ eager = false }: { eager?: boolean }) {
   const loading = eager ? 'eager' : 'lazy';
@@ -108,33 +105,29 @@ function DevicePair({ eager = false }: { eager?: boolean }) {
 }
 function Hero() {
   const config = usePlatform();
-  return <section className="hero reference-hero"><img className="reference-backdrop" src={config.heroImage ? configAsset(config.heroImage) : gate} alt="" fetchPriority="high" />
+  const video = useRef<HTMLDialogElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const videoUrl = config.demoVideo || import.meta.env.VITE_DEMO_VIDEO_URL;
+  return <section className="premium-hero">
     <div className="container hero-grid">
     <motion.div className="hero-copy" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-      <Link className="eyebrow" to="/ai-assistant"><Sparkles size={16} /> Society Management Platform <small>Early access</small></Link>
-      <h1>{config.heroHeading || <>Smarter Society Management for <em>Modern Communities</em></>}</h1>
-      <p>{config.heroDescription || 'MyEgate brings visitor management, resident communication, society administration and planned AI-powered assistance together in one platform.'}</p>
-      <div className="actions"><DemoLink><CalendarDays size={17} /> Book a Free Demo</DemoLink><Link className="btn outline-light" to="/features"><CirclePlay size={17} />Explore Features</Link></div>
-      <ul className="hero-capabilities"><li><UsersRound />Residents &amp; visitors</li><li><Building2 />Society operations</li><li><ShieldCheck />Role-based access</li></ul>
+      {config.earlyAccess !== false && <span className="early-label"><Sparkles size={15} /> Early Access</span>}
+      <h1>{config.heroHeading || <>Smarter Societies.<br /><em>Seamless Living.</em></>}</h1>
+      <p>{config.heroDescription || 'Discover a smarter way to manage visitors, residents, security and everyday society operations with MyEgate.'}</p>
+      <div className="actions"><DemoLink><CalendarDays size={17} /> Book a Free Demo</DemoLink>
+        {videoUrl ? <button className="btn secondary" onClick={() => { setPlaying(true); track('video_view'); video.current?.showModal(); }}><CirclePlay size={17} />Watch Product Demo</button>
+          : <Link className="btn secondary" to="/#product-tour"><CirclePlay size={17} />Explore Product Tour</Link>}</div>
+      <ul className="hero-capabilities"><li><ShieldCheck />Visitor approvals</li><li><UsersRound />Resident communication</li></ul>
     </motion.div>
-    <div className="reference-hero-devices"><DevicePair eager />
-      <Link className="assistant-float" to="/ai-assistant"><Sparkles size={23} /><span><strong>MyEgate AI</strong><small>Planned assistant · Try the sample preview</small></span></Link>
+    <div className="premium-stage">
+      <img className="stage-photo" src={config.heroImage ? configAsset(config.heroImage) : gate} alt="Entrance to a residential apartment community" fetchPriority="high" />
+      <Link className="stage-device-link" to="/#product-tour" aria-label="Explore the resident app and dashboard"><DevicePair eager /></Link>
+      <Link className="assistant-float" to="/#how-it-works"><Bell size={20} /><span><strong>Visitor approval</strong><small>Sample · Guest waiting at the main gate</small></span></Link>
     </div>
-  </div></section>;
-}
-const featureLinks = [
-  ['Visitor Management', '/features#item-0', UsersRound],
-  ['Society Administration', '/features#item-2', Building2],
-  ['Maintenance & Payments', '/features#item-6', CreditCard],
-  ['Complaints & Helpdesk', '/features#item-5', Headphones],
-  ['Notices & Communication', '/features#item-4', Bell],
-  ['Facility Booking', '/features#item-8', CalendarDays],
-  ['AI Society Assistant', '/ai-assistant', Sparkles],
-] as const;
-function FeatureNavigation() {
-  return <nav className="container feature-navigation" aria-label="Explore society modules">
-    {featureLinks.map(([name, path, Icon]) => <Link key={name} to={path}><Icon size={27} /><span>{name}</span></Link>)}
-  </nav>;
+  </div>{videoUrl && <dialog ref={video} className="video-dialog" aria-label="Product demo" onClose={() => setPlaying(false)}>
+    <button className="icon-btn" aria-label="Close video" onClick={() => video.current?.close()}><X /></button>
+    {playing && <video controls autoPlay playsInline src={videoUrl} />}
+  </dialog>}</section>;
 }
 function Section({ title, tag, copy, children, dark = false, id }: { title: string; tag?: string; copy?: string; children?: ReactNode; dark?: boolean; id?: string }) {
   return <section id={id} className={'section' + (dark ? ' dark' : '')}><div className="container">
@@ -142,9 +135,18 @@ function Section({ title, tag, copy, children, dark = false, id }: { title: stri
       {tag && <span className="kicker">{tag}</span>}<h2>{title}</h2>{copy && <p>{copy}</p>}</motion.div>{children}</div></section>;
 }
 function ProductPreview() {
-  const [selected, setSelected] = useState(0);
+  const { search, hash } = useLocation();
+  const product = new URLSearchParams(search).get('product');
+  const requested = product !== null && /^[0-2]$/.test(product) ? Number(product) : 0;
+  const [tab, setTab] = useState({ route: '', index: 0 });
+  const route = search + hash;
+  const selected = tab.route === route ? tab.index : requested;
+  const setSelected = (index: number) => setTab({ route, index });
+  const fullscreen = useRef<HTMLDialogElement>(null);
   const current = previewTabs[selected]!;
-  return <Section title="One platform for your whole community" tag="PRODUCT PREVIEW">
+  const screenshot = selected === 0 ? residentScreen : selected === 2 ? adminScreen : selected === 3 ? superAdminScreen : undefined;
+  const visual = screenshot ? <img className={selected === 0 ? 'tour-phone' : 'tour-dashboard'} src={screenshot} alt={current.label + ' development screenshot'} loading="lazy" /> : <ProductMockup variant={selected} />;
+  return <Section title="Explore MyEgate from every role" tag="PRODUCT TOUR" id="product-tour">
     <div className="product-preview"><div className="tabs" role="tablist" aria-label="Product roles">{previewTabs.map(({ label, icon: Icon }, index) =>
       <button key={label} id={'preview-tab-' + index} type="button" role="tab" aria-selected={index === selected} aria-controls="preview-panel"
         tabIndex={index === selected ? 0 : -1} onClick={() => setSelected(index)} onKeyDown={event => {
@@ -156,8 +158,16 @@ function ProductPreview() {
           document.getElementById('preview-tab-' + next)?.focus();
         }}><Icon size={17} />{label}</button>)}</div>
       <div className="preview-panel" role="tabpanel" id="preview-panel" aria-labelledby={'preview-tab-' + selected}><div><current.icon size={30} />
-        <h3>{current.heading}</h3><p>{current.copy}</p></div>{selected === 0 ? <div className="resident-preview"><PhoneMockup /></div> : <ProductMockup variant={selected} />}</div>
+        <h3>{current.heading}</h3><p>{current.copy}</p>
+        <p className="tour-caption">{screenshot ? 'Development screenshot' : 'Concept preview'}</p>
+        <div className="actions"><button className="btn secondary" onClick={() => fullscreen.current?.showModal()}>View fullscreen</button>
+          {selected === 4 ? <Link className="btn secondary" to="/ai-assistant">Try sample chat</Link> : <DemoLink className="btn primary">Request walkthrough</DemoLink>}</div>
+      </div><div className="tour-visual">{visual}</div></div>
     </div>
+    <dialog className="tour-dialog" ref={fullscreen} aria-label={current.label + ' fullscreen preview'}>
+      <button className="icon-btn" aria-label="Close preview" onClick={() => fullscreen.current?.close()}><X /></button>
+      {visual}
+    </dialog>
   </Section>;
 }
 function FeatureSection() {
@@ -175,24 +185,28 @@ function Workflow() {
       viewport={{ once: true }} transition={{ delay: index * 0.07 }}><Icon /><h3>{label}</h3></motion.li>)}</ol></Section>;
 }
 const questions = [
-  ['What are the society gym timings?', 'Example from a sample amenity policy: the gym is open from 6 AM to 10 PM. Your society would set its own timings.'],
+  ['What are the society parking rules?', 'Sample policy: residents park in their assigned space, and visitors use marked visitor bays after registering at the gate.'],
+  ['What are the clubhouse timings?', 'Sample amenity policy: the clubhouse is open from 8 AM to 9 PM. Your society would set its own hours.'],
   ['How can I raise a complaint?', 'Example: open Maintenance, describe the issue, and submit a request to your society office.'],
-  ['What is my maintenance balance?', 'Example: your balance would appear only after sign-in and only if your role can access that account. No account is connected here.'],
   ['Are there any upcoming society events?', 'Example: your community bulletin would show upcoming events for your society. This demo has no live event records.'],
 ] as const;
 function Assistant() {
   const [choice, select] = useState(0);
-  return <Section title="Meet the planned AI Society Assistant" tag="AI ASSISTANT" dark>
+  return <Section title="Meet Your Intelligent Society Assistant" tag="IN DEVELOPMENT" dark>
     <div className="assistant-grid"><div><p>Ask a question about your community. The planned assistant would retrieve relevant society documents before drafting a response.</p>
-      <ul className="check-list"><li><Check />RAG-based society knowledge</li><li><Check />Planned multilingual answers</li><li><Check />Access limited by role and society</li></ul></div>
+      <ul className="check-list"><li><Check />RAG-powered answers from society policies</li><li><Check />Gujarati, Hindi and English planned</li><li><Check />Complaints, draft notices and maintenance assistance</li></ul></div>
       <div className="chat"><header><Sparkles size={20} /> Interactive demo <small>Sample responses</small></header>
         <div className="prompts">{questions.map(([question], index) => <button type="button" key={question} aria-pressed={choice === index}
           onClick={() => select(index)}>{question}</button>)}</div><p className="chat-answer" aria-live="polite">{questions[choice]?.[1]}</p></div></div>
   </Section>;
 }
 function Solutions() {
+  const icons = [House, ShieldCheck, Building2, ScanLine, LayoutDashboard, UsersRound];
   return <Section title="Built around the people who manage communities" tag="SOLUTIONS" id="solutions"><div className="solutions-grid">
-    {solutions.map(([name, copy], index) => <article className="solution-card" id={'item-' + index} key={name}><Building2 size={25} /><h3>{name}</h3><p>{copy}</p></article>)}</div></Section>;
+    {solutions.map(([name, copy], index) => {
+      const Icon = icons[index]!;
+      return <article className="solution-card" id={'item-' + index} key={name}><Icon size={25} /><h3>{name}</h3><p>{copy}</p><DemoLink className="btn secondary">Request a walkthrough</DemoLink></article>;
+    })}</div></Section>;
 }
 function Video() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -200,7 +214,7 @@ function Video() {
   const config = usePlatform();
   const videoUrl = config.demoVideo || import.meta.env.VITE_DEMO_VIDEO_URL;
   return <><div className="video-frame"><img src={gate} alt="" loading="lazy" />
-    {videoUrl ? <button className="video-cover-action" onClick={() => { setOpen(true); dialog.current?.showModal(); }}><CirclePlay size={48} /><strong>See MyEgate in Action</strong><small>Play the product demo</small></button> :
+      {videoUrl ? <button className="video-cover-action" onClick={() => { setOpen(true); track('video_view'); dialog.current?.showModal(); }}><CirclePlay size={48} /><strong>See MyEgate in Action</strong><small>Play the product demo</small></button> :
       config.demoEnabled === false ? <Link to="/contact" className="video-cover-action"><strong>See MyEgate in Action</strong><small>Contact MyEgate</small></Link> :
         <DemoLink className="video-cover-action"><CalendarDays size={36} /><strong>See MyEgate in Action</strong><small>Book a live walkthrough</small></DemoLink>}</div>
     {videoUrl && <dialog ref={dialog} className="video-dialog" onClose={() => setOpen(false)} aria-label="Product video">
@@ -219,15 +233,15 @@ function Pricing({ home = false }: { home?: boolean }) {
   if (config.pricingVisible === false) return home && config.earlyAccess !== false
     ? <section className="section"><div className="container"><EarlyAccess /></div></section> : null;
   return <section className="reference-pricing section"><div className="container"><div className="reference-pricing-head">
-    <h2>Choose the <em>Right Plan</em> for Your Society</h2><p>Proposed early-access pricing. Final pricing and features are confirmed before subscription.</p>
-    <div className="billing-switch" aria-label="Billing period"><button aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button>
-      <button aria-pressed={annual} onClick={() => setAnnual(true)}>Yearly</button></div></div>
+    <h2>Choose the <em>Right Plan</em> for Your Society</h2><p>Proposed early-access pricing. Prices exclude applicable GST. Confirm features and limits before subscribing.</p>
+    <div className="billing-switch" aria-label="Billing period"><button aria-pressed={!annual} onClick={() => { setAnnual(false); track('pricing_monthly'); }}>Monthly</button>
+      <button aria-pressed={annual} onClick={() => { setAnnual(true); track('pricing_yearly'); }}>Yearly</button></div></div>
     <div className={home ? 'pricing-with-pilot' : undefined}><div className="plan-grid">{proposal.map(plan => <article className={'plan' + (plan.name === 'AI Premium' ? ' featured' : '')} key={plan.name}>
       <h3>{plan.name}</h3><div className="price">{plan.price === null ? 'Custom' : '₹' + (annual ? Math.round(plan.price * 12 * (1 - discount / 100)) : plan.price).toLocaleString('en-IN')}
         {plan.price !== null && <small> / {annual ? 'year' : 'month'}</small>}</div>
       <ul className="check-list">{plan.features.map(feature => <li key={feature}><Check />{feature}{['AI Society Assistant', 'RAG knowledge base', 'Facility booking'].includes(feature) && <small className="plan-planned">Planned</small>}</li>)}</ul>{plan.price === null
         ? <Link className="btn secondary" to="/contact">Contact Sales</Link>
-        : <DemoLink className={plan.name === 'AI Premium' ? 'btn primary' : 'btn secondary'}>Get Started</DemoLink>}
+        : <DemoLink className={plan.name === 'AI Premium' ? 'btn primary' : 'btn secondary'}>Book a Demo</DemoLink>}
     </article>)}</div>{home && config.earlyAccess !== false && <EarlyAccess />}</div></div></section>;
 }
 function Why() {
@@ -254,13 +268,15 @@ function EarlyAccess() {
   </aside>;
 }
 function FinalCTA() {
-  return <section className="section final"><div className="container"><h2>Ready to Make Your Society Smarter?</h2>
-    <div className="actions"><DemoLink /><a className="btn outline-light" href={adminUrl}>Get Started</a><BrochureLink className="btn outline-light">Get Product Brochure</BrochureLink></div></div></section>;
+  const config = usePlatform();
+  return <section className="section final"><div className="container"><div><h2>Ready to Transform Your Society?</h2>
+    <p>Explore a smarter approach to visitor management and society operations.</p></div>
+    <div className="actions"><DemoLink />{config.earlyAccess !== false && <Link className="btn outline-light" to={config.demoEnabled === false ? '/contact' : '/book-demo?interest=early-access'} onClick={() => track('early_access_click')}>Request Early Access</Link>}<Link className="btn outline-light" to="/contact">Contact Sales</Link></div></div></section>;
 }
 function Booking({ source }: { source: Record<string, string> }) {
   const config = usePlatform();
   const benefits = ['Visitor entry and approval workflow', 'Resident and guard mobile applications', 'Society administration dashboard',
-    'Maintenance and complaint management', 'Planned AI Society Assistant', 'Personalized requirement discussion'];
+    'Personalized discussion of your requirements', 'Pricing consultation', 'No-obligation walkthrough'];
   const audiences = [['Residential Societies', 'Coordinate day-to-day society operations', Building2], ['Builders & Developers', 'Prepare communities for handover', House],
     ['Security Agencies', 'Organize visitor entry and approvals', ShieldCheck], ['Property Managers', 'Coordinate teams across properties', LayoutDashboard]] as const;
   return <div className="booking-reference">
@@ -309,11 +325,21 @@ function Legal({ privacy }: { privacy?: boolean }) {
 function Footer() {
   const config = usePlatform();
   const linkedin = config.linkedin || import.meta.env.VITE_LINKEDIN_URL;
+  const social = [['LinkedIn', linkedin], ['Instagram', import.meta.env.VITE_INSTAGRAM_URL], ['Facebook', import.meta.env.VITE_FACEBOOK_URL],
+    ['YouTube', import.meta.env.VITE_YOUTUBE_URL], ['Google Play', playStoreUrl(import.meta.env.VITE_GOOGLE_PLAY_URL)]]
+    .filter(([, url]) => typeof url === 'string' && URL.canParse(url) && new URL(url).protocol === 'https:');
+  const [consent, setConsent] = useState(analyticsConsent);
+  const refund = import.meta.env.VITE_REFUND_POLICY_URL;
+  const refundPolicy = typeof refund === 'string' && URL.canParse(refund) && new URL(refund).protocol === 'https:' ? refund : undefined;
   return <footer className="footer"><div className="container"><div className="footer-grid"><div><Brand full /></div>
-    <div><h3>Product</h3><Link to="/features">Features</Link><Link to="/solutions">Solutions</Link><Link to="/ai-assistant">AI Assistant</Link><BrochureLink className="footer-link">Download Product Guide</BrochureLink>{config.pricingVisible !== false && <Link to="/pricing">Pricing</Link>}</div>
+    <div><h3>Product</h3><Link to="/features">Features</Link><Link to="/?product=0#product-tour">Resident App</Link><Link to="/?product=1#product-tour">Security Guard App</Link><Link to="/?product=2#product-tour">Admin Portal</Link><Link to="/ai-assistant">AI Assistant</Link><BrochureLink className="footer-link">Download Product Guide</BrochureLink>{config.pricingVisible !== false && <Link to="/pricing">Pricing</Link>}</div>
+    <div><h3>Solutions</h3>{[[0, 'Housing Societies'], [2, 'Builders'], [3, 'Security Agencies'], [5, 'Property Managers']].map(([index, label]) => <Link key={index} to={'/solutions#item-' + index}>{label}</Link>)}</div>
     <div><h3>Company</h3><Link to="/about">About Us</Link><Link to="/contact">Contact</Link><DemoLink className="footer-link" />
-      {linkedin && <a href={linkedin}>LinkedIn</a>}</div>
-    <div><h3>Legal</h3>{legal.map(([path, label]) => <Link key={path} to={path}>{label}</Link>)}</div></div>
+      {config.earlyAccess !== false && <Link to={config.demoEnabled === false ? '/contact' : '/book-demo?interest=early-access'} onClick={() => track('early_access_click')}>Early Access</Link>}{social.map(([name, url]) => <a key={name} href={url} onClick={() => { if (name === 'Google Play') track('google_play_click'); }}>{name}</a>)}</div>
+    <div><h3>Legal</h3>{legal.map(([path, label]) => <Link key={path} to={path}>{label}</Link>)}{refundPolicy && <a href={refundPolicy}>Refund Policy</a>}</div></div>
+    {import.meta.env.VITE_ANALYTICS_ENDPOINT && <div className="analytics-controls"><span>Optional analytics</span>
+      <button type="button" aria-pressed={consent === 'allow'} onClick={() => setConsent(analyticsConsent('allow'))}>Allow</button>
+      <button type="button" aria-pressed={consent === 'decline'} onClick={() => setConsent(analyticsConsent('decline'))}>Decline</button></div>}
     <p className="copyright">© {new Date().getFullYear()} {config.platformName || siteName}{config.footer && <><br />{config.footer}</>}</p></div></footer>;
 }
 function Site() {
@@ -389,7 +415,7 @@ function Site() {
   return <PlatformConfig.Provider value={config}><div style={palette}><a className="skip" href="#main">Skip to content</a><Header />
   {config.maintenanceAnnouncement && <p className="platform-announcement" role="status">{config.maintenanceAnnouncement}</p>}
   <main id="main"><Routes>
-  <Route path="/" element={<><Hero /><FeatureNavigation /><Why /><Pricing home /><FinalCTA /></>} />
+  <Route path="/" element={<><Hero /><Ecosystem /><FeatureSection /><WorkflowTour /><ProductPreview /><Assistant /><Comparison /><Solutions /><PlayStore /><Pricing /><Security /><FAQ /><FinalCTA /></>} />
     <Route path="/features" element={<><FeatureSection /><ProductPreview /><FinalCTA /></>} />
     <Route path="/solutions" element={<><Solutions /><Workflow /><FinalCTA /></>} />
     <Route path="/ai-assistant" element={<><Assistant /><FinalCTA /></>} />

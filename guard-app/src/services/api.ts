@@ -1,0 +1,166 @@
+import { useSyncExternalStore } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+export type Tokens = { accessToken: string; refreshToken: string; sessionId: string };
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public code?: string) { super(message); }
+}
+const base = process.env.EXPO_PUBLIC_GUARD_API_URL?.trim().replace(/\/+$/, '');
+export const apiConfigured = Boolean(base && /^https?:\/\/[^\s]+\/api\/v1$/.test(base));
+const key = 'myegate-guard-session';
+let session: Tokens | null = null;
+let revision = 0;
+type RestoredAccount = { user: { roles: string[] } };
+let restore: Promise<RestoredAccount | null> | undefined;
+let refresh: Promise<Tokens> | undefined;
+let storage = Promise.resolve();
+const listeners = new Set<() => void>();
+const publish = (value: Tokens | null) => { session = value; listeners.forEach(fn => fn()); };
+
+export function useSession() {
+  return useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); }, () => session, () => null);
+}
+
+function store(value: Tokens | null) {
+  if (Platform.OS === 'web') return Promise.resolve();
+  const work = storage.then(() => value
+    ? SecureStore.setItemAsync(key, JSON.stringify(value), { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY })
+    : SecureStore.deleteItemAsync(key));
+  storage = work.catch(() => {});
+  return work;
+}
+
+function replace(value: Tokens | null) {
+  revision++;
+  refresh = undefined;
+  publish(value);
+  return store(value);
+}
+export async function startSession(value: Tokens) {
+  const saved = { accessToken: value.accessToken, refreshToken: value.refreshToken, sessionId: value.sessionId };
+  const generation = ++revision;
+  refresh = undefined;
+  await store(saved);
+  if (generation === revision) publish(saved);
+}
+
+export async function publicRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (!apiConfigured) throw new ApiError(0, 'MyEgate Guard API is not configured.');
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  options.signal?.addEventListener('abort', cancel);
+  if (options.signal?.aborted) cancel();
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; cancel(); }, 10000);
+  try {
+    const response = await fetch(base + path, { ...options, signal: controller.signal,
+      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
+    const result = await response.json().catch(error => {
+      if (controller.signal.aborted) throw error;
+      throw new ApiError(response.status, response.status === 503
+        ? 'The MyEgate service is temporarily unavailable. Try again later.'
+        : 'MyEgate returned an unexpected response.');
+    });
+    if (!response.ok || !result?.success) {
+      const code = typeof result?.error?.code === 'string' ? result.error.code : undefined;
+      const message = code === 'CONFIGURATION_UNAVAILABLE' || result?.message === 'Service configuration is unavailable'
+        ? 'MyEgate sign-in is unavailable because the server configuration needs attention.'
+        : code === 'NOT_READY' || code === 'INITIALIZATION_FAILED'
+          ? 'The MyEgate service is temporarily unavailable. Try again later.'
+          : typeof result?.message === 'string' && result.message ? result.message : 'Request failed.';
+      throw new ApiError(response.status, message, code);
+    }
+    return result.data as T;
+  } catch (error) {
+    if (error instanceof ApiError || options.signal?.aborted) throw error;
+    if (timedOut) throw new ApiError(0, 'MyEgate took too long to respond. Try again.');
+    throw new ApiError(0, 'Could not reach MyEgate. Check your connection and try again.');
+  } finally {
+    clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', cancel);
+  }
+}
+
+function rotate(current: Tokens, generation: number) {
+  if (!refresh) {
+    const work = publicRequest<Tokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
+      .then(async value => {
+        if (generation !== revision) throw new ApiError(401, 'Session ended.');
+        await store(value);
+        if (generation !== revision) throw new ApiError(401, 'Session ended.');
+        publish(value);
+        return value;
+      }).catch(async error => {
+        if (generation === revision && error instanceof ApiError && error.status === 401) await replace(null);
+        throw error;
+      }).finally(() => { if (refresh === work) refresh = undefined; });
+    refresh = work;
+  }
+  return refresh;
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}) {
+  const current = session;
+  if (!current) throw new ApiError(401, 'Sign in to continue.');
+  const generation = revision;
+  const request = (value: Tokens) => publicRequest<T>(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + value.accessToken } });
+  try { return await request(current); }
+  catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401 || options.signal?.aborted || generation !== revision || !session) throw error;
+    const next = session.accessToken !== current.accessToken ? session : await rotate(current, generation);
+    return request(next);
+  }
+}
+
+export function restoreSession() {
+  if (!apiConfigured || Platform.OS === 'web') return Promise.resolve(null);
+  if (!restore) {
+    const generation = revision;
+    restore = (async () => {
+      const raw = await SecureStore.getItemAsync(key);
+      if (!raw || generation !== revision) return null;
+      let saved: Tokens;
+      try { saved = JSON.parse(raw); }
+      catch { await replace(null); return null; }
+      if (typeof saved?.accessToken !== 'string' || typeof saved.refreshToken !== 'string' || typeof saved.sessionId !== 'string') {
+        await replace(null);
+        return null;
+      }
+      publish(saved);
+      try {
+        const account = await apiRequest<RestoredAccount>('/auth/me');
+        return revision === generation && session ? account : null;
+      }
+      catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          if (generation === revision) await replace(null);
+          return null;
+        }
+        throw error;
+      }
+    })().catch(error => { restore = undefined; throw error; });
+  }
+  return restore;
+}
+
+export async function endSession() {
+  const current = session;
+  const pending = refresh;
+  const cleared = replace(null);
+  restore = undefined;
+  if (current) {
+    const logout = (value: Tokens) =>
+      publicRequest('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + value.accessToken } });
+    try {
+      await pending?.catch(() => {});
+      await logout(current);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        await publicRequest<Tokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
+          .then(logout).catch(() => {});
+      }
+    }
+  }
+  await cleared;
+}

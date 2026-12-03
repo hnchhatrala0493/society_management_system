@@ -7,25 +7,76 @@ export type OtpProvider =
   | { mode: 'managed'; start: (mobile: string) => Promise<string>; verify: (sid: string, otp: string) => Promise<boolean>; cancel: (sid: string) => Promise<void> };
 
 const unavailable = () => new HttpError(503, 'DELIVERY_UNAVAILABLE', 'Verification service unavailable');
+const timedOut = (error: unknown) => typeof error === 'object' && error !== null &&
+  'name' in error && error.name === 'TimeoutError';
+const deliveryTimeout = () => new HttpError(503, 'DELIVERY_TIMEOUT', 'Verification service timed out. Try again later.');
 
-async function providerRequest(url: string, init: RequestInit) {
+async function providerRequest(url: string, init: RequestInit, timeoutError = unavailable) {
   try {
     return await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(4000) });
-  } catch {
+  } catch (error) {
+    if (timedOut(error)) throw timeoutError();
     throw unavailable();
   }
 }
 
-async function json(response: Response): Promise<unknown> {
+async function json(response: Response, timeoutError = unavailable): Promise<unknown> {
   try {
     return await response.json();
-  } catch {
+  } catch (error) {
+    if (timedOut(error)) throw timeoutError();
     throw unavailable();
   }
 }
 
 export function codeDelivery(config: Config): OtpProvider {
   if (config.OTP_PROVIDER === 'mock') return { mode: 'local', send: async () => {} };
+  if (config.OTP_PROVIDER === 'fast2sms') {
+    return { mode: 'local', async send(mobile, otp) {
+      if (!/^\+91[6-9]\d{9}$/.test(mobile)) {
+        throw new HttpError(400, 'INVALID_MOBILE', 'Fast2SMS requires an Indian mobile number');
+      }
+      const numbers = mobile.slice(3);
+      const seconds = config.OTP_EXPIRY_SECONDS;
+      const minutes = seconds / 60;
+      const validity = seconds % 60 === 0
+        ? minutes + (minutes === 1 ? ' minute' : ' minutes')
+        : seconds + ' seconds';
+      const payloadBody = config.FAST2SMS_ROUTE === 'dlt'
+        ? {
+          numbers,
+          sender_id: config.FAST2SMS_SENDER_ID,
+          message: Number(config.FAST2SMS_MESSAGE_ID),
+          variables_values: otp,
+          route: 'dlt',
+        } : {
+          numbers,
+          message: `${otp} is your verification code to log in to VMS. This code is valid for ${validity}. Please do not share it with anyone`,
+          route: 'q',
+        };
+      const response = await providerRequest(config.FAST2SMS_API_URL, {
+        method: 'POST',
+        headers: { Authorization: config.FAST2SMS_API_KEY!, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payloadBody),
+      }, deliveryTimeout);
+      if (response.status === 401 || response.status === 403) {
+        await response.body?.cancel().catch(() => {});
+        throw new HttpError(503, 'DELIVERY_CREDENTIALS_INVALID', 'Verification service authorization failed');
+      }
+      const payload = z.object({ return: z.boolean().optional(), status_code: z.union([z.number(), z.string()]).optional() })
+        .safeParse(await json(response, deliveryTimeout));
+      if (response.ok && payload.success && payload.data.return === true) return;
+      const status = payload.success ? Number(payload.data.status_code) : NaN;
+      if ([412, 413].includes(status)) {
+        throw new HttpError(503, 'DELIVERY_CREDENTIALS_INVALID', 'Verification service authorization failed');
+      }
+      if (status === 416) throw new HttpError(503, 'DELIVERY_BALANCE_LOW', 'Verification service is temporarily unavailable');
+      if ([406, 422, 424, 425, 426].includes(status)) {
+        throw new HttpError(503, 'DELIVERY_TEMPLATE_INVALID', 'Verification service template is unavailable');
+      }
+      throw unavailable();
+    } };
+  }
   if (config.OTP_PROVIDER === 'msg91') {
     return { mode: 'local', async send(mobile, otp) {
       const response = await providerRequest('https://control.msg91.com/api/v5/flow', {

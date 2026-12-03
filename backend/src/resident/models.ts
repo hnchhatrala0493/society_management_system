@@ -1,4 +1,4 @@
-import { model, Schema } from 'mongoose';
+import { model, Schema, type Types } from 'mongoose';
 
 const oid = Schema.Types.ObjectId;
 const options = { timestamps: true, strict: 'throw' } as const;
@@ -87,9 +87,21 @@ export const Notification = model('Notification', notification);
 
 // These collections define the status and scope read by the dashboard.
 const flatStatus = { societyId, flatId, status: { type: String, required: true } };
-const scopedActivity = (schema: Schema) => schema.index({ societyId: 1, flatId: 1, status: 1 }).index({ societyId: 1, createdAt: -1 });
-export const Visitor = model('Visitor', scopedActivity(new Schema({
+const scopedActivity = <T extends Pick<Schema, 'index'>>(schema: T): T => {
+  schema.index({ societyId: 1, flatId: 1, status: 1 }).index({ societyId: 1, createdAt: -1 });
+  return schema;
+};
+export type VisitorRecord = {
+  societyId: Types.ObjectId; flatId: Types.ObjectId; status: string; createdAt: Date; updatedAt: Date;
+  fullName?: string; purpose?: string; expectedAt?: Date; checkedInAt?: Date; checkedOutAt?: Date;
+  gateId?: Types.ObjectId; guardId?: Types.ObjectId; category?: string; vehicleNumber?: string;
+  approvalExpiresAt?: Date; decisionBy?: Types.ObjectId; decidedAt?: Date; lastGateActorId?: Types.ObjectId;
+};
+export const Visitor = model('Visitor', scopedActivity(new Schema<VisitorRecord>({
   ...flatStatus, fullName: String, purpose: String, expectedAt: Date, checkedInAt: Date,
+  gateId: { type: oid, ref: 'Gate' }, guardId: { type: oid, ref: 'SecurityGuard' },
+  category: String, vehicleNumber: String, approvalExpiresAt: Date, checkedOutAt: Date,
+  decisionBy: { type: oid, ref: 'User' }, decidedAt: Date, lastGateActorId: { type: oid, ref: 'User' },
 }, options)).index({ societyId: 1, checkedInAt: 1 }));
 export const Delivery = model('Delivery', scopedActivity(new Schema({ ...flatStatus, carrier: String }, options)));
 export const MaintenanceRequest = model('MaintenanceRequest', scopedActivity(new Schema({

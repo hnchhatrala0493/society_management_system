@@ -5,6 +5,54 @@
   },
   "item": [
     {
+      "name": "GET /auth/me/roles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me/roles",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "me", "roles"]
+        }
+      }
+    },
+    {
+      "name": "GET /auth/me/permissions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me/permissions",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "me", "permissions"]
+        }
+      }
+    },
+    {
+      "name": "GET /auth/me/modules",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me/modules",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "me", "modules"]
+        }
+      }
+    },
+    {
+      "name": "GET /auth/me/navigation",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me/navigation",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "me", "navigation"]
+        }
+      }
+    },
+    {
       "name": "GET /health",
       "request": {
         "method": "GET",

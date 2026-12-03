@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "MyEgate Guard",
+    "slug": "myegate-guard",
+    "scheme": "myegate-guard",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/branding/app-icon.png",
+    "ios": {
+      "bundleIdentifier": "com.myegate.guard",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.myegate.guard",
+      "adaptiveIcon": {
+        "backgroundColor": "#EEF4FF",
+        "foregroundImage": "./assets/branding/adaptive-icon.png",
+        "monochromeImage": "./assets/branding/adaptive-monochrome.png"
+      }
+    },
+    "web": { "favicon": "./assets/branding/app-icon.png" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      ["expo-camera", {
+        "cameraPermission": "Allow MyEgate Guard to scan a visitor pass when you open the camera.",
+        "recordAudioAndroid": false
+      }],
+      ["expo-splash-screen", {
+        "backgroundColor": "#0B315E",
+        "image": "./assets/splash/native-splash-logo.png",
+        "imageWidth": 116
+      }]
+    ]
+  }
+}

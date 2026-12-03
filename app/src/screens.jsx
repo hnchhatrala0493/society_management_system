@@ -22,7 +22,7 @@ export function Login() {
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('+91');
   const [showCountries, setShowCountries] = useState(false);
-  const otp = useOtpLogin(guard => router.dismissTo(guard ? '/guard' : '/home'));
+  const otp = useOtpLogin(() => router.dismissTo('/home'));
   const { error, setError } = otp;
   function requestOtp() {
     void otp.send(country, phone.trim());

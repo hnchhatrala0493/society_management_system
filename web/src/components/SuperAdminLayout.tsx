@@ -126,19 +126,20 @@ function AuditLogs() {
 
 const navigation = [['dashboard', 'Dashboard', LayoutDashboard], ['societies', 'Society Management', Building2], ['demo-requests', 'Demo Requests', CalendarCheck], ['administrators', 'Society Administrators', Users], ['users', 'Platform Users', Users],
   ['roles', 'Roles and Permissions', ShieldCheck], ['audit-logs', 'Audit Logs', Activity], ['platform-settings', 'Platform Settings', Settings]] as const;
-export default function SuperAdminLayout({ administrator, signOut }: { administrator: Bootstrap['administrator']; signOut: () => void }) {
+export default function SuperAdminLayout({ administrator, links, signOut }: { administrator: Bootstrap['administrator']; links?: Bootstrap['navigation']; signOut: () => void }) {
   const [drawer, setDrawer] = useState(false);
+  const visible = (path: string) => links?.some(item => item.path === '/super-admin/' + path) ?? true;
   return <div className={'admin-shell' + (drawer ? ' drawer-open' : '')}>
     {drawer && <button className="drawer-backdrop" aria-label="Close sidebar" onClick={() => setDrawer(false)} />}
     <aside className="sidebar"><div className="sidebar-brand"><Link to="/super-admin/dashboard"><Brand /></Link><button className="icon-button mobile-toggle" aria-label="Close sidebar" onClick={() => setDrawer(false)}><X size={20} /></button></div>
-      <nav className="nav-group" aria-label="Platform navigation">{navigation.map(([path, label, Icon]) => path === 'societies' ?
+      <nav className="nav-group" aria-label="Platform navigation">{navigation.filter(([path]) => visible(path)).map(([path, label, Icon]) => path === 'societies' ?
         <details key={path} className="setup-nav" open><summary><Icon size={19} /><span>{label}</span></summary>
           <Link to="/super-admin/societies" onClick={() => setDrawer(false)}>All Societies</Link>
           <Link to="/super-admin/societies/create" onClick={() => setDrawer(false)}>Add Society</Link>
           {['ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'].map(status => <Link key={status} to={'/super-admin/societies?status=' + status} onClick={() => setDrawer(false)}>{roleLabel(status)} Societies</Link>)}
         </details> : <NavLink key={path} to={'/super-admin/' + path} onClick={() => setDrawer(false)}><Icon size={19} /><span>{label}</span></NavLink>)}
-        <NavLink to="/super-admin/reports" onClick={() => setDrawer(false)}><Activity size={19} /><span>Reports and Analytics</span></NavLink>
-        <NavLink to="/super-admin/profile" onClick={() => setDrawer(false)}><Users size={19} /><span>My Profile</span></NavLink></nav></aside>
+        {visible('reports') && <NavLink to="/super-admin/reports" onClick={() => setDrawer(false)}><Activity size={19} /><span>Reports and Analytics</span></NavLink>}
+        {visible('profile') && <NavLink to="/super-admin/profile" onClick={() => setDrawer(false)}><Users size={19} /><span>My Profile</span></NavLink>}</nav></aside>
     <div className="admin-main" inert={drawer || undefined}><main className="workspace"><div className="panel setup-title platform-header"><span><button className="icon-button mobile-toggle" aria-label="Open sidebar" onClick={() => setDrawer(true)}><Menu size={20} /></button> Super Administrator</span><Button variant="outline" onClick={signOut}>Log out</Button></div>
       <Routes>
         <Route path="/super-admin/dashboard" element={<Dashboard />} />

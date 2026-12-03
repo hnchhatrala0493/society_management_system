@@ -288,7 +288,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
   test('developer login uses only seeded administrators, rotates sessions and maintains tenant boundaries', async () => {
     const [platform, admin, resident] = devAccounts;
     const dev = request(createApp({ ...config, NODE_ENV: 'development', HOST: '127.0.0.1',
-      MONGODB_URI: 'mongodb://127.0.0.1/myegate_admin_dev', REDIS_URL: 'redis://127.0.0.1',
+      MONGODB_URI: 'mongodb://127.0.0.1/myegate_staging', REDIS_URL: 'redis://127.0.0.1',
       devLogin: { otp: '123456', mobiles: new Set([platform.mobileNumber, admin.mobileNumber]) },
     }, redis, provider, logger));
     const login = (mobileNumber, code = '123456') => browser(dev.post('/api/v1/auth/dev/login')).send({ mobileNumber, otp: code });
@@ -329,6 +329,8 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     assert.equal(signed.body.data.refreshToken, undefined);
     assert.match(signed.headers['set-cookie'][0], /HttpOnly; SameSite=Strict/);
     const access = signed.body.data.accessToken;
+    assert.equal(signed.body.data.account.activeSociety.id, first.id);
+    assert.deepEqual((await bearer(api.get('/api/v1/auth/me/roles'), access).expect(200)).body.data, ['SOCIETY_ADMIN']);
     const info = await bearer(api.get('/api/v1/admin/bootstrap'), access).expect(200);
     assert.equal(info.body.data.administrator.id, admin.id);
     assert.deepEqual(info.body.data.societies.map(item => item.id), [first.id]);
@@ -342,9 +344,9 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
 
   test('resident OTP creates no administrator session and mobile credentials cannot enter the portal', async () => {
     const number = '9876543242';
+    const resident = await User.create({ mobileNumber: '+91' + number, countryCode: '+91' });
     const denied = await otp(number, 403);
     assert.equal(denied.headers['set-cookie'], undefined);
-    const resident = await User.findOne({ mobileNumber: '+91' + number });
     assert.equal(await Session.countDocuments({ userId: resident.id }), 0);
     const challenges = new Challenges(config, redis, provider);
     const other = '9876543243';

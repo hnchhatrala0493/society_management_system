@@ -1,0 +1,229 @@
+/**
+ * Models bound to collections OWNED BY OTHER MyEgate services (Resident API in
+ * /backend and Admin Portal API in /web/backend). They are declared here as
+ * compatible supersets so the guard API reads and writes the single shared
+ * source of truth instead of duplicating Resident, Society, Flat, Visitor or
+ * Approval records. Field names, enums and collection names must stay in step
+ * with those services. Guard-only additions are optional fields.
+ *
+ * autoIndex is disabled: indexes on these collections are owned by their
+ * services. Additive guard indexes are created explicitly in config/database.ts.
+ */
+import { model, Schema, type InferSchemaType } from 'mongoose';
+import { DELIVERY_CATEGORIES, INCIDENT_PRIORITIES, VISITOR_STATUS } from '../constants';
+
+const oid = Schema.Types.ObjectId;
+const ref = (name: string, required = false) => ({ type: oid, ref: name, required });
+const options = (collection: string) => ({ collection, timestamps: true, strict: 'throw', autoIndex: false, autoCreate: false } as const);
+const activeStatus = { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE', required: true };
+
+export const User = model('User', new Schema({
+  mobileNumber: { type: String, required: true, match: /^\+[1-9]\d{1,14}$/ },
+  fullName: { type: String, trim: true, maxlength: 100 },
+  countryCode: { type: String, required: true },
+  mobileVerifiedAt: Date, email: String, avatar: String,
+  platformRoles: { type: [String], default: [] },
+  profileCompleted: { type: Boolean, required: true, default: false },
+  lastLoginAt: Date,
+  authVersion: { type: Number, required: true, default: 0 },
+  status: { type: String, enum: ['active', 'suspended'], required: true, default: 'active' },
+}, options('users')));
+
+/** Shared refresh-token store. Guard sessions use channel "guard". */
+export const Session = model('Session', new Schema({
+  userId: ref('User', true),
+  authVersion: { type: Number, required: true },
+  channel: { type: String, enum: ['mobile', 'web-admin', 'guard'], default: 'mobile' },
+  refreshHash: { type: String, required: true, select: false },
+  expiresAt: { type: Date, required: true },
+  device: { type: new Schema({
+    deviceId: { type: String, required: true },
+    platform: { type: String, enum: ['ios', 'android', 'web'], required: true },
+    appVersion: { type: String, required: true },
+  }, { _id: false, strict: 'throw' }), required: true },
+  adminActiveSocietyId: ref('Society'),
+  activeGuardShiftId: ref('GuardShift'),
+  activeMembershipId: ref('SocietyMembership'),
+  revokedAt: Date,
+}, options('sessions')));
+
+export const Society = model('Society', new Schema({
+  name: { type: String, required: true, trim: true },
+  societyCode: { type: String, required: true, uppercase: true },
+  city: String, state: String, country: { type: String, default: 'IN' }, logo: String,
+  moduleConfig: Schema.Types.Mixed,
+  timezone: { type: String, default: 'Asia/Kolkata' },
+  status: { type: String, enum: ['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'], default: 'ACTIVE', required: true },
+}, { ...options('societies'), strict: false }));
+
+export const SocietySettings = model('SocietySettings', new Schema({
+  societyId: ref('Society', true),
+  visitorApprovalRequired: Boolean, deliveryApprovalRequired: Boolean, qrVisitorPassEnabled: Boolean,
+  dailyHelpEnabled: Boolean, parkingEnabled: Boolean, notificationsEnabled: Boolean,
+  defaultLanguage: String, timezone: String,
+}, { ...options('societysettings'), strict: false }));
+
+export const Block = model('Block', new Schema({
+  societyId: ref('Society', true), blockName: { type: String, required: true }, blockCode: { type: String, required: true, uppercase: true },
+  totalFloors: { type: Number, required: true, min: 0 }, status: activeStatus,
+}, options('blocks')));
+
+export const Floor = model('Floor', new Schema({
+  societyId: ref('Society', true), blockId: ref('Block', true), floorNumber: { type: Number, required: true }, label: String, status: activeStatus,
+}, options('floors')));
+
+export const Wing = model('Wing', new Schema({
+  societyId: ref('Society', true), blockId: ref('Block', true), code: { type: String, required: true }, name: { type: String, required: true },
+  status: activeStatus,
+}, options('wings')));
+
+export const WingFloorPlacement = model('WingFloorPlacement', new Schema({
+  societyId: ref('Society', true), wingId: ref('Wing', true), floorId: ref('Floor', true),
+}, options('wingfloorplacements')));
+
+export const Flat = model('Flat', new Schema({
+  societyId: ref('Society', true), blockId: ref('Block', true),
+  flatNumber: { type: String, required: true, trim: true, uppercase: true },
+  floorNumber: { type: Number, required: true }, flatType: String, status: activeStatus,
+}, options('flats')));
+
+export const SocietyMembership = model('SocietyMembership', new Schema({
+  userId: ref('User', true), societyId: ref('Society', true), flatId: ref('Flat', true),
+  residentType: { type: String, enum: ['OWNER', 'TENANT', 'FAMILY_MEMBER'], required: true },
+  role: { type: String, required: true },
+  status: { type: String, enum: ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED', 'INACTIVE'], default: 'PENDING', required: true },
+  approvedBy: ref('User'), approvedAt: Date, moveInDate: Date, moveOutDate: Date,
+}, options('societymemberships')));
+
+/** Shared in-app notification inbox (resident and guard users). */
+export const Notification = model('Notification', new Schema({
+  userId: ref('User', true), societyId: ref('Society', true),
+  title: { type: String, required: true }, message: { type: String, required: true }, type: { type: String, required: true },
+  isRead: { type: Boolean, default: false, required: true }, readAt: Date,
+  data: { type: new Schema({ resourceType: String, resourceId: String, app: String }, { _id: false, strict: 'throw' }), default: undefined },
+}, options('notifications')));
+
+/**
+ * The shared visitor record. `status` is the canonical state that the Resident
+ * API approves/rejects; approval and visit statuses are derived from it.
+ */
+export const Visitor = model('Visitor', new Schema({
+  societyId: ref('Society', true), flatId: ref('Flat', true),
+  status: { type: String, enum: VISITOR_STATUS, required: true },
+  fullName: String, purpose: String, expectedAt: Date, category: String, vehicleNumber: String,
+  gateId: ref('Gate'), guardId: ref('SecurityGuard'),
+  approvalExpiresAt: Date, decisionBy: ref('User'), decidedAt: Date, lastGateActorId: ref('User'),
+  checkedInAt: Date, checkedOutAt: Date,
+  // Guard-side additions (optional; ignored by the Resident API)
+  mobileNumber: String, visitorCount: Number, vehicleType: String, photoKey: String, notes: String,
+  company: String, deliveryCategory: { type: String, enum: DELIVERY_CATEGORIES }, serviceType: String,
+  source: { type: String, enum: ['GATE', 'PASS', 'SYNC'] },
+  passId: ref('VisitorPass'), invitationId: ref('VisitorInvitation'),
+  createdBy: ref('User'), approvalRequestedAt: Date, approvalRequestCount: Number,
+  cancelledAt: Date, cancelReason: String, checkInGateId: ref('Gate'), checkOutGateId: ref('Gate'),
+  guardDecisionNotifiedAt: Date,
+}, options('visitors')));
+
+/** Parcels left at the gate. Status PENDING feeds the resident dashboard. */
+export const Parcel = model('Parcel', new Schema({
+  societyId: ref('Society', true), flatId: ref('Flat', true),
+  status: { type: String, enum: ['PENDING', 'COLLECTED', 'RETURNED'], required: true },
+  carrier: String,
+  gateId: ref('Gate'), guardId: ref('SecurityGuard'), receivedBy: ref('User'), deliveryCategory: { type: String, enum: DELIVERY_CATEGORIES },
+  description: String, packageCount: Number, trackingRef: String, photoKey: String, notes: String,
+  deliveryVisitorId: ref('Visitor'), collectedAt: Date, collectedByName: String, collectionHandledBy: ref('User'),
+}, options('deliveries')));
+
+export const Vehicle = model('Vehicle', new Schema({
+  societyId: ref('Society', true), flatId: ref('Flat', true),
+  registrationNumber: { type: String, required: true, uppercase: true, trim: true }, status: activeStatus,
+}, options('vehicles')));
+
+export const SecurityGuard = model('SecurityGuard', new Schema({
+  societyId: ref('Society', true), userId: ref('User', true),
+  status: { type: String, enum: ['ACTIVE', 'INACTIVE'], required: true },
+  agencyName: String, supervisorUserId: ref('User'), employeeCode: String, photo: String,
+}, options('securityguards')));
+
+export const Gate = model('Gate', new Schema({
+  societyId: ref('Society', true), name: { type: String, required: true, trim: true },
+  direction: { type: String, enum: ['ENTRY', 'EXIT', 'BOTH'], required: true }, status: activeStatus,
+}, options('gates')));
+
+/** Admin-scheduled guard shifts. A current SCHEDULED shift is the gate assignment. */
+export const GuardShift = model('GuardShift', new Schema({
+  societyId: ref('Society', true), guardId: ref('SecurityGuard', true), gateId: ref('Gate', true),
+  startsAt: { type: Date, required: true }, endsAt: { type: Date, required: true },
+  status: { type: String, enum: ['SCHEDULED', 'CANCELLED', 'COMPLETED'], default: 'SCHEDULED', required: true },
+  name: String,
+}, options('guardshifts')));
+
+const breakSchema = new Schema({ startedAt: { type: Date, required: true }, endedAt: Date }, { _id: false, strict: 'throw' });
+export const GuardAttendance = model('GuardAttendance', new Schema({
+  societyId: ref('Society', true), shiftId: ref('GuardShift', true), guardId: ref('SecurityGuard', true),
+  inAt: { type: Date, required: true }, outAt: Date,
+  gateId: ref('Gate'), userId: ref('User'),
+  state: { type: String, enum: ['ON_DUTY', 'ON_BREAK', 'COMPLETED'] },
+  breaks: { type: [breakSchema], default: undefined },
+}, options('guardattendances')));
+
+export const DomesticStaff = model('DomesticStaff', new Schema({
+  societyId: ref('Society', true), name: { type: String, required: true, trim: true }, category: { type: String, required: true },
+  status: activeStatus,
+  flatIds: { type: [{ type: oid, ref: 'Flat' }], default: undefined }, mobileNumber: String, photo: String,
+}, options('domesticstaff')));
+
+export const StaffAttendance = model('StaffAttendance', new Schema({
+  societyId: ref('Society', true), staffId: ref('DomesticStaff', true), gateId: ref('Gate'),
+  inAt: { type: Date, required: true }, outAt: Date,
+  guardId: ref('SecurityGuard'), checkedInBy: ref('User'), checkedOutBy: ref('User'), checkOutGateId: ref('Gate'),
+}, options('staffattendances')));
+
+export const VisitorInvitation = model('VisitorInvitation', new Schema({
+  societyId: ref('Society', true), identityId: ref('VisitorIdentity'), flatId: ref('Flat', true), invitedBy: ref('User', true),
+  validFrom: { type: Date, required: true }, expiresAt: { type: Date, required: true },
+  status: { type: String, enum: ['PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED'], default: 'PENDING', required: true },
+  guestName: String, guestCount: Number, purpose: String, category: String, vehicleNumber: String,
+}, options('visitorinvitations')));
+
+export const VisitorPass = model('VisitorPass', new Schema({
+  societyId: ref('Society', true), invitationId: ref('VisitorInvitation', true),
+  tokenDigest: { type: String, required: true, select: false },
+  expiresAt: { type: Date, required: true }, consumedAt: Date, revokedAt: Date,
+  maxUses: Number, useCount: Number, lastUsedAt: Date,
+}, options('visitorpasses')));
+
+const commentSchema = new Schema({
+  authorId: ref('User', true), authorRole: String, body: { type: String, required: true, maxlength: 2000 }, createdAt: { type: Date, required: true },
+}, { _id: true, strict: 'throw' });
+export const SecurityIncident = model('SecurityIncident', new Schema({
+  societyId: ref('Society', true), reportedBy: ref('User', true), gateId: ref('Gate'),
+  title: { type: String, required: true, trim: true, maxlength: 160 }, incidentAt: { type: Date, required: true },
+  severity: { type: String, enum: INCIDENT_PRIORITIES, required: true }, status: { type: String, enum: ['OPEN', 'RESOLVED'], default: 'OPEN', required: true },
+  details: { type: String, maxlength: 4000 },
+  category: String, location: String, guardId: ref('SecurityGuard'), attachmentKeys: { type: [String], default: undefined },
+  comments: { type: [commentSchema], default: undefined }, clientRequestId: String,
+}, options('securityincidents')));
+
+export const AdminGrant = model('AdminGrant', new Schema({
+  userId: ref('User', true), societyId: ref('Society', true), role: { type: String, required: true },
+  status: { type: String, enum: ['PENDING', 'APPROVED', 'REVOKED'], default: 'APPROVED', required: true }, revokedAt: Date,
+}, { ...options('admingrants'), strict: false }));
+
+export const AuditLog = model('AuditLog', new Schema({
+  societyId: ref('Society'), actorId: ref('User', true), action: { type: String, required: true },
+  actorRole: String, resourceType: String, resourceId: { type: oid }, changedFields: { type: [String], default: undefined },
+}, options('auditlogs')));
+
+export const BackgroundJob = model('BackgroundJob', new Schema({
+  societyId: ref('Society'), kind: { type: String, required: true }, referenceId: { type: oid, required: true },
+  idempotencyKey: { type: String, required: true }, attempts: { type: Number, required: true }, nextRunAt: { type: Date, required: true },
+  lockedUntil: Date, status: { type: String, enum: ['QUEUED', 'RUNNING', 'COMPLETE', 'FAILED'], required: true },
+}, options('backgroundjobs')));
+
+export type VisitorDoc = InferSchemaType<typeof Visitor.schema> & { _id: import('mongoose').Types.ObjectId; createdAt: Date; updatedAt: Date };
+export type ParcelDoc = InferSchemaType<typeof Parcel.schema> & { _id: import('mongoose').Types.ObjectId; createdAt: Date; updatedAt: Date };
+
+export const sharedModels = [User, Session, Society, SocietySettings, Block, Floor, Wing, WingFloorPlacement, Flat, SocietyMembership,
+  Notification, Visitor, Parcel, Vehicle, SecurityGuard, Gate, GuardShift, GuardAttendance, DomesticStaff, StaffAttendance,
+  VisitorInvitation, VisitorPass, SecurityIncident, AdminGrant, AuditLog, BackgroundJob];

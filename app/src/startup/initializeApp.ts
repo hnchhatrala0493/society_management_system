@@ -1,8 +1,8 @@
 import { hasCompletedOnboarding } from '../onboarding/storage';
 import { SPLASH_CONFIG } from './config';
-import { restoreSession } from '../services/api';
+import { endSession, restoreSession } from '../services/api';
 
-export type StartupDestination = 'welcome' | '/login' | '/home' | '/guard';
+export type StartupDestination = 'welcome' | '/login' | '/home';
 export type StartupPhase = 'initializing' | 'session' | 'finalizing';
 
 export async function initializeApp(demoSignedIn: boolean, onPhase: (phase: StartupPhase) => void, signal?: AbortSignal): Promise<StartupDestination> {
@@ -21,7 +21,11 @@ export async function initializeApp(demoSignedIn: boolean, onPhase: (phase: Star
       }),
     ]);
     onPhase('finalizing');
-    if (account) return account.user.roles.includes('SECURITY_GUARD') ? '/guard' : '/home';
+    if (account?.user.roles.includes('SECURITY_GUARD')) {
+      void endSession().catch(() => {});
+      return '/login';
+    }
+    if (account) return '/home';
     return completed ? '/login' : 'welcome';
   } finally {
     clearTimeout(timer);

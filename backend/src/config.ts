@@ -25,7 +25,7 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default('').transform(value => value.split(',').map(x => x.trim()).filter(Boolean))
     .pipe(z.array(z.url({ protocol: /^https?$/ }).refine(value => new URL(value).origin === value))),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
-  OTP_PROVIDER: z.enum(['mock', 'msg91', 'twilio-verify']),
+  OTP_PROVIDER: z.enum(['mock', 'msg91', 'twilio-verify', 'fast2sms']),
   GUARD_AUTH_TEST_PREVIEW: z.enum(['0', '1']).default('0'),
   OTP_LENGTH: z.coerce.number().pipe(z.literal(6)).default(6),
   OTP_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(300).default(300),
@@ -35,6 +35,11 @@ const schema = z.object({
   OTP_SMS_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(10),
   MSG91_AUTH_KEY: z.string().optional(),
   MSG91_TEMPLATE_ID: z.string().optional(),
+  FAST2SMS_API_KEY: z.string().trim().optional(),
+  FAST2SMS_API_URL: z.string().trim().default('https://www.fast2sms.com/dev/bulkV2'),
+  FAST2SMS_ROUTE: z.string().trim().default('q'),
+  FAST2SMS_SENDER_ID: z.string().trim().optional(),
+  FAST2SMS_MESSAGE_ID: z.string().trim().optional(),
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
@@ -47,6 +52,17 @@ const schema = z.object({
   if (value.OTP_PROVIDER === 'msg91') {
     if (!value.MSG91_AUTH_KEY?.trim()) issue('MSG91_AUTH_KEY', 'Configure MSG91 auth key');
     if (!value.MSG91_TEMPLATE_ID?.trim()) issue('MSG91_TEMPLATE_ID', 'Configure MSG91 template');
+  }
+  if (value.OTP_PROVIDER === 'fast2sms') {
+    if (!value.FAST2SMS_API_KEY || !/^[!-~]+$/.test(value.FAST2SMS_API_KEY)) issue('FAST2SMS_API_KEY', 'Configure the Fast2SMS authorization key');
+    if (value.FAST2SMS_API_URL !== 'https://www.fast2sms.com/dev/bulkV2') issue('FAST2SMS_API_URL', 'Use the official Fast2SMS bulkV2 endpoint');
+    if (!['q', 'dlt'].includes(value.FAST2SMS_ROUTE)) issue('FAST2SMS_ROUTE', 'Use Quick SMS or the approved DLT route');
+    if (value.FAST2SMS_ROUTE === 'dlt') {
+      if (!/^[A-Za-z]{3,6}$/.test(value.FAST2SMS_SENDER_ID ?? '')) issue('FAST2SMS_SENDER_ID', 'Configure the approved DLT sender ID');
+      if (!/^[1-9]\d*$/.test(value.FAST2SMS_MESSAGE_ID ?? '') || !Number.isSafeInteger(Number(value.FAST2SMS_MESSAGE_ID))) {
+        issue('FAST2SMS_MESSAGE_ID', 'Configure the numeric message ID from Fast2SMS DLT Manager');
+      }
+    }
   }
   if (value.OTP_PROVIDER === 'twilio-verify') {
     if (!/^AC[\da-f]{32}$/i.test(value.TWILIO_ACCOUNT_SID ?? '')) issue('TWILIO_ACCOUNT_SID', 'Configure Twilio account SID');

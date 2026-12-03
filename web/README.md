@@ -76,7 +76,7 @@ Start MongoDB and Redis locally. Configure these settings in `web/backend/.env` 
 ```dotenv
 NODE_ENV=development
 HOST=127.0.0.1
-MONGODB_URI=mongodb://127.0.0.1:27017/myegate_admin_dev
+MONGODB_URI=mongodb://127.0.0.1:27017/myegate_staging
 REDIS_URL=redis://127.0.0.1:6379
 OTP_PROVIDER=mock
 CORS_ORIGINS=http://localhost:5173
