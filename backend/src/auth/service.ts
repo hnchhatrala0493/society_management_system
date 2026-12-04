@@ -38,8 +38,15 @@ export class AuthService {
     const now = new Date();
     const filter = { mobileNumber };
     if (!portal) {
-      const existing = await User.findOne(filter);
-      if (!existing) throw unauthorized();
+      // A verified, previously unknown number becomes a restricted account: no roles, no society access,
+      // and COMPLETE_PROFILE as its next step. Membership is granted only by society approval.
+      let existing = await User.findOne(filter);
+      let isNewUser = false;
+      if (!existing) {
+        isNewUser = await this.createRestrictedUser(mobileNumber, now);
+        existing = await User.findOne(filter);
+        if (!existing) throw unauthorized();
+      }
       if (existing.status !== 'active') return { nextAction: 'ACCOUNT_SUSPENDED' as const };
       const guard = this.config.GUARD_AUTH_TEST_PREVIEW === '1' ? await guardContext(existing.id) : undefined;
       const { membershipStatus, nextAction, active } = await membershipContext({ claims: { sub: existing.id }, user: existing });
@@ -49,24 +56,29 @@ export class AuthService {
       if (!user) throw unauthorized();
       const { tokens } = await this.createSession(user, input.device, 'mobile');
       const view = accountView(user);
-      return { ...tokens, isNewUser: false, ...view, membershipStatus, nextAction,
+      return { ...tokens, isNewUser, ...view, membershipStatus, nextAction,
         user: { ...view.user, roles: guard?.assignments.length ? ['SECURITY_GUARD', ...(active ? [active.role] : [])] : active ? [active.role] : [] } };
     }
-    let isNewUser = false;
-    try {
-      const result = await User.updateOne(filter, {
-        $setOnInsert: { mobileNumber, countryCode: '+' + parsePhoneNumber(mobileNumber).countryCallingCode, mobileVerifiedAt: now, createdAt: now, updatedAt: now },
-      }, { upsert: true, runValidators: true, timestamps: false });
-      isNewUser = result.upsertedCount === 1;
-    } catch (error) {
-      if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 11000) throw error;
-    }
+    const isNewUser = await this.createRestrictedUser(mobileNumber, now);
     const user = await User.findOneAndUpdate({ ...filter, status: 'active' }, { $set: { lastLoginAt: now, mobileVerifiedAt: now } },
       { returnDocument: 'after' });
     if (!user) return { nextAction: 'ACCOUNT_SUSPENDED' as const };
     await portal.authorize(user.id);
     const { tokens } = await this.createSession(user, input.device, 'web-admin');
     return { ...tokens, isNewUser, ...accountView(user) };
+  }
+
+  /** Inserts the account if absent. Concurrent verifications race on the unique mobile index; exactly one inserts. */
+  private async createRestrictedUser(mobileNumber: string, now: Date) {
+    try {
+      const result = await User.updateOne({ mobileNumber }, {
+        $setOnInsert: { mobileNumber, countryCode: '+' + parsePhoneNumber(mobileNumber).countryCallingCode, mobileVerifiedAt: now, createdAt: now, updatedAt: now },
+      }, { upsert: true, runValidators: true, timestamps: false });
+      return result.upsertedCount === 1;
+    } catch (error) {
+      if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 11000) throw error;
+      return false;
+    }
   }
 
   async createSession(user: { id: string; authVersion: number }, device: z.infer<typeof schemas.verify>['device'],

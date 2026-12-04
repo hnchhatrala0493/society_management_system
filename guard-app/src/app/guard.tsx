@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, endSession, useSession } from '../services/api';
+import { closeRealtime, refreshRealtimeRooms, useRealtime } from '../hooks/useRealtime';
 import type { Dashboard, Selection } from '../guard/model';
 import { GuardWorkspace } from '../guard/workspace';
 import { translator, useGuardPreferences } from '../guard/preferences';
@@ -23,7 +24,10 @@ function LiveGuard() {
     const signal = controller.signal;
     setBusy(true); setError('');
     try {
-      if (shiftId) await apiRequest('/guard/select-assignment', { method: 'POST', body: JSON.stringify({ shiftId }), signal });
+      if (shiftId) {
+        await apiRequest('/guard/select-assignment', { method: 'POST', body: JSON.stringify({ shiftId }), signal });
+        refreshRealtimeRooms();
+      }
       const result = await apiRequest<Selection>('/guard/assignments', { signal });
       const next = result.assignment ? await apiRequest<Dashboard>('/guard/dashboard', { signal }) : undefined;
       if (signal.aborted) return;
@@ -46,10 +50,18 @@ function LiveGuard() {
     const kickoff = setTimeout(() => void load(), 0);
     return () => { clearTimeout(kickoff); pending.current?.abort(); pending.current = null; };
   }, [load]);
-  const logout = () => { void endSession().catch(() => {}).finally(() => router.replace('/guard-login')); };
+  // Keep the dashboard current: server events trigger a quiet refresh (no spinner).
+  const quiet = useRef(false);
+  const refreshQuietly = useCallback(() => {
+    if (quiet.current || pending.current || !dashboard) return;
+    quiet.current = true;
+    apiRequest<Dashboard>('/guard/dashboard').then(setDashboard).catch(() => {}).finally(() => { quiet.current = false; });
+  }, [dashboard]);
+  useRealtime(['dashboard:updated', 'visitor:created', 'visitor:approval-updated', 'visitor:checked-in', 'visitor:checked-out', 'shift:updated'], refreshQuietly);
+  const logout = () => { closeRealtime(); void endSession().catch(() => {}).finally(() => router.replace('/guard-login')); };
 
   if (dashboard && !choosing) return <GuardWorkspace dashboard={dashboard} busy={busy} error={error}
-    canSelect={(selection?.assignments.length ?? 0) > 1} onSelect={() => setChoosing(true)} onRefresh={() => void load()} onLogout={logout} />;
+    canSelect={(selection?.assignments.length ?? 0) > 1} onSelect={() => setChoosing(true)} onRefresh={() => void load()} onChanged={refreshQuietly} onLogout={logout} />;
 
   return <GuardTheme theme={preferences.theme}><GuardHeader title={t('Select assignment')} back={dashboard ? () => setChoosing(false) : undefined} />
     <GuardScroll>

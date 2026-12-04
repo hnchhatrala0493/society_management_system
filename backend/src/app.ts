@@ -14,6 +14,15 @@ import { errorResponse, HttpError, respond } from './http.js';
 import { guardRoutes } from './guard/routes.js';
 import { openApi } from './openapi.js';
 import { residentRoutes } from './resident/routes.js';
+import { accessRoutes } from './access/routes.js';
+import { mount } from './core/routes.js';
+import { residentAdminRoutes } from './residents/admin.js';
+import { onboardingRoutes } from './residents/onboarding.js';
+import { societyRoutes } from './societies/routes.js';
+import { appRoutes, publicAppRoutes } from './app-info/routes.js';
+import { securityRoutes } from './security/routes.js';
+import { invitationRoutes } from './visitors/invitations.js';
+import { visitRoutes } from './visitors/visits.js';
 
 function securityHeaders(res: Response, production: boolean, docs = false) {
   res.set({
@@ -89,9 +98,16 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   };
   const auth = authRoutes(service, challenges, logger, ensureDataServices);
   const resident = residentRoutes(service, ensureDataServices);
+  const limit = challenges.limit.bind(challenges);
+  const publicApp = publicAppRoutes(config);
+  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
+    ...invitationRoutes(config, limit), ...visitRoutes(config, limit), ...securityRoutes()],
+    { auth: service, connect: ensureDataServices, limit });
   const spec = openApi([
-    ...auth.definitions.map(route => ({ ...route, path: '/auth' + route.path })),
-    ...resident.definitions.map(route => ({ ...route, authenticated: true })),
+    ...auth.definitions.map(route => ({ ...route, path: '/auth' + route.path, tag: 'Authentication' })),
+    ...resident.definitions.map(route => ({ ...route, authenticated: true, tag: route.path.startsWith('/dashboard') ? 'Dashboard' : 'Residents' })),
+    ...publicApp.definitions.map(route => ({ ...route, authenticated: false })),
+    ...platform.definitions.map(route => ({ ...route, authenticated: true })),
   ]);
   app.get(healthPaths, liveness);
   app.get('/api/v1/ready', async (_, res) => {
@@ -106,7 +122,9 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   app.use('/api/docs', swagger.serve, swagger.setup(spec, { swaggerOptions: { persistAuthorization: false } }));
   app.use('/api/v1/auth', auth.router);
   if (config.GUARD_AUTH_TEST_PREVIEW === '1') app.use('/api/v1/guard', guardRoutes(service, challenges, ensureDataServices));
+  app.use('/api/v1', publicApp.router);
   app.use('/api/v1', resident.router);
+  app.use('/api/v1', platform.router);
   app.use(() => { throw new HttpError(404, 'NOT_FOUND', 'Endpoint not found'); });
   const handleError: ErrorRequestHandler = (error, _, res, next) => {
     if (res.headersSent) return next(error);

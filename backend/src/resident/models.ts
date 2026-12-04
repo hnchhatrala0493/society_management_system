@@ -37,7 +37,7 @@ export const Society = model('Society', new Schema({
   setupMaterialized: Boolean,
   timezone: { type: String, default: function (this: { country?: string }) { return this.country === 'IN' ? 'Asia/Kolkata' : undefined; }, validate: validTimezone },
   status: { type: String, enum: ['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'], default: 'ACTIVE', required: true },
-}, options).index({ status: 1, city: 1, state: 1 }).index({ city: 1, state: 1 }));
+}, options).index({ status: 1, city: 1, state: 1 }).index({ city: 1, state: 1 }).index({ status: 1, name: 1 }));
 
 const block = new Schema({
   societyId, blockName: { type: String, required: true }, blockCode: { type: String, required: true, uppercase: true },
@@ -59,12 +59,19 @@ export const Flat = model('Flat', flat);
 
 export const residentTypes = ['OWNER', 'TENANT', 'FAMILY_MEMBER'] as const;
 export const roles = { OWNER: 'RESIDENT_OWNER', TENANT: 'RESIDENT_TENANT', FAMILY_MEMBER: 'FAMILY_MEMBER' } as const;
+export const membershipStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED', 'INACTIVE', 'CANCELLED'] as const;
 const membership = new Schema({
   userId, societyId, flatId,
   residentType: { type: String, enum: residentTypes, required: true },
   role: { type: String, enum: Object.values(roles), required: true },
-  status: { type: String, enum: ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED', 'INACTIVE'], default: 'PENDING', required: true },
+  status: { type: String, enum: membershipStatuses, default: 'PENDING', required: true },
   approvedBy: { type: oid, ref: 'User' }, approvedAt: Date, moveInDate: Date, moveOutDate: Date,
+  // Join-request lifecycle. A join request is a PENDING membership, so the Admin Portal approval queue sees it too.
+  requestedAt: Date, decisionReason: { type: String, maxlength: 500 },
+  statusHistory: { type: [new Schema({
+    status: { type: String, enum: membershipStatuses, required: true }, at: { type: Date, required: true },
+    by: { type: oid, ref: 'User', required: true }, reason: { type: String, maxlength: 500 },
+  }, { _id: false, strict: 'throw' })], default: undefined },
 }, options);
 membership.index({ userId: 1, societyId: 1, flatId: 1 }, { unique: true });
 membership.index({ userId: 1, status: 1 });
@@ -80,6 +87,7 @@ export const SocietyMembership = model('SocietyMembership', membership);
 const notification = new Schema({
   userId, societyId, title: { type: String, required: true }, message: { type: String, required: true },
   type: { type: String, required: true }, isRead: { type: Boolean, default: false, required: true }, readAt: Date,
+  data: { type: new Schema({ resourceType: String, resourceId: String, app: String }, { _id: false, strict: 'throw' }), default: undefined },
 }, options);
 notification.index({ userId: 1, societyId: 1, isRead: 1 });
 notification.index({ userId: 1, societyId: 1, createdAt: -1 });
@@ -96,19 +104,30 @@ export type VisitorRecord = {
   fullName?: string; purpose?: string; expectedAt?: Date; checkedInAt?: Date; checkedOutAt?: Date;
   gateId?: Types.ObjectId; guardId?: Types.ObjectId; category?: string; vehicleNumber?: string;
   approvalExpiresAt?: Date; decisionBy?: Types.ObjectId; decidedAt?: Date; lastGateActorId?: Types.ObjectId;
+  mobileNumber?: string; visitorCount?: number; notes?: string; source?: 'GATE' | 'PASS' | 'SYNC'; visitorType?: string;
+  passId?: Types.ObjectId; invitationId?: Types.ObjectId; createdBy?: Types.ObjectId; approvalRequestedAt?: Date;
+  approvalRequestCount?: number; cancelledAt?: Date; cancelReason?: string; checkInGateId?: Types.ObjectId; checkOutGateId?: Types.ObjectId;
 };
+export const visitorStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'] as const;
+export const visitorTypes = ['ONE_TIME', 'FREQUENT', 'PRE_APPROVED', 'WALK_IN', 'SERVICE_PROVIDER'] as const;
 export const Visitor = model('Visitor', scopedActivity(new Schema<VisitorRecord>({
   ...flatStatus, fullName: String, purpose: String, expectedAt: Date, checkedInAt: Date,
   gateId: { type: oid, ref: 'Gate' }, guardId: { type: oid, ref: 'SecurityGuard' },
   category: String, vehicleNumber: String, approvalExpiresAt: Date, checkedOutAt: Date,
   decisionBy: { type: oid, ref: 'User' }, decidedAt: Date, lastGateActorId: { type: oid, ref: 'User' },
-}, options)).index({ societyId: 1, checkedInAt: 1 }));
+  // Fields shared with the Guard API (guard-app/backend/src/models/shared.ts). One Visitor document is one visit log entry.
+  mobileNumber: String, visitorCount: Number, notes: String, source: { type: String, enum: ['GATE', 'PASS', 'SYNC'] },
+  visitorType: { type: String, enum: visitorTypes }, passId: { type: oid, ref: 'VisitorPass' }, invitationId: { type: oid, ref: 'VisitorInvitation' },
+  createdBy: { type: oid, ref: 'User' }, approvalRequestedAt: Date, approvalRequestCount: Number, cancelledAt: Date, cancelReason: String,
+  checkInGateId: { type: oid, ref: 'Gate' }, checkOutGateId: { type: oid, ref: 'Gate' },
+}, options)).index({ societyId: 1, checkedInAt: 1 }).index({ societyId: 1, status: 1, approvalExpiresAt: 1 }));
 export const Delivery = model('Delivery', scopedActivity(new Schema({ ...flatStatus, carrier: String }, options)));
 export const MaintenanceRequest = model('MaintenanceRequest', scopedActivity(new Schema({
   ...flatStatus, title: String, category: String, priority: String,
 }, options)));
 export const Notice = model('Notice', new Schema({
   societyId, blockId: { type: oid, ref: 'Block' }, title: String, category: String,
+  body: { type: String, maxlength: 5000 }, createdBy: { type: oid, ref: 'User' },
   publishedAt: { type: Date, required: true }, expiresAt: Date,
 }, options).index({ societyId: 1, blockId: 1, publishedAt: 1 }).index({ societyId: 1, publishedAt: -1 }));
 export const NoticeRead = model('NoticeRead', new Schema({

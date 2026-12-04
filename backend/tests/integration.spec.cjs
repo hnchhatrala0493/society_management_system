@@ -86,15 +86,25 @@ describe('OTP, sessions and migration with MongoDB and Redis', { skip: !enabled,
     assert.equal((await User.collection.findOne({ _id: inserted.insertedId })).passwordHash, undefined);
   });
 
-  test('send does not expose enrollment status and verification requires a provisioned account', async () => {
+  test('send does not expose enrollment status; a new number becomes a restricted account only after verification', async () => {
     const number = '9876543201';
     const { challengeId, otp, ...data } = await issue(number);
     assert.deepEqual(data, { expiresIn: 300, resendAfter: 60, maskedMobileNumber: '+91******3201' });
     const stored = await redis.hget(key(challengeId), 'proof');
     assert.match(stored, /^[a-f0-9]{64}$/);
+    assert.notEqual(stored, otp);
     assert.equal(await User.exists({ mobileNumber: '+91' + number }), null);
-    await verify(challengeId, otp).expect(401);
+    const wrong = otp === '000000' ? '000001' : '000000';
+    await verify(challengeId, wrong).expect(400);
     assert.equal(await User.exists({ mobileNumber: '+91' + number }), null);
+    const created = (await verify(challengeId, otp).expect(200)).body.data;
+    assert.equal(created.isNewUser, true);
+    assert.equal(created.nextAction, 'COMPLETE_PROFILE');
+    assert.deepEqual(created.user.roles, []);
+    const account = await User.findOne({ mobileNumber: '+91' + number }).lean();
+    assert.equal(account.profileCompleted, false);
+    assert.equal(account.countryCode, '+91');
+    assert(!Object.keys(account).some(field => /password|reset/i.test(field)));
     await verify(challengeId, otp).expect(400);
     await cooldown(number);
     const existing = await login(number);

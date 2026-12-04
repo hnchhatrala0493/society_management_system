@@ -33,8 +33,11 @@ function checkedPermissions(base: SocietyRole, requested: Permission[]) {
   const ceiling = rolePermissions[base];
   if ([...chosen].some(code => !ceiling.includes(code))) throw new HttpError(400, 'PERMISSION_OUTSIDE_TEMPLATE', 'Permissions must stay within the base role');
   if (!chosen.has('dashboard:read')) throw new HttpError(400, 'MANDATORY_PERMISSION', 'Dashboard access is required for portal roles');
-  if (!chosen.has('residents:read') && [...chosen].some(code => code.startsWith('residents:'))) {
-    throw new HttpError(400, 'PERMISSION_DEPENDENCY', 'Resident actions require resident view access');
+  for (const code of chosen) {
+    const view = code.split(':')[0] + ':read';
+    if (code !== view && (permissions as readonly string[]).includes(view) && !chosen.has(view as Permission)) {
+      throw new HttpError(400, 'PERMISSION_DEPENDENCY', code.startsWith('residents:') ? 'Resident actions require resident view access' : 'Module actions require view access to the same module');
+    }
   }
   return ceiling.filter(code => chosen.has(code));
 }

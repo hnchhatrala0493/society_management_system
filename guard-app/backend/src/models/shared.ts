@@ -122,6 +122,8 @@ export const Visitor = model('Visitor', new Schema({
   createdBy: ref('User'), approvalRequestedAt: Date, approvalRequestCount: Number,
   cancelledAt: Date, cancelReason: String, checkInGateId: ref('Gate'), checkOutGateId: ref('Gate'),
   guardDecisionNotifiedAt: Date,
+  // Escalation and expiry bookkeeping (status is never changed by either).
+  escalatedAt: Date, escalationCount: Number, expiryNotifiedAt: Date,
 }, options('visitors')));
 
 /** Parcels left at the gate. Status PENDING feeds the resident dashboard. */
@@ -148,6 +150,8 @@ export const SecurityGuard = model('SecurityGuard', new Schema({
 export const Gate = model('Gate', new Schema({
   societyId: ref('Society', true), name: { type: String, required: true, trim: true },
   direction: { type: String, enum: ['ENTRY', 'EXIT', 'BOTH'], required: true }, status: activeStatus,
+  /** Optional; inferred from the name when absent (see society.service gateType). */
+  gateType: String,
 }, options('gates')));
 
 /** Admin-scheduled guard shifts. A current SCHEDULED shift is the gate assignment. */
@@ -164,6 +168,8 @@ export const GuardAttendance = model('GuardAttendance', new Schema({
   inAt: { type: Date, required: true }, outAt: Date,
   gateId: ref('Gate'), userId: ref('User'),
   state: { type: String, enum: ['ON_DUTY', 'ON_BREAK', 'COMPLETED'] },
+  /** Set while the attendance is open; unset on close. Backs a unique partial index. */
+  open: Boolean,
   breaks: { type: [breakSchema], default: undefined },
 }, options('guardattendances')));
 
@@ -177,6 +183,7 @@ export const StaffAttendance = model('StaffAttendance', new Schema({
   societyId: ref('Society', true), staffId: ref('DomesticStaff', true), gateId: ref('Gate'),
   inAt: { type: Date, required: true }, outAt: Date,
   guardId: ref('SecurityGuard'), checkedInBy: ref('User'), checkedOutBy: ref('User'), checkOutGateId: ref('Gate'),
+  open: Boolean, clientRequestId: String,
 }, options('staffattendances')));
 
 export const VisitorInvitation = model('VisitorInvitation', new Schema({

@@ -20,3 +20,36 @@ The router lives in `app/src/app`. `VisitProvider` is the demo data source. Onbo
 | Billing, polls, events and platform administration | No dedicated screen in the current router | Platform authorization starts in 2. Billing, polls, and events are outside the core release. |
 
 The API-connected dashboard uses dashboard data from the signed-in resident. Demo routes are available in unconfigured builds.
+
+## Phase 2 APIs (implemented 2026-12-03, not yet wired into screens)
+
+The current router has no onboarding screens past `/login` and no mobile admin screens. These APIs are ready for them. No existing screen was redesigned.
+
+| Flow step or screen | API | Notes |
+| --- | --- | --- |
+| After OTP verify, `nextAction: COMPLETE_PROFILE` | `PATCH /profile/complete` | Name required, email optional. |
+| Profile photo on `/profile` | `POST /profile/avatar` (raw JPEG/PNG/WebP up to 512 KB), `DELETE /profile/avatar`, `GET /avatars/:id` | Image bytes are checked. Fetch with the bearer header (`Image source={{ uri, headers }}`). |
+| `SELECT_SOCIETY` | `GET /societies/search?q=` | Returns name, city, state and logo only. Hides inactive societies and closed registration. |
+| Select block or wing | `GET /onboarding/societies/:id/blocks` | |
+| `SELECT_FLAT` (client-side step) | `GET /onboarding/blocks/:id/flats` | Flat numbers only. No occupancy or resident data. |
+| Owner or tenant, then submit | `POST /residents/join-request` | Up to 3 open requests per user. A previously rejected or cancelled request is reopened. |
+| `PENDING_APPROVAL` | `GET /residents/join-requests/me`, `POST /residents/join-requests/:id/cancel` | |
+| Approval reaches the device | In-app `Notification` of type `MEMBERSHIP_APPROVED` | Push and Socket.IO `membership:approved` come in Phase 4. |
+| Society admin on mobile (future) | `/residents/join-requests[/:id/approve or reject]`, `/residents`, `/residents/:id[/status or move-out]`, `/societies/:id[/settings or summary]`, `/blocks`, `/floors`, `/flats[/:id/members]`, `/roles`, `/permissions`, `/users/:id/roles` | The Admin Portal (`web/`) keeps its own `/admin/*` routes over the same records. |
+
+## Phase 3 APIs (implemented 2026-12-03, not yet wired into screens)
+
+No existing screen was redesigned. The screens below keep their layout; Phase 5 swaps their `VisitProvider` demo data for these calls.
+
+| Screen | API | Notes |
+| --- | --- | --- |
+| Splash and startup | `GET /app/config`, `GET /app/version?current=` (public), then `GET /app/bootstrap` | Bootstrap returns profile, `nextAction`, active society and flat, roles, permissions, enabled modules, guard assignments and unread count in one call. |
+| Resident dashboard | `GET /dashboard/resident`, `/dashboard/recent-activity?before=`, `/dashboard/pending-actions` | The dashboard keeps its earlier fields and adds `pendingVisitors`, `expectedVisitors`, `latestNotices`, `activeMaintenanceRequests`, `pendingDeliveries` and `recentActivity`. |
+| `/invite` | `POST /visitors/invitations`, `PATCH` and `POST /:id/cancel` | Flat and society come from the active membership and are never accepted from the client. Types: ONE_TIME, PRE_APPROVED and SERVICE_PROVIDER (up to 24 h), and FREQUENT (up to 30 days, 30 uses by default). Mobile numbers can be national (`98765…`) or `+91…`. |
+| Invite pass and QR | `POST /visitors/invitations/:id/pass`, `GET /:id/pass`, `POST /:id/revoke-pass` | The QR holds only a random 256-bit token: no name, number or flat. Issuing a new pass revokes the previous one. |
+| `/visitors`, `/my-visits` | `GET /visitors/invitations?status=`, `GET /visitors/history?status=&from=&to=`, `GET /visitors/pending`, `GET /visitors/:id` | Cursor pagination with `before` and `limit`. |
+| Approval prompt | `POST /visitors/:id/approve`, `POST /visitors/:id/reject` | Only approved members of the visitor's flat can decide; society staff cannot. |
+| Guard gate entry | `POST /visitors/entry-request` (idempotent per `submissionId`), `POST /visitors/:id/check-in` and `check-out` | Requires a current gate shift. Errors: 409 `DUPLICATE_ENTRY`, `ALREADY_CHECKED_IN`, `ALREADY_CHECKED_OUT`, `NOT_APPROVED`, `NOT_INSIDE`; 403 `GUARD_ASSIGNMENT_REQUIRED`. |
+| Guard QR scanner | `POST /visitors/pass/verify`, `POST /visitors/pass/redeem` (idempotent per `clientRequestId`) | Errors: `PASS_INVALID`, `PASS_REVOKED`, `PASS_EXPIRED`, `PASS_NOT_YET_VALID`, `PASS_ALREADY_USED`, `PASS_RESIDENT_UNAUTHORIZED`. |
+| Guard home | `GET /security/dashboard`, `/security/expected-visitors`, `/security/pending-approvals`, `/security/entry-logs`, `POST /security/select-assignment` | Guards on shift omit `societyId`. Supervisors and admins pass it. Guest numbers are masked for the gate. |
+| Society admin (future mobile screens) | `POST/GET /gates`, `PATCH /gates/:id`, `POST/GET /guards`, `PATCH /guards/:id`, `POST /guards/:id/assign-gate` | Guards are enrolled by mobile number and then sign in with their own OTP. Shifts last at most 24 h and cannot overlap. Deactivating a guard or gate cancels future shifts. |

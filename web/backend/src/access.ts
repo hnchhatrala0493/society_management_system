@@ -38,22 +38,24 @@ export async function assignedSocieties(userId: string) {
   return societies.flatMap(society => {
     const role = grantBySociety.get(society._id.toString());
     const settings = settingsBySociety.get(String(society._id));
-    const flags: Partial<Record<Permission, string>> = { 'maintenance:read': 'maintenanceEnabled', 'amenities:read': 'amenitiesEnabled', 'parking:read': 'parkingEnabled' };
+    // Module switches apply to every permission of the module, so disabling a module also removes its write actions.
     const modules = society.moduleConfig as Record<string, boolean> | undefined;
-    const keys: Partial<Record<Permission, string>> = { 'visitors:read': 'visitors', 'deliveries:read': 'deliveries',
-      'maintenance:read': 'maintenance', 'notices:read': 'notices', 'amenities:read': 'amenities',
-      'parking:read': 'parking', 'events:read': 'events', 'reports:read': 'reports' };
-    const platformKeys: Partial<Record<Permission, string>> = { ...keys, 'residents:read': 'residents', 'residents:approve': 'residents',
-      'residents:reject': 'residents', 'residents:export': 'residents', 'security:read': 'security' };
+    const area = (permission: Permission) => permission.split(':')[0]!;
+    const flagNames: Record<string, string> = { maintenance: 'maintenanceEnabled', amenities: 'amenitiesEnabled', parking: 'parkingEnabled' };
+    const societyModules = new Set(['visitors', 'deliveries', 'maintenance', 'notices', 'amenities', 'parking', 'events', 'reports']);
+    const platformModules = new Set([...societyModules, 'residents', 'security']);
+    const flags = (permission: Permission) => flagNames[area(permission)];
+    const keys = (permission: Permission) => societyModules.has(area(permission)) ? area(permission) : undefined;
+    const platformKeys = (permission: Permission) => platformModules.has(area(permission)) ? area(permission) : undefined;
     const policy = policies.get(society._id.toString());
     return role && role !== 'SUPER_ADMIN' && Object.hasOwn(rolePermissions, role) ? [{ id: society._id.toString(), name: society.name, logo: society.logo ?? null,
       timezone: typeof settings?.timezone === 'string' ? settings.timezone : society.timezone ?? 'UTC', role,
       permissionVersion: policy?.version ?? 0,
       customRole: assignedCustomRole(policy, role, userId)?.id ?? null,
       navigation: modulesForNavigation,
-      permissions: effectiveRolePermissions(policy, role, userId).filter(permission => enabledPermissions.has(permission) && (!platformKeys[permission] || platformFeatures.values[platformKeys[permission]!] !== false) &&
-        (!keys[permission] || modules?.[keys[permission]!] !== false) &&
-        (!flags[permission] || settings?.[flags[permission]!] !== false)) }] : [];
+      permissions: effectiveRolePermissions(policy, role, userId).filter(permission => enabledPermissions.has(permission) && (!platformKeys(permission) || platformFeatures.values[platformKeys(permission)!] !== false) &&
+        (!keys(permission) || modules?.[keys(permission)!] !== false) &&
+        (!flags(permission) || settings?.[flags(permission)!] !== false)) }] : [];
   });
 }
 

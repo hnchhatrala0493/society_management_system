@@ -8,12 +8,13 @@ import { Details, Entry, Scanner, VisitorCard, VisitorList, type Draft } from '.
 import { GuardBadge, GuardButton, GuardCard, GuardConfirm, GuardEmpty, GuardField, GuardHeader, GuardHero, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle, guardStyles, useGuardPalette, type IconName } from './ui';
 import { getTimeBasedGreeting } from '../utils/getTimeBasedGreeting';
 import { LiveGateVisits } from './live-visits';
+import { LiveAttendance, LiveHandover, LiveIncidents, LiveNotifications, LiveParcels, LiveProfile, LiveScanner, LiveShift, LiveStaff, LiveVehicles } from './live-operations';
 
 const tabs = [
   ['Home', 'home-outline'], ['Visitors', 'people-outline'], ['Scan QR', 'qr-code-outline'], ['History', 'time-outline'], ['More', 'grid-outline'],
 ] as const satisfies readonly [string, IconName][];
 type Screen = (typeof tabs)[number][0] | 'New visitor' | 'Visitor details' | 'Visitor exit' | 'My Shift' |
-  'Attendance' | 'Shift Handover' | 'Incident Report' | 'Flat Directory' | 'Notifications' | 'My Profile' | 'Settings' | 'Help & Support' | 'About' | 'AI Guard Assistant';
+  'Attendance' | 'Shift Handover' | 'Incident Report' | 'Flat Directory' | 'Notifications' | 'My Profile' | 'Settings' | 'Help & Support' | 'About' | 'AI Guard Assistant' | 'Parcels';
 type MenuItem = [Screen, Category | 'All'];
 const quick: { title: string; screen: Screen; icon: IconName; tint: string; category?: Category }[] = [
   { title: 'Guest Entry', screen: 'New visitor', icon: 'person-add-outline', tint: '#DCEFFF', category: 'Guest' },
@@ -80,8 +81,8 @@ function Notes({ handover, pending, inside, saved, onSave }: {
     {saved.map(row => <GuardCard key={row.stamp}><GuardBadge label="Saved in this preview session" /><GuardText>{row.text}</GuardText><GuardText muted>{format(row.stamp)}</GuardText></GuardCard>)}</>;
 }
 
-export function GuardWorkspace({ dashboard, preview = false, error, busy, canSelect, onSelect, onRefresh, onLogout }: {
-  dashboard?: Dashboard; preview?: boolean; error?: string; busy?: boolean; canSelect?: boolean; onSelect?: () => void; onRefresh?: () => void; onLogout: () => void;
+export function GuardWorkspace({ dashboard, preview = false, error, busy, canSelect, onSelect, onRefresh, onChanged, onLogout }: {
+  dashboard?: Dashboard; preview?: boolean; error?: string; busy?: boolean; canSelect?: boolean; onSelect?: () => void; onRefresh?: () => void; onChanged?: () => void; onLogout: () => void;
 }) {
   const { preferences, save } = useGuardPreferences();
   const t = translator(preferences.language);
@@ -127,9 +128,34 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
   const logout = preview ? 'Exit preview' : t('Log out');
   const tz = assignment?.timezone;
   const blocked = !preview && operational.includes(screen);
-  const liveMode = dashboard?.counts && ({
-    Visitors: 'all', History: 'history', 'Visitor exit': 'exit', 'New visitor': 'new', 'Flat Directory': 'flats',
-  } as const)[screen as 'Visitors' | 'History' | 'Visitor exit' | 'New visitor' | 'Flat Directory'];
+  const stats = dashboard?.statistics;
+  const modules = assignment?.enabledModules ?? [];
+  // Signed-in guards always work against the Guard API; sample data exists only in the development preview.
+  const liveScreen = (() => {
+    if (preview || !dashboard) return undefined;
+    const key = assignment?.id + screen + category;
+    if (category === 'Domestic staff' && ['New visitor', 'Visitors'].includes(screen)) {
+      return modules.includes('dailyHelp') ? <LiveStaff key={key} /> : <GuardEmpty title="Daily help is not enabled" copy="Your society has not enabled domestic staff management." />;
+    }
+    if (category === 'Vehicle' && ['New visitor', 'Visitors'].includes(screen)) return <LiveVehicles key={key} />;
+    const visitMode = ({ Visitors: 'all', History: 'history', 'Visitor exit': 'exit', 'New visitor': 'new', 'Flat Directory': 'flats' } as const)[
+      screen as 'Visitors' | 'History' | 'Visitor exit' | 'New visitor' | 'Flat Directory'];
+    if (visitMode) {
+      if (visitMode !== 'flats' && !modules.includes('visitors')) return <GuardEmpty title="Visitor management is not enabled" copy="Your society has not enabled the visitor module." />;
+      return <LiveGateVisits key={key} mode={visitMode} category={category} onNew={() => open('New visitor', category)} />;
+    }
+    switch (screen) {
+      case 'Scan QR': return <LiveScanner key={key} enabled={Boolean(assignment?.settings.qrVisitorPassEnabled) && modules.includes('visitors')} />;
+      case 'My Shift': return <LiveShift key={key} onChanged={onChanged} />;
+      case 'Attendance': return <LiveAttendance key={key} />;
+      case 'Shift Handover': return <LiveHandover key={key} />;
+      case 'Incident Report': return <LiveIncidents key={key} />;
+      case 'Notifications': return <LiveNotifications key={key} />;
+      case 'My Profile': return <LiveProfile key={key} />;
+      case 'Parcels': return modules.includes('deliveries') ? <LiveParcels key={key} /> : <GuardEmpty title="Parcels are not enabled" copy="Your society has not enabled parcel management." />;
+      default: return undefined;
+    }
+  })();
   const alertLabel = t('Notifications') + (preview && visits.some(item => !read.includes(item.id)) ? ' •' : '');
   return <GuardTheme theme={preferences.theme}>
     <GuardHeader title={t(screen === 'Home' ? 'Gate dashboard' : screen)} back={tabs.some(([label]) => screen === label) ? undefined : () => open('Home')}
@@ -137,7 +163,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
     <GuardScroll key={screen + category} refresh={onRefresh ? <RefreshControl refreshing={Boolean(busy)} onRefresh={onRefresh} /> : undefined}>
       {preview && <GuardNotice text="Development preview · Sample records only. Never use this workspace to authorize real entry." />}
       {error && <GuardNotice text={error} error />}
-      {liveMode ? <LiveGateVisits key={assignment?.id + screen + category} mode={liveMode} category={category} onNew={() => open('New visitor', category)} />
+      {liveScreen ? liveScreen
         : blocked ? <GuardEmpty icon="lock-closed-outline" title="This workflow is not connected" copy="This action requires an enabled module and dedicated server authorization." /> : <>
         {screen === 'Home' && <>
           <GuardHero title={getTimeBasedGreeting(tz).text + ', ' + (dashboard?.profile.fullName || (preview ? 'Preview Guard' : 'Guard'))}
@@ -155,10 +181,27 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
             [t('Completed'), visits.filter(row => row.status === 'Completed').length], ['Deliveries', visits.filter(row => row.category === 'Delivery').length],
             ['Staff attendance', visits.filter(row => row.category === 'Domestic staff' && row.entered).length],
           ].map(([label, count]) => <View key={label} style={{ width: '31.6%' }}><GuardCard><Text style={{ color: '#526783', backgroundColor: '#E4F4F5', padding: 4, borderRadius: 5, fontSize: 12, fontWeight: '700' }}>{label}</Text><GuardTitle>{count}</GuardTitle></GuardCard></View>)}</View>
-            : dashboard?.counts ? <GuardCard><GuardText>{t('Pending approvals')} · {dashboard.counts.pending}</GuardText>
-              <GuardText>{t('Inside')} · {dashboard.counts.inside}</GuardText></GuardCard>
-              : <GuardEmpty title="Activity totals unavailable" copy="The current guard endpoint does not return visitor or attendance statistics." />}
+            : stats ? <View style={[guardStyles.wrap, { justifyContent: 'space-between' }]}>{([
+              [t('Visitors'), stats.todaysVisitors, 'Visitors'], [t('Pending approvals'), stats.pendingApprovals, 'Visitors'], [t('Inside'), stats.visitorsInside, 'Visitor exit'],
+              [t('Completed'), stats.completedVisits, 'History'], ['Parcels', stats.pendingParcelCollections, 'Parcels'], ['Staff inside', stats.staffAttendance.present, 'Visitors'],
+            ] as const).map(([label, count, target]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label + ' ' + count} style={{ width: '31.6%' }}
+              onPress={() => open(target, label === 'Staff inside' ? 'Domestic staff' : 'All')}><GuardCard>
+              <Text style={{ color: '#526783', backgroundColor: '#E4F4F5', padding: 4, borderRadius: 5, fontSize: 12, fontWeight: '700' }}>{label}</Text><GuardTitle>{count}</GuardTitle></GuardCard></Pressable>)}</View>
+              : <GuardEmpty title="Statistics unavailable" copy="Pull down to refresh." />}
           <GuardTitle>{t('Quick actions')}</GuardTitle><QuickActions onSelect={setPage} />
+          {!preview && dashboard && <>
+            <GuardCard><GuardTitle>{t('My Shift')}</GuardTitle>
+              <GuardBadge label={(stats?.currentShift.state ?? 'NOT_STARTED').replaceAll('_', ' ').toLowerCase()} tone={stats?.currentShift.state === 'ON_DUTY' ? 'success' : 'neutral'} />
+              {stats?.currentShift.state === 'NOT_STARTED' && <GuardButton label="Start shift" onPress={() => open('My Shift')} />}</GuardCard>
+            <GuardTitle>{t('Pending approvals')}</GuardTitle>
+            {dashboard.pendingApprovals.length ? dashboard.pendingApprovals.map(item => <GuardCard key={item.id}>
+              <GuardText>{item.name} · {item.flat.label}</GuardText><GuardText muted>{item.category} · {format(item.createdAt, tz)}</GuardText></GuardCard>)
+              : <GuardText muted>No pending approvals.</GuardText>}
+            <GuardTitle>Recent activity</GuardTitle>
+            {dashboard.recentActivity.length ? dashboard.recentActivity.slice(0, 5).map(item => <GuardCard key={item.type + item.id}>
+              <GuardText>{item.title} · {item.status.replaceAll('_', ' ').toLowerCase()}</GuardText><GuardText muted>{item.subtitle} · {format(item.at, tz)}</GuardText></GuardCard>)
+              : <GuardText muted>No activity yet today.</GuardText>}
+          </>}
           {preview && <><GuardTitle>{t('Pending approvals')}</GuardTitle>{pending.length ? pending.slice(0, 2).map(item =>
             <VisitorCard key={item.id} item={item} now={now} t={t} onOpen={() => details(item.id)} />) : <GuardText muted>No pending approvals.</GuardText>}
             <GuardTitle>Recent activity</GuardTitle>{visits.slice(0, 3).map(item => <GuardCard key={item.id}><GuardText>{item.name} · {t(visitStatus(item, now))}</GuardText><GuardText muted>{format(item.exited ?? item.entered ?? item.created, tz)}</GuardText></GuardCard>)}</>}
@@ -170,8 +213,9 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
         {screen === 'Scan QR' && <Scanner used={visits.some(item => item.pass)} onUse={() => add({ name: 'Sample pass guest', category: 'Guest', flat: flats[0]!, purpose: 'Sample QR pass' }, true)} />}
         {screen === 'More' && <>
           <GuardCard><GuardTitle>Gate operations</GuardTitle><View style={guardStyles.wrap}>{([
-            ['Deliveries', 'Delivery'], ['Domestic Staff', 'Domestic staff'], ['Cabs', 'Cab'], ['Vehicles', 'Vehicle'], ['Service Providers', 'Service provider'], ['Parcel Management', 'Delivery'],
+            ['Deliveries', 'Delivery'], ['Domestic Staff', 'Domestic staff'], ['Cabs', 'Cab'], ['Vehicles', 'Vehicle'], ['Service Providers', 'Service provider'],
           ] as const).map(([title, kind]) => <GuardButton label={title} key={title} secondary onPress={() => open('Visitors', kind)} />)}
+          <GuardButton label="Parcel Management" secondary onPress={() => open(preview ? 'Visitors' : 'Parcels', 'Delivery')} />
           <GuardButton label="Flat Directory" secondary onPress={() => open('Flat Directory')} /></View></GuardCard>
           <GuardCard><GuardTitle>Duty management</GuardTitle><View style={guardStyles.wrap}>{(['My Shift', 'Attendance', 'Shift Handover', 'Incident Report'] as const).map(item =>
             <GuardButton key={item} label={t(item)} secondary onPress={() => open(item)} />)}</View></GuardCard>
@@ -201,7 +245,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
             {!read.includes(item.id) && <GuardButton label="Mark as read" secondary onPress={() => setRead(previous => [...previous, item.id])} />}
             <GuardButton label="View details" onPress={() => details(item.id)} /></GuardCard>)}</>}
         {screen === 'My Profile' && <GuardCard><GuardTitle>{dashboard?.profile.fullName ?? (preview ? 'Preview Guard' : 'Guard profile')}</GuardTitle>
-          {dashboard && <GuardText>User ID · {dashboard.profile.id}</GuardText>}{assignment && <GuardText>{assignment.societyName} · {assignment.gateName}</GuardText>}
+          {dashboard && <GuardText>Guard ID · {dashboard.profile.guardId}</GuardText>}{assignment && <GuardText>{assignment.societyName} · {assignment.gateName}</GuardText>}
           <GuardText muted>App version {Constants.expoConfig?.version ?? '1.0.0'}</GuardText></GuardCard>}
         {screen === 'Settings' && <GuardCard><GuardTitle>{t('Language')}</GuardTitle><View style={guardStyles.wrap}>
           {languageOptions.map(([language, name]) => <GuardButton key={language} label={name} secondary selected={language === preferences.language} onPress={() => save({ language })} />)}</View>

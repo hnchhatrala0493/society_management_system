@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Bell, Building2, ChevronDown, ChevronRight, CircleUserRound, Clock3, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, X } from 'lucide-react';
+import { Bell, Building2, ChevronDown, ChevronRight, CircleUserRound, Clock3, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -67,7 +67,7 @@ function Notifications({ society, sessionId, unread }: Pick<Props, 'society' | '
 
 type SearchResult = { id: string; label: string; category: string; path: string };
 
-function TopNavbar({ administrator, society, societies, switching, choose, sessionId, signOut, unread, toggle, collapsed }: Props & {
+function TopNavbar({ administrator, society, societies, switching, choose, sessionId, signOut, unread, toggle, collapsed, manageActive }: Props & {
   unread: number; toggle: () => void; collapsed: boolean;
 }) {
   const navigate = useNavigate();
@@ -116,6 +116,7 @@ function TopNavbar({ administrator, society, societies, switching, choose, sessi
         </summary>
         <div className="dropdown profile-menu">
           <Link to="/profile" onClick={() => { if (profile.current) profile.current.open = false; }}><CircleUserRound size={17} />My Profile</Link>
+          {manageActive && <Link to="/admin/society/settings" onClick={() => { if (profile.current) profile.current.open = false; }}><Settings size={17} />Settings</Link>}
           {societies.length > 1 && <button onClick={() => { if (profile.current) profile.current.open = false; picker.current?.focus(); }}><Building2 size={17} />Switch Society</button>}
           <Link to="/sessions" onClick={() => { if (profile.current) profile.current.open = false; }}><Clock3 size={17} />Active Sessions</Link>
           <button onClick={signOut}><LogOut size={17} />Log out</button>

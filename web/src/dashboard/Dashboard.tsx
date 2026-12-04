@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Activity, Building2, CalendarDays, CarFront, ChevronRight, CircleMinus, ClipboardCheck, Moon, PackageOpen, Sun, TrendingDown, TrendingUp, UsersRound, Wrench } from 'lucide-react';
+import { Activity, Building2, CalendarDays, CarFront, ChevronRight, CircleMinus, Moon, PackageOpen, Sun, TrendingDown, TrendingUp, UsersRound, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import scene from '../../society.webp';
 import { dayPart, initials, localTime, roleLabel } from '../format';
@@ -7,8 +7,11 @@ import type { Bootstrap, Society } from '../types';
 import type { Activity as Item, Dashboard as DashboardData, Event, Notice, Approval } from './types';
 import { navigation } from './navigation';
 import { OperationalRecords, ResidentApprovals } from './OperationalRecords';
+import { QuickActions } from './QuickActions';
+import { availableActions } from './quick-actions';
 
 const VisitorChart = lazy(() => import('./VisitorChart'));
+const Analytics = lazy(() => import('./Analytics'));
 const definitions = [
   { key: 'totalResidents', title: 'Total Residents', icon: UsersRound, tint: 'blue', path: '/residents', foot: 'Approved active residents' },
   { key: 'visitorsToday', title: 'Visitors Today', icon: Activity, tint: 'violet', path: '/visitors', foot: 'Society-local check-ins' },
@@ -16,14 +19,6 @@ const definitions = [
   { key: 'activeMaintenanceRequests', title: 'Active Maintenance Requests', icon: Wrench, tint: 'rose', path: '/maintenance', foot: 'Unresolved requests' },
   { key: 'amenityBookings', title: 'Amenity Bookings', icon: CalendarDays, tint: 'green', path: '/amenities', foot: 'Last 7 days' },
   { key: 'registeredVehicles', title: 'Registered Vehicles', icon: CarFront, tint: 'cyan', path: '/parking', foot: 'Active registrations' },
-] as const;
-const shortcuts = [
-  { path: '/residents', label: 'Review approvals', icon: ClipboardCheck, tint: 'blue' },
-  { path: '/visitors', label: 'View visitors', icon: UsersRound, tint: 'violet' },
-  { path: '/deliveries', label: 'View deliveries', icon: PackageOpen, tint: 'amber' },
-  { path: '/notices', label: 'Read notices', icon: Building2, tint: 'cyan' },
-  { path: '/maintenance', label: 'Maintenance queue', icon: Wrench, tint: 'rose' },
-  { path: '/events', label: 'Upcoming events', icon: CalendarDays, tint: 'green' },
 ] as const;
 
 export function StatusBadge({ status }: { status: string }) {
@@ -129,8 +124,7 @@ function Chart({ data, society, sessionId }: { data: DashboardData; society: Soc
 export function Dashboard({ data, administrator, society, sessionId }: {
   data: DashboardData; administrator: Bootstrap['administrator']; society: Society; sessionId: string;
 }) {
-  const visible = new Set(navigation(society).filter(item => society.permissions.includes(item.permission)).map(item => item.path));
-  const links = shortcuts.filter(item => visible.has(item.path));
+  const actions = availableActions(society.permissions).length > 0;
   return <div className="dashboard-flow">
     <WelcomeBanner administrator={administrator} society={society} />
     <div className="stat-grid">
@@ -140,14 +134,11 @@ export function Dashboard({ data, administrator, society, sessionId }: {
           prior={definition.key === 'visitorsToday' ? data.metrics.visitorsYesterday : null} />;
       })}
     </div>
-    {(data.visitors || links.length > 0) && <div className={data.visitors && links.length ? 'dashboard-primary' : undefined}>
+    {(data.visitors || actions) && <div className={data.visitors && actions ? 'dashboard-primary' : undefined}>
       <Chart data={data} society={society} sessionId={sessionId} />
-      {links.length > 0 && <section className="panel quick-panel"><div className="panel-heading"><div><h2>Quick Actions</h2><p>Open a society workspace</p></div></div>
-        <div className="quick-grid">{links.map(item => <Link key={item.path} to={item.path} className={'quick-link ' + item.tint}>
-          <span><item.icon size={21} strokeWidth={1.8} /></span>{item.label}
-        </Link>)}</div>
-      </section>}
+      <QuickActions society={society} sessionId={sessionId} />
     </div>}
+    <Suspense fallback={null}><Analytics society={society} sessionId={sessionId} /></Suspense>
     <div className="dashboard-secondary">
       {data.notices && <NoticeList rows={data.notices.slice(0, 4)} timezone={society.timezone} path="/notices" />}
       {data.recentVisitors && <RecordList title="Today's Visitors" visitor rows={data.recentVisitors.slice(0, 4)} timezone={society.timezone} path="/visitors" empty="No visitor records for today." />}

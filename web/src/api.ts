@@ -58,12 +58,24 @@ export async function restoreSession() {
   }
 }
 
-export async function request<T>(path: string, config: AxiosRequestConfig = {}) {
+export function request<T>(path: string, config: AxiosRequestConfig = {}) {
+  return authorized(path, config, (response: { data: Envelope<T> }) => response.data.data);
+}
+
+/** Authenticated file download (for example a CSV export). Resolves to the file and its server-provided name. */
+export function download(path: string, config: AxiosRequestConfig = {}) {
+  return authorized(path, { ...config, responseType: 'blob' }, (response: { data: Blob; headers: Record<string, unknown> }) => {
+    const disposition = String(response.headers['content-disposition'] ?? '');
+    return { blob: response.data, filename: /filename="([^"]+)"/.exec(disposition)?.[1] };
+  });
+}
+
+async function authorized<R, T>(path: string, config: AxiosRequestConfig, pick: (response: R) => T): Promise<T> {
   const session = store.getState().auth.session;
   if (!session) throw new Error('Sign in required');
   const start = generation;
-  const perform = (value: Session) => publicApi.request<Envelope<T>>({ ...config, url: path,
-    headers: { ...config.headers, Authorization: 'Bearer ' + value.accessToken } }).then(response => response.data.data);
+  const perform = (value: Session) => publicApi.request({ ...config, url: path,
+    headers: { ...config.headers, Authorization: 'Bearer ' + value.accessToken } }).then(response => pick(response as R));
   try { return await perform(session); }
   catch (error) {
     if (httpStatus(error) !== 401 || config.signal?.aborted || start !== generation) throw error;

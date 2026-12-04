@@ -11,6 +11,8 @@ import { audit } from './audit.service';
 import type { OtpProvider } from './otp-provider';
 import type { RateLimiter } from './rate-limit.service';
 import type { Claims, TokenService } from './token.service';
+import type { DeviceService } from './device.service';
+import { filter as q } from '../utils/query';
 
 export type Device = { deviceId: string; platform: 'ios' | 'android' | 'web'; appVersion: string };
 const MAX_SENDS_PER_CHALLENGE = 5;
@@ -24,8 +26,16 @@ export class AuthService {
     private provider: OtpProvider,
     private limiter: RateLimiter,
     private assignments: AssignmentService,
+    private devices: DeviceService,
     private options: { code?: () => string } = {},
   ) {}
+
+  /** Fixed demo OTP: only outside production, only when enabled, only for allowlisted synthetic numbers. */
+  private demoCode(mobile: string) {
+    const env = this.env;
+    if (env.NODE_ENV === 'production' || !env.DEMO_MODE || !env.DEMO_OTP_ENABLED || !env.DEMO_OTP) return undefined;
+    return env.DEMO_OTP_ALLOWLIST.includes(mobile) ? env.DEMO_OTP : undefined;
+  }
 
   private codeHash(challengeId: string, code: string) {
     return hmac(this.env.OTP_HMAC_SECRET, 'guard-otp', challengeId, code);
@@ -40,15 +50,17 @@ export class AuthService {
   }
 
   private async deliver(challengeId: string, mobile: string) {
-    const code = (this.options.code ?? generateOtp)();
-    await this.provider.send(mobile, code);
-    return { code, codeHash: this.codeHash(challengeId, code) };
+    const demo = this.demoCode(mobile);
+    const code = demo ?? (this.options.code ?? generateOtp)();
+    // Demo numbers are synthetic: no SMS is ever sent to them.
+    if (!demo) await this.provider.send(mobile, code);
+    return { code, codeHash: this.codeHash(challengeId, code), demo: Boolean(demo) };
   }
 
-  private challengeView(id: string, mobile: string, code: string) {
+  private challengeView(id: string, mobile: string, code: string, demo = false) {
     return {
       challengeId: id, expiresIn: this.env.OTP_EXPIRY_MINUTES * 60, resendAfter: this.env.OTP_RESEND_COOLDOWN_SECONDS,
-      maskedMobileNumber: maskMobile(mobile),
+      maskedMobileNumber: maskMobile(mobile), ...(demo ? { demoAccount: true } : {}),
       // Development convenience only: the mock provider never delivers SMS. Never enabled in production.
       ...(this.env.NODE_ENV === 'development' && this.provider.name === 'mock' ? { devOtp: code } : {}),
     };
@@ -65,10 +77,10 @@ export class AuthService {
     // Invalidate any earlier open challenge for this number.
     await OtpChallenge.updateMany({ mobileNumber: e164, consumedAt: { $exists: false } }, { $set: { consumedAt: now } });
     const id = new Types.ObjectId();
-    const { code, codeHash } = await this.deliver(String(id), e164);
+    const { code, codeHash, demo } = await this.deliver(String(id), e164);
     await OtpChallenge.create({ _id: id, mobileNumber: e164, codeHash, attempts: 0, sendCount: 1, lastSentAt: now,
       expiresAt: new Date(now.getTime() + this.env.OTP_EXPIRY_MINUTES * 60_000) });
-    return this.challengeView(String(id), e164, code);
+    return this.challengeView(String(id), e164, code, demo);
   }
 
   async resendOtp(challengeId: string, ip: string) {
@@ -82,13 +94,13 @@ export class AuthService {
     if (challenge.sendCount >= MAX_SENDS_PER_CHALLENGE) throw errors.rateLimited();
     await this.limiter.consume('otp-send-mobile', challenge.mobileNumber, this.env.OTP_SMS_HOURLY_LIMIT, 3600);
     if (!await this.eligibleGuard(challenge.mobileNumber)) throw errors.guardNotAuthorized();
-    const { code, codeHash } = await this.deliver(challengeId, challenge.mobileNumber);
+    const { code, codeHash, demo } = await this.deliver(challengeId, challenge.mobileNumber);
     const updated = await OtpChallenge.updateOne({ _id: challengeId, consumedAt: { $exists: false }, lastSentAt: challenge.lastSentAt }, {
       $set: { codeHash, attempts: 0, lastSentAt: now, expiresAt: new Date(now.getTime() + this.env.OTP_EXPIRY_MINUTES * 60_000) },
       $inc: { sendCount: 1 },
     });
     if (!updated.modifiedCount) throw new AppError(429, 'OTP_COOLDOWN', 'Please wait before requesting another code');
-    return this.challengeView(challengeId, challenge.mobileNumber, code);
+    return this.challengeView(challengeId, challenge.mobileNumber, code, demo);
   }
 
   async verifyOtp(input: { challengeId: string; otp: string; device: Device }, ip: string) {
@@ -116,6 +128,7 @@ export class AuthService {
 
     const eligible = await this.eligibleGuard(challenge.mobileNumber);
     if (!eligible) throw errors.guardNotAuthorized();
+    await this.devices.bindOnLogin(String(eligible.user._id), input.device);
     await User.updateOne({ _id: eligible.user._id, status: 'active' }, { $set: { lastLoginAt: now, mobileVerifiedAt: now } });
     const session = await this.createSession(String(eligible.user._id), eligible.user.authVersion, input.device);
     const resolved = await this.assignments.resolve(String(eligible.user._id), session.sessionId);
@@ -140,7 +153,7 @@ export class AuthService {
   }
 
   private liveSession(claims: Claims) {
-    return { _id: claims.sid, userId: claims.sub, authVersion: claims.v, channel: 'guard', revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } };
+    return q({ _id: claims.sid, userId: claims.sub, authVersion: claims.v, channel: 'guard', revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } });
   }
 
   async refresh(refreshToken: string, ip: string) {
@@ -149,6 +162,7 @@ export class AuthService {
     const user = await User.findOne({ _id: claims.sub, authVersion: claims.v, status: 'active' }).lean();
     const session = user && await Session.findOne(this.liveSession(claims)).lean();
     if (!user || !session) throw errors.unauthorized();
+    await this.devices.assertAuthorized(claims.sub, session.device.deviceId);
     const { guards } = await guardRepository.activeGuardRecords(claims.sub);
     if (!guards.length) {
       await Session.updateOne({ _id: claims.sid }, { $set: { revokedAt: new Date() } });
@@ -156,7 +170,7 @@ export class AuthService {
     }
     const tokens = this.tokens.issue(claims, session.expiresAt);
     // Rotation: only the most recently issued refresh token is accepted. Reuse revokes the session.
-    const rotated = await Session.updateOne({ ...this.liveSession(claims), refreshHash: this.tokens.digest('refresh', refreshToken) },
+    const rotated = await Session.updateOne(q({ ...this.liveSession(claims) as object, refreshHash: this.tokens.digest('refresh', refreshToken) }),
       { $set: { refreshHash: this.tokens.digest('refresh', tokens.refreshToken) } });
     if (!rotated.modifiedCount) {
       await Session.updateOne({ _id: claims.sid }, { $set: { revokedAt: new Date() } });
@@ -176,7 +190,28 @@ export class AuthService {
       Session.findOne(this.liveSession(claims)).select('activeGuardShiftId device expiresAt createdAt').lean(),
     ]);
     if (!user || !session) throw errors.unauthorized();
+    await this.devices.assertAuthorized(claims.sub, session.device.deviceId);
     return { claims, user, session, userId: claims.sub, sessionId: claims.sid, activeShiftId: session.activeGuardShiftId ? String(session.activeGuardShiftId) : null };
+  }
+
+  /** The guard's live sessions on the guard channel. */
+  async sessions(claims: Claims) {
+    const rows = await Session.find(this.liveSessionsOf(claims.sub)).sort({ updatedAt: -1 }).limit(50)
+      .select('device createdAt updatedAt expiresAt activeGuardShiftId').lean();
+    return { items: rows.map(row => ({ id: String(row._id), current: String(row._id) === claims.sid, device: row.device,
+      createdAt: (row as { createdAt?: Date }).createdAt ?? null, lastActiveAt: (row as { updatedAt?: Date }).updatedAt ?? null, expiresAt: row.expiresAt })) };
+  }
+
+  /** Revokes one of the guard's own sessions (e.g. a lost phone). */
+  async revokeSession(claims: Claims, sessionId: string) {
+    const result = await Session.updateOne({ ...this.liveSessionsOf(claims.sub) as object, _id: sessionId }, { $set: { revokedAt: new Date() } });
+    if (!result.modifiedCount) throw errors.notFound('Session');
+    await audit({ actorId: claims.sub, action: 'guard.auth.session_revoked', resourceType: 'session', resourceId: sessionId });
+    return { revoked: true, current: sessionId === claims.sid };
+  }
+
+  private liveSessionsOf(userId: string) {
+    return q({ userId, channel: 'guard', revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } });
   }
 
   async logout(claims: Claims) {

@@ -56,7 +56,8 @@ export default function GuardLogin() {
           <Image source={myEgateEmblem} style={{ width: 56, height: 56 }} /><GuardBadge label={'Version ' + (Constants.expoConfig?.version ?? '1.0.0')} />
         </GuardHero>
         {otp.error && <GuardNotice text={otp.error} error />}
-        {!apiConfigured && <GuardNotice text="The Mobile API URL is not configured." error />}
+        {!apiConfigured && <GuardNotice text="The Guard API URL is not configured. Set EXPO_PUBLIC_API_BASE_URL (for example http://192.168.1.20:5002/api)." error />}
+        {__DEV__ && otp.challenge?.devOtp && <GuardNotice text={'Development code (mock SMS provider): ' + otp.challenge.devOtp} />}
         <GuardCard>{otp.challenge ? <>
           <GuardField label={t('One-time code')} autoFocus value={otp.code} onChangeText={value => otp.setCode(value.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="sms-otp" maxLength={6} />

@@ -1,0 +1,106 @@
+/**
+ * Models for collections the Resident API shares with the Admin Portal (web/backend) and the Guard API
+ * (guard-app/backend). Field names, enums and index specs match web/backend/src/setup/models.ts,
+ * web/backend/src/access.ts and guard-app/backend/src/models/shared.ts.
+ *
+ * The Admin Portal imports backend/src/auth and backend/src/resident at build time, so these models must stay in
+ * this module, which only the Resident API imports. Registering the same model name twice in one process throws.
+ */
+import { model, Schema } from 'mongoose';
+
+const oid = Schema.Types.ObjectId;
+const opts = { timestamps: true, strict: 'throw' } as const;
+const societyId = { type: oid, ref: 'Society', required: true };
+const status = { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE', required: true };
+
+/** Society administration roles held by a user (owned by the Admin Portal; read and written here for mobile admins). */
+export const adminGrantRoles = ['SUPER_ADMIN', 'SOCIETY_ADMIN', 'SOCIETY_MANAGER', 'COMMITTEE_MEMBER', 'ACCOUNTANT',
+  'SECURITY_SUPERVISOR', 'MAINTENANCE_MANAGER', 'MAINTENANCE_STAFF'] as const;
+export const AdminGrant = model('AdminGrant', new Schema({
+  userId: { type: oid, required: true, ref: 'User' }, societyId,
+  role: { type: String, enum: adminGrantRoles, required: true },
+  assignedBy: { type: oid, ref: 'User' }, designation: String, approvedAt: Date, revokedAt: Date,
+  status: { type: String, enum: ['PENDING', 'APPROVED', 'REVOKED'], default: 'APPROVED', required: true },
+}, opts).index({ userId: 1, societyId: 1 }, { unique: true }));
+
+export const settingDefaults = {
+  visitorApprovalRequired: true, deliveryApprovalRequired: true, qrVisitorPassEnabled: true,
+  residentRegistrationEnabled: true, maintenanceEnabled: true, amenitiesEnabled: true,
+  billingEnabled: true, parkingEnabled: true, dailyHelpEnabled: true, notificationsEnabled: true,
+} as const;
+export const SocietySettings = model('SocietySettings', new Schema({
+  societyId, ...Object.fromEntries(Object.entries(settingDefaults).map(([key, value]) => [key, { type: Boolean, default: value }])),
+  defaultLanguage: { type: String, default: 'en' }, timezone: { type: String, default: 'Asia/Kolkata' },
+}, opts).index({ societyId: 1 }, { unique: true }));
+
+export const Floor = model('Floor', new Schema({
+  societyId, blockId: { type: oid, ref: 'Block', required: true },
+  floorNumber: { type: Number, required: true, validate: Number.isInteger }, label: String, status,
+}, opts).index({ societyId: 1, blockId: 1, floorNumber: 1 }, { unique: true }));
+
+export const Gate = model('Gate', new Schema({
+  societyId, name: { type: String, required: true, trim: true },
+  direction: { type: String, enum: ['ENTRY', 'EXIT', 'BOTH'], required: true }, status,
+}, opts).index({ societyId: 1, name: 1 }, { unique: true }));
+
+export const SecurityGuard = model('SecurityGuard', new Schema({
+  societyId, userId: { type: oid, ref: 'User', required: true },
+  status: { type: String, enum: ['ACTIVE', 'INACTIVE'], required: true },
+  agencyName: String, supervisorUserId: { type: oid, ref: 'User' }, employeeCode: String, photo: String,
+}, opts).index({ societyId: 1, userId: 1 }, { unique: true }).index({ societyId: 1, status: 1 }));
+
+/** A scheduled guard shift at a gate. A current SCHEDULED shift is the guard's gate assignment (Guard API contract). */
+export const GuardShift = model('GuardShift', new Schema({
+  societyId, guardId: { type: oid, ref: 'SecurityGuard', required: true }, gateId: { type: oid, ref: 'Gate', required: true },
+  startsAt: { type: Date, required: true }, endsAt: { type: Date, required: true },
+  status: { type: String, enum: ['SCHEDULED', 'CANCELLED', 'COMPLETED'], default: 'SCHEDULED', required: true },
+  name: String,
+}, opts).index({ societyId: 1, guardId: 1, startsAt: -1 }).index({ societyId: 1, gateId: 1, endsAt: 1 }));
+
+export const AuditLog = model('AuditLog', new Schema({
+  societyId: { type: oid, ref: 'Society' }, actorId: { type: oid, ref: 'User', required: true },
+  action: { type: String, required: true, trim: true }, actorRole: String, resourceType: String, resourceId: { type: oid },
+  changedFields: { type: [String], default: undefined },
+}, opts).index({ societyId: 1, createdAt: -1 }));
+
+/** Platform-level role definitions. A stored document overrides the catalog defaults for that role. */
+export const Role = model('Role', new Schema({
+  code: { type: String, required: true, unique: true },
+  permissions: { type: [new Schema({ code: { type: String, required: true }, scope: { type: String, enum: ['OWN', 'FLAT', 'SOCIETY', 'PLATFORM'], required: true } }, { _id: false, strict: 'throw' })], default: [] },
+  updatedBy: { type: oid, ref: 'User' },
+}, opts));
+
+/** Avatar images: small, validated, served only to authenticated callers. */
+export const Avatar = model('Avatar', new Schema({
+  userId: { type: oid, ref: 'User', required: true, unique: true },
+  mime: { type: String, enum: ['image/jpeg', 'image/png', 'image/webp'], required: true },
+  bytes: { type: Number, required: true }, content: { type: Buffer, required: true, select: false },
+}, opts));
+
+/** A resident's invitation for a guest. Statuses match the Guard API: PENDING (invited), ACCEPTED (used), REVOKED, EXPIRED. */
+export const VisitorInvitation = model('VisitorInvitation', new Schema({
+  societyId, flatId: { type: oid, ref: 'Flat', required: true }, invitedBy: { type: oid, ref: 'User', required: true },
+  validFrom: { type: Date, required: true }, expiresAt: { type: Date, required: true },
+  status: { type: String, enum: ['PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED'], default: 'PENDING', required: true },
+  guestName: String, guestCount: Number, purpose: String, category: String, vehicleNumber: String,
+  guestMobile: String, visitorType: { type: String, enum: ['ONE_TIME', 'FREQUENT', 'PRE_APPROVED', 'SERVICE_PROVIDER'] },
+  maxUses: Number, revokedAt: Date, revokedBy: { type: oid, ref: 'User' },
+}, opts).index({ societyId: 1, flatId: 1, createdAt: -1 }).index({ societyId: 1, status: 1, validFrom: 1 }));
+
+/**
+ * A QR gate pass. The QR carries only a random token; the database keeps sha256(token) for lookup (Guard API contract)
+ * and an AES-GCM copy so the inviting flat can display the same QR again. No personal data is in the token.
+ */
+export const VisitorPass = model('VisitorPass', new Schema({
+  societyId, invitationId: { type: oid, ref: 'VisitorInvitation', required: true },
+  tokenDigest: { type: String, required: true, select: false }, tokenCipher: { type: String, select: false },
+  expiresAt: { type: Date, required: true }, consumedAt: Date, revokedAt: Date,
+  maxUses: Number, useCount: Number, lastUsedAt: Date, issuedBy: { type: oid, ref: 'User' },
+}, opts).index({ tokenDigest: 1 }, { unique: true }).index({ societyId: 1, invitationId: 1 }));
+
+export const platformModels = [AdminGrant, SocietySettings, Floor, Gate, SecurityGuard, GuardShift, AuditLog, Role, Avatar, VisitorInvitation, VisitorPass];
+
+export async function audit(entry: { societyId?: string | null; actorId: string; action: string; actorRole?: string;
+  resourceType?: string; resourceId?: string; changedFields?: string[] }) {
+  await AuditLog.create({ ...entry, societyId: entry.societyId ?? undefined });
+}

@@ -93,7 +93,7 @@ test('OpenAPI and Postman document the same operations and bearer requirements',
   const response = await request(app).get('/api/openapi.json').expect(200);
   const paths = response.body.paths;
   const operations = Object.entries(paths).flatMap(([path, definitions]) => Object.keys(definitions).map(method => method.toUpperCase() + ' ' + path));
-  const requests = postman.item.map(item => item.request.method + ' /' + item.request.url.path.join('/').replace(/\{\{(?:targetSessionId|flatId)\}\}/, '{id}'));
+  const requests = postman.item.map(item => item.request.method + ' /' + item.request.url.path.join('/').replace(/\{\{(?:targetSessionId|flatId)\}\}/, '{id}').replace(/:(\w+)/g, '{$1}'));
   expect(requests.sort()).toEqual(operations.sort());
   expect(paths['/auth/otp/send'].post.security).toEqual([]);
   expect(paths['/auth/sessions/{id}'].delete.security).toEqual([{ bearerAuth: [] }]);

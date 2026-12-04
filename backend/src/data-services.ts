@@ -4,6 +4,7 @@ import type { Logger } from 'pino';
 import { Device, Session, User } from './auth/models.js';
 import type { Config } from './config.js';
 import { assertMobileSchemaReady } from './mobile-migration.js';
+import { platformModels } from './platform/models.js';
 import { residentModels } from './resident/models.js';
 
 export function createDataServices(config: Config, logger: Logger) {
@@ -35,7 +36,7 @@ export function createDataServices(config: Config, logger: Logger) {
       }
       try {
         await assertMobileSchemaReady();
-        await Promise.all([User, Session, Device, ...residentModels].map(model => model.createIndexes()));
+        await Promise.all([User, Session, Device, ...residentModels, ...platformModels].map(model => model.createIndexes()));
       } catch (error) {
         const migrationRequired = error instanceof Error && error.message === 'User data requires the mobile authentication migration';
         report('mongodb', migrationRequired ? 'mobile_schema_migration_required' : 'schema_initialization');

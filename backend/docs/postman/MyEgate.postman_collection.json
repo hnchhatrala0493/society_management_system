@@ -1,617 +1,2829 @@
 {
-    "info":  {
-                 "name":  "MyEgate Passwordless API",
-                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-             },
-    "item":  [
-                 {
-                     "name":  "GET health",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "noauth"
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/health",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "health"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "GET ready",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "noauth"
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/ready",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "ready"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "POST auth/otp/send",
-                     "request":  {
-                                     "method":  "POST",
-                                     "auth":  {
-                                                  "type":  "noauth"
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/otp/send",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "otp",
-                                                              "send"
-                                                          ]
-                                             },
-                                     "header":  [
-                                                    {
-                                                        "key":  "Content-Type",
-                                                        "value":  "application/json"
-                                                    }
-                                                ],
-                                     "body":  {
-                                                  "mode":  "raw",
-                                                  "raw":  "{\n  \"countryCode\": \"{{countryCode}}\",\n  \"mobileNumber\": \"{{mobileNumber}}\"\n}"
-                                              }
-                                 },
-                     "event":  [
-                                   {
-                                       "listen":  "test",
-                                       "script":  {
-                                                      "type":  "text/javascript",
-                                                      "exec":  [
-                                                                   "if (pm.response.code === 200) {",
-                                                                   "  const data = pm.response.json().data;",
-                                                                   "  if (data.challengeId) pm.environment.set(\u0027challengeId\u0027, data.challengeId);",
-                                                                   "}"
-                                                               ]
-                                                  }
-                                   }
-                               ]
-                 },
-                 {
-                     "name":  "POST auth/otp/resend",
-                     "request":  {
-                                     "method":  "POST",
-                                     "auth":  {
-                                                  "type":  "noauth"
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/otp/resend",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "otp",
-                                                              "resend"
-                                                          ]
-                                             },
-                                     "header":  [
-                                                    {
-                                                        "key":  "Content-Type",
-                                                        "value":  "application/json"
-                                                    }
-                                                ],
-                                     "body":  {
-                                                  "mode":  "raw",
-                                                  "raw":  "{\n  \"challengeId\": \"{{challengeId}}\"\n}"
-                                              }
-                                 },
-                     "event":  [
-                                   {
-                                       "listen":  "test",
-                                       "script":  {
-                                                      "type":  "text/javascript",
-                                                      "exec":  [
-                                                                   "if (pm.response.code === 200) {",
-                                                                   "  const data = pm.response.json().data;",
-                                                                   "  if (data.challengeId) pm.environment.set(\u0027challengeId\u0027, data.challengeId);",
-                                                                   "}"
-                                                               ]
-                                                  }
-                                   }
-                               ]
-                 },
-                 {
-                     "name":  "POST auth/otp/verify",
-                     "request":  {
-                                     "method":  "POST",
-                                     "auth":  {
-                                                  "type":  "noauth"
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/otp/verify",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "otp",
-                                                              "verify"
-                                                          ]
-                                             },
-                                     "header":  [
-                                                    {
-                                                        "key":  "Content-Type",
-                                                        "value":  "application/json"
-                                                    }
-                                                ],
-                                     "body":  {
-                                                  "mode":  "raw",
-                                                  "raw":  "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"otp\": \"{{otp}}\",\n  \"device\": {\n    \"deviceId\": \"{{deviceId}}\",\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
-                                              }
-                                 },
-                     "event":  [
-                                   {
-                                       "listen":  "test",
-                                       "script":  {
-                                                      "type":  "text/javascript",
-                                                      "exec":  [
-                                                                   "if (pm.response.code === 200) {",
-                                                                   "  const data = pm.response.json().data;",
-                                                                   "  if (data.accessToken) pm.environment.set(\u0027accessToken\u0027, data.accessToken);",
-                                                                   "  if (data.refreshToken) pm.environment.set(\u0027refreshToken\u0027, data.refreshToken);",
-                                                                   "  if (data.sessionId) pm.environment.set(\u0027sessionId\u0027, data.sessionId);",
-                                                                   "}"
-                                                               ]
-                                                  }
-                                   }
-                               ]
-                 },
-                 {
-                     "name":  "POST auth/refresh",
-                     "request":  {
-                                     "method":  "POST",
-                                     "auth":  {
-                                                  "type":  "noauth"
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/refresh",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "refresh"
-                                                          ]
-                                             },
-                                     "header":  [
-                                                    {
-                                                        "key":  "Content-Type",
-                                                        "value":  "application/json"
-                                                    }
-                                                ],
-                                     "body":  {
-                                                  "mode":  "raw",
-                                                  "raw":  "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
-                                              }
-                                 },
-                     "event":  [
-                                   {
-                                       "listen":  "test",
-                                       "script":  {
-                                                      "type":  "text/javascript",
-                                                      "exec":  [
-                                                                   "if (pm.response.code === 200) {",
-                                                                   "  const data = pm.response.json().data;",
-                                                                   "  if (data.accessToken) pm.environment.set(\u0027accessToken\u0027, data.accessToken);",
-                                                                   "  if (data.refreshToken) pm.environment.set(\u0027refreshToken\u0027, data.refreshToken);",
-                                                                   "  if (data.sessionId) pm.environment.set(\u0027sessionId\u0027, data.sessionId);",
-                                                                   "}"
-                                                               ]
-                                                  }
-                                   }
-                               ]
-                 },
-                 {
-                     "name":  "GET auth/me",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/me",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "me"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "GET auth/sessions",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/sessions",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "sessions"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "DELETE auth/sessions/{{targetSessionId}}",
-                     "request":  {
-                                     "method":  "DELETE",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/sessions/{{targetSessionId}}",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "sessions",
-                                                              "{{targetSessionId}}"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "POST auth/logout",
-                     "request":  {
-                                     "method":  "POST",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/logout",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "logout"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "POST auth/logout-all",
-                     "request":  {
-                                     "method":  "POST",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/logout-all",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "logout-all"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "GET profile",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/profile",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "profile"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "PATCH profile",
-                     "request":  {
-                                     "method":  "PATCH",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/profile",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "profile"
-                                                          ]
-                                             },
-                                     "header":  [
-                                                    {
-                                                        "key":  "Content-Type",
-                                                        "value":  "application/json"
-                                                    }
-                                                ],
-                                     "body":  {
-                                                  "mode":  "raw",
-                                                  "raw":  "{\n  \"fullName\": \"Rajesh Kumar Patel\"\n}"
-                                              }
-                                 }
-                 },
-                 {
-                     "name":  "GET residents/me",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/residents/me",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "residents",
-                                                              "me"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "GET residents/me/memberships",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/residents/me/memberships",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "residents",
-                                                              "me",
-                                                              "memberships"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "GET flats/{{flatId}}",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/flats/{{flatId}}",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "flats",
-                                                              "{{flatId}}"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "GET dashboard/resident",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/dashboard/resident",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "dashboard",
-                                                              "resident"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "GET notifications/unread-count",
-                     "request":  {
-                                     "method":  "GET",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/notifications/unread-count",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "notifications",
-                                                              "unread-count"
-                                                          ]
-                                             }
-                                 }
-                 },
-                 {
-                     "name":  "POST auth/switch-society",
-                     "request":  {
-                                     "method":  "POST",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/switch-society",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "switch-society"
-                                                          ]
-                                             },
-                                     "header":  [
-                                                    {
-                                                        "key":  "Content-Type",
-                                                        "value":  "application/json"
-                                                    }
-                                                ],
-                                     "body":  {
-                                                  "mode":  "raw",
-                                                  "raw":  "{\n  \"societyId\": \"{{societyId}}\"\n}"
-                                              }
-                                 }
-                 },
-                 {
-                     "name":  "POST auth/switch-membership",
-                     "request":  {
-                                     "method":  "POST",
-                                     "auth":  {
-                                                  "type":  "bearer",
-                                                  "bearer":  [
-                                                                 {
-                                                                     "key":  "token",
-                                                                     "value":  "{{accessToken}}",
-                                                                     "type":  "string"
-                                                                 }
-                                                             ]
-                                              },
-                                     "url":  {
-                                                 "raw":  "{{baseUrl}}/auth/switch-membership",
-                                                 "host":  [
-                                                              "{{baseUrl}}"
-                                                          ],
-                                                 "path":  [
-                                                              "auth",
-                                                              "switch-membership"
-                                                          ]
-                                             },
-                                     "header":  [
-                                                    {
-                                                        "key":  "Content-Type",
-                                                        "value":  "application/json"
-                                                    }
-                                                ],
-                                     "body":  {
-                                                  "mode":  "raw",
-                                                  "raw":  "{\n  \"membershipId\": \"{{membershipId}}\"\n}"
-                                              }
-                                 }
-                 }
-             ]
+  "info": {
+    "name": "MyEgate Resident API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "GET health",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET ready",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/ready",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "ready"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/otp/send",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/otp/send",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "otp",
+            "send"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"countryCode\": \"{{countryCode}}\",\n  \"mobileNumber\": \"{{mobileNumber}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  if (data.challengeId) pm.environment.set('challengeId', data.challengeId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST auth/otp/resend",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/otp/resend",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "otp",
+            "resend"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"challengeId\": \"{{challengeId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  if (data.challengeId) pm.environment.set('challengeId', data.challengeId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST auth/otp/verify",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/otp/verify",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "otp",
+            "verify"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"otp\": \"{{otp}}\",\n  \"device\": {\n    \"deviceId\": \"{{deviceId}}\",\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  if (data.accessToken) pm.environment.set('accessToken', data.accessToken);",
+              "  if (data.refreshToken) pm.environment.set('refreshToken', data.refreshToken);",
+              "  if (data.sessionId) pm.environment.set('sessionId', data.sessionId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST auth/refresh",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/refresh",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "refresh"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  if (data.accessToken) pm.environment.set('accessToken', data.accessToken);",
+              "  if (data.refreshToken) pm.environment.set('refreshToken', data.refreshToken);",
+              "  if (data.sessionId) pm.environment.set('sessionId', data.sessionId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET auth/me",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET auth/sessions",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "sessions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE auth/sessions/{{targetSessionId}}",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/sessions/{{targetSessionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "sessions",
+            "{{targetSessionId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/logout",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "logout"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/logout-all",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout-all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "logout-all"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET profile",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/profile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profile"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH profile",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/profile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profile"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Rajesh Kumar Patel\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET residents/me",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/residents/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET residents/me/memberships",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/residents/me/memberships",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            "me",
+            "memberships"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET flats/{{flatId}}",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/flats/{{flatId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "flats",
+            "{{flatId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET dashboard/resident",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/dashboard/resident",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dashboard",
+            "resident"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET notifications/unread-count",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/notifications/unread-count",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "notifications",
+            "unread-count"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/switch-society",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/switch-society",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "switch-society"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST auth/switch-membership",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/switch-membership",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "switch-membership"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"membershipId\": \"{{membershipId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH profile/complete",
+      "request": {
+        "method": "PATCH",
+        "description": "Complete the basic profile after first OTP login\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Demo Resident\",\n  \"email\": \"resident@example.com\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/profile/complete",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profile",
+            "complete"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST profile/avatar",
+      "request": {
+        "method": "POST",
+        "description": "Upload a profile photo (JPEG, PNG or WebP, up to 512 KB, raw image body)\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "image/jpeg"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {}
+        },
+        "url": {
+          "raw": "{{baseUrl}}/profile/avatar",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profile",
+            "avatar"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE profile/avatar",
+      "request": {
+        "method": "DELETE",
+        "description": "Remove the profile photo\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/profile/avatar",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profile",
+            "avatar"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET avatars/{id}",
+      "request": {
+        "method": "GET",
+        "description": "Fetch a profile photo (self, or a member visible to you)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/avatars/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "avatars",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET societies/search",
+      "request": {
+        "method": "GET",
+        "description": "Find a society to join (restricted public fields only)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/societies/search?q=text&city=text&limit=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": false
+            },
+            {
+              "key": "city",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "10",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET onboarding/societies/{id}/blocks",
+      "request": {
+        "method": "GET",
+        "description": "Blocks or wings of a society that accepts join requests\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/onboarding/societies/:id/blocks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "onboarding",
+            "societies",
+            ":id",
+            "blocks"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET onboarding/blocks/{id}/flats",
+      "request": {
+        "method": "GET",
+        "description": "Flat numbers of a block. No occupancy or resident data is returned\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/onboarding/blocks/:id/flats",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "onboarding",
+            "blocks",
+            ":id",
+            "flats"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST residents/join-request",
+      "request": {
+        "method": "POST",
+        "description": "Request to join a society flat as OWNER or TENANT\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"residentType\": \"OWNER\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/residents/join-request",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            "join-request"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET residents/join-requests/me",
+      "request": {
+        "method": "GET",
+        "description": "My join requests and their decisions\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/residents/join-requests/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            "join-requests",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST residents/join-requests/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "description": "Withdraw my pending join request\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/residents/join-requests/:id/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            "join-requests",
+            ":id",
+            "cancel"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST societies",
+      "request": {
+        "method": "POST",
+        "description": "Create a society\n\nRequires a live account session (Bearer access token). Roles: SUPER_ADMIN.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"text\",\n  \"description\": \"text\",\n  \"address\": \"text\",\n  \"city\": \"text\",\n  \"state\": \"text\",\n  \"postalCode\": \"text\",\n  \"timezone\": \"text\",\n  \"contact\": {\n    \"officeMobile\": \"text\",\n    \"officeEmail\": \"resident@example.com\",\n    \"emergencyMobile\": \"text\",\n    \"securityMobile\": \"text\",\n    \"website\": \"text\"\n  },\n  \"societyCode\": \"text\",\n  \"country\": \"IN\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/societies",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET societies",
+      "request": {
+        "method": "GET",
+        "description": "Societies you administer, guard or live in (all societies for SUPER_ADMIN)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/societies?before={{before}}&limit=20&status=DRAFT",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies"
+          ],
+          "query": [
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "DRAFT",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET societies/{id}",
+      "request": {
+        "method": "GET",
+        "description": "Society details\n\nRequires a live account session (Bearer access token). Roles: Any role in the society.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/societies/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH societies/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit society profile. Status changes need SUPER_ADMIN\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER, SUPER_ADMIN.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"text\",\n  \"description\": \"text\",\n  \"address\": \"text\",\n  \"city\": \"text\",\n  \"state\": \"text\",\n  \"postalCode\": \"text\",\n  \"timezone\": \"text\",\n  \"contact\": {\n    \"officeMobile\": \"text\",\n    \"officeEmail\": \"resident@example.com\",\n    \"emergencyMobile\": \"text\",\n    \"securityMobile\": \"text\",\n    \"website\": \"text\"\n  },\n  \"status\": \"ACTIVE\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/societies/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET societies/{id}/settings",
+      "request": {
+        "method": "GET",
+        "description": "Society settings\n\nRequires a live account session (Bearer access token). Roles: Society staff.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/societies/:id/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies",
+            ":id",
+            "settings"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH societies/{id}/settings",
+      "request": {
+        "method": "PATCH",
+        "description": "Change society settings\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SUPER_ADMIN.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"visitorApprovalRequired\": true,\n  \"deliveryApprovalRequired\": true,\n  \"qrVisitorPassEnabled\": true,\n  \"residentRegistrationEnabled\": true,\n  \"maintenanceEnabled\": true,\n  \"amenitiesEnabled\": true,\n  \"billingEnabled\": true,\n  \"parkingEnabled\": true,\n  \"dailyHelpEnabled\": true,\n  \"notificationsEnabled\": true,\n  \"defaultLanguage\": \"text\",\n  \"timezone\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/societies/:id/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies",
+            ":id",
+            "settings"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET societies/{id}/summary",
+      "request": {
+        "method": "GET",
+        "description": "Counts for the society overview\n\nRequires a live account session (Bearer access token). Roles: Society staff.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/societies/:id/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies",
+            ":id",
+            "summary"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST blocks",
+      "request": {
+        "method": "POST",
+        "description": "Create a block or wing\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\",\n  \"blockName\": \"text\",\n  \"blockCode\": \"text\",\n  \"totalFloors\": 0,\n  \"createFloors\": false\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/blocks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "blocks"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET blocks",
+      "request": {
+        "method": "GET",
+        "description": "Blocks of a society\n\nRequires a live account session (Bearer access token). Roles: Society staff.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/blocks?societyId={{societyId}}&status=ACTIVE",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "blocks"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": false
+            },
+            {
+              "key": "status",
+              "value": "ACTIVE",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET blocks/{id}",
+      "request": {
+        "method": "GET",
+        "description": "Block details with flat count\n\nRequires a live account session (Bearer access token). Roles: Society staff.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/blocks/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "blocks",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH blocks/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit a block\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"blockName\": \"text\",\n  \"totalFloors\": 0,\n  \"status\": \"ACTIVE\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/blocks/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "blocks",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE blocks/{id}",
+      "request": {
+        "method": "DELETE",
+        "description": "Retire an empty block (soft delete)\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/blocks/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "blocks",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST floors",
+      "request": {
+        "method": "POST",
+        "description": "Add a floor to a block\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"blockId\": \"{{blockId}}\",\n  \"floorNumber\": -5,\n  \"label\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/floors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "floors"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET floors",
+      "request": {
+        "method": "GET",
+        "description": "Floors of a block\n\nRequires a live account session (Bearer access token). Roles: Society staff.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/floors?blockId={{blockId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "floors"
+          ],
+          "query": [
+            {
+              "key": "blockId",
+              "value": "{{blockId}}",
+              "disabled": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH floors/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit a floor\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"label\": \"text\",\n  \"status\": \"ACTIVE\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/floors/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "floors",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST flats",
+      "request": {
+        "method": "POST",
+        "description": "Create a flat\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"blockId\": \"{{blockId}}\",\n  \"flatNumber\": \"text\",\n  \"floorNumber\": -5,\n  \"flatType\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/flats",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "flats"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET flats",
+      "request": {
+        "method": "GET",
+        "description": "Flats with occupancy, for society staff\n\nRequires a live account session (Bearer access token). Roles: Society staff.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/flats?before={{before}}&limit=20&societyId={{societyId}}&blockId={{blockId}}&q=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "flats"
+          ],
+          "query": [
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": false
+            },
+            {
+              "key": "blockId",
+              "value": "{{blockId}}",
+              "disabled": true
+            },
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH flats/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit a flat\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"flatType\": \"text\",\n  \"status\": \"ACTIVE\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/flats/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "flats",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET flats/{id}/members",
+      "request": {
+        "method": "GET",
+        "description": "Approved members of a flat. Staff see full numbers; flat members see masked numbers\n\nRequires a live account session (Bearer access token). Roles: Society staff, or an approved member of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/flats/:id/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "flats",
+            ":id",
+            "members"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET residents/join-requests",
+      "request": {
+        "method": "GET",
+        "description": "Pending join requests of a society, oldest first\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER, COMMITTEE_MEMBER.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/residents/join-requests?before={{before}}&limit=20&societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            "join-requests"
+          ],
+          "query": [
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST residents/join-requests/{id}/approve",
+      "request": {
+        "method": "POST",
+        "description": "Approve a join request\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SUPER_ADMIN.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/residents/join-requests/:id/approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            "join-requests",
+            ":id",
+            "approve"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST residents/join-requests/{id}/reject",
+      "request": {
+        "method": "POST",
+        "description": "Reject a join request (reason required)\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SUPER_ADMIN.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/residents/join-requests/:id/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            "join-requests",
+            ":id",
+            "reject"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET residents",
+      "request": {
+        "method": "GET",
+        "description": "Resident directory of a society\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER, COMMITTEE_MEMBER.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/residents?before={{before}}&limit=20&societyId={{societyId}}&flatId={{flatId}}&status=PENDING",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents"
+          ],
+          "query": [
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": false
+            },
+            {
+              "key": "flatId",
+              "value": "{{flatId}}",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "PENDING",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET residents/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One resident membership with its approval history\n\nRequires a live account session (Bearer access token). Roles: Society staff, or the resident.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/residents/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH residents/{id}/status",
+      "request": {
+        "method": "PATCH",
+        "description": "Suspend, reactivate or deactivate a resident\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"APPROVED\",\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/residents/:id/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            ":id",
+            "status"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST residents/{id}/move-out",
+      "request": {
+        "method": "POST",
+        "description": "Record a move-out. A past or present date ends access immediately\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"moveOutDate\": \"2026-12-31T10:00:00.000Z\",\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/residents/:id/move-out",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "residents",
+            ":id",
+            "move-out"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET roles",
+      "request": {
+        "method": "GET",
+        "description": "Role catalog with rank and maximum scope\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/roles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "roles"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET permissions",
+      "request": {
+        "method": "GET",
+        "description": "Permission catalog and scopes\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/permissions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "permissions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET roles/{id}/permissions",
+      "request": {
+        "method": "GET",
+        "description": "Effective permissions of a role\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/roles/:id/permissions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "roles",
+            ":id",
+            "permissions"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH roles/{id}/permissions",
+      "request": {
+        "method": "PATCH",
+        "description": "Replace the permissions of a role (platform-wide)\n\nRequires a live account session (Bearer access token). Roles: SUPER_ADMIN.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"permissions\": [\n    {\n      \"code\": \"societies:create\",\n      \"scope\": \"OWN\"\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/roles/:id/permissions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "roles",
+            ":id",
+            "permissions"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST users/{id}/roles",
+      "request": {
+        "method": "POST",
+        "description": "Assign a society staff role to a user\n\nRequires a live account session (Bearer access token). Roles: SUPER_ADMIN, SOCIETY_ADMIN, SOCIETY_MANAGER, SECURITY_SUPERVISOR (each limited to roles below their own).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"role\": \"SUPER_ADMIN\",\n  \"societyId\": \"{{societyId}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/users/:id/roles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            ":id",
+            "roles"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE users/{id}/roles/{roleId}",
+      "request": {
+        "method": "DELETE",
+        "description": "Revoke a society staff role from a user\n\nRequires a live account session (Bearer access token). Roles: Same rules as assignment.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/users/:id/roles/:roleId?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            ":id",
+            "roles",
+            ":roleId"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": false
+            }
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            },
+            {
+              "key": "roleId",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET app/config",
+      "request": {
+        "method": "GET",
+        "description": "Branding, OTP and startup settings for the app\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/app/config",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "app",
+            "config"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET app/version",
+      "request": {
+        "method": "GET",
+        "description": "Supported app versions. Pass ?current=1.2.3 to get an update decision\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/app/version?current=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "app",
+            "version"
+          ],
+          "query": [
+            {
+              "key": "current",
+              "value": "text",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET app/bootstrap",
+      "request": {
+        "method": "GET",
+        "description": "Everything the app needs after the splash screen, in one call\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/app/bootstrap",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "app",
+            "bootstrap"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET dashboard/recent-activity",
+      "request": {
+        "method": "GET",
+        "description": "Visitors, deliveries and notices for your flat, newest first\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/dashboard/recent-activity?limit=20&before=2026-12-31T10:00:00.000Z",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dashboard",
+            "recent-activity"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "before",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET dashboard/pending-actions",
+      "request": {
+        "method": "GET",
+        "description": "Things waiting for you: visitor approvals and deliveries to handle\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/dashboard/pending-actions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dashboard",
+            "pending-actions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/invitations",
+      "request": {
+        "method": "POST",
+        "description": "Invite a visitor to your active flat\n\nRequires a live account session (Bearer access token). Roles: RESIDENT_OWNER, RESIDENT_TENANT, FAMILY_MEMBER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"guestName\": \"text\",\n  \"guestMobile\": \"text\",\n  \"guestCount\": 1,\n  \"purpose\": \"text\",\n  \"category\": \"Guest\",\n  \"vehicleNumber\": \"text\",\n  \"visitorType\": \"ONE_TIME\",\n  \"validFrom\": \"2026-12-31T10:00:00.000Z\",\n  \"validUntil\": \"2026-12-31T10:00:00.000Z\",\n  \"maxUses\": 1\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET visitors/invitations",
+      "request": {
+        "method": "GET",
+        "description": "Invitations of your active flat\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations?before={{before}}&limit=20&status=INVITED",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations"
+          ],
+          "query": [
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "INVITED",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET visitors/invitations/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One invitation of your flat\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH visitors/invitations/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit an unused invitation\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"guestName\": \"text\",\n  \"guestMobile\": \"text\",\n  \"guestCount\": 1,\n  \"purpose\": \"text\",\n  \"vehicleNumber\": \"text\",\n  \"validUntil\": \"2026-12-31T10:00:00.000Z\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/invitations/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "description": "Cancel an invitation and its passes\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id",
+            "cancel"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/invitations/{id}/pass",
+      "request": {
+        "method": "POST",
+        "description": "Issue a QR gate pass. Replaces any earlier pass for the invitation\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id/pass",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id",
+            "pass"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET visitors/invitations/{id}/pass",
+      "request": {
+        "method": "GET",
+        "description": "Show the current QR pass of an invitation\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id/pass",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id",
+            "pass"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/invitations/{id}/revoke-pass",
+      "request": {
+        "method": "POST",
+        "description": "Revoke the QR pass; the invitation stays open\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id/revoke-pass",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id",
+            "revoke-pass"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/pass/verify",
+      "request": {
+        "method": "POST",
+        "description": "Check a scanned pass without using it\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on a current gate shift.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/visitors/pass/verify",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "pass",
+            "verify"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/pass/redeem",
+      "request": {
+        "method": "POST",
+        "description": "Admit a visitor with a pass. Single atomic use; retries with the same clientRequestId are idempotent\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on a current gate shift.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"text\",\n  \"clientRequestId\": \"text\",\n  \"visitorCount\": 1,\n  \"vehicleNumber\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/visitors/pass/redeem",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "pass",
+            "redeem"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/entry-request",
+      "request": {
+        "method": "POST",
+        "description": "Register a visitor at the gate and ask the flat to approve. Idempotent per submissionId\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on a current gate shift.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"submissionId\": \"text\",\n  \"flatId\": \"{{flatId}}\",\n  \"name\": \"text\",\n  \"mobileNumber\": \"text\",\n  \"purpose\": \"text\",\n  \"category\": \"Guest\",\n  \"visitorType\": \"WALK_IN\",\n  \"vehicleNumber\": \"text\",\n  \"visitorCount\": 1\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/visitors/entry-request",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "entry-request"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET visitors/pending",
+      "request": {
+        "method": "GET",
+        "description": "Visitors waiting for your flat's approval\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/pending",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "pending"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET visitors/history",
+      "request": {
+        "method": "GET",
+        "description": "Visit history: your active flat, or a whole society for staff with societyId\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/history?before={{before}}&limit=20&societyId={{societyId}}&status=PENDING&from=2026-12-31T10:00:00.000Z&to=2026-12-31T10:00:00.000Z",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "history"
+          ],
+          "query": [
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "PENDING",
+              "disabled": true
+            },
+            {
+              "key": "from",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "to",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET visitors/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One visit: flat members, society staff and guards of the society\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/{id}/approve",
+      "request": {
+        "method": "POST",
+        "description": "Approve a visitor waiting at the gate\n\nRequires a live account session (Bearer access token). Roles: Approved member of the visitor's flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/visitors/:id/approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            ":id",
+            "approve"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/{id}/reject",
+      "request": {
+        "method": "POST",
+        "description": "Deny a visitor waiting at the gate\n\nRequires a live account session (Bearer access token). Roles: Approved member of the visitor's flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/visitors/:id/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            ":id",
+            "reject"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/{id}/check-in",
+      "request": {
+        "method": "POST",
+        "description": "Record entry of an approved visitor\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on a current gate shift.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/:id/check-in",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            ":id",
+            "check-in"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/{id}/check-out",
+      "request": {
+        "method": "POST",
+        "description": "Record exit of a visitor inside\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on a current gate shift.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/:id/check-out",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            ":id",
+            "check-out"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST gates",
+      "request": {
+        "method": "POST",
+        "description": "Create a gate\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER, SECURITY_SUPERVISOR.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\",\n  \"name\": \"text\",\n  \"direction\": \"BOTH\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/gates",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "gates"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET gates",
+      "request": {
+        "method": "GET",
+        "description": "Gates of a society\n\nRequires a live account session (Bearer access token). Roles: Society staff and guards.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/gates?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "gates"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH gates/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit or deactivate a gate\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER, SECURITY_SUPERVISOR.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"text\",\n  \"direction\": \"ENTRY\",\n  \"status\": \"ACTIVE\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/gates/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "gates",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST guards",
+      "request": {
+        "method": "POST",
+        "description": "Enrol a guard by mobile number. The guard signs in with their own OTP\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN, SOCIETY_MANAGER, SECURITY_SUPERVISOR.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\",\n  \"mobileNumber\": \"text\",\n  \"fullName\": \"Demo Resident\",\n  \"agencyName\": \"text\",\n  \"employeeCode\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/guards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "guards"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET guards",
+      "request": {
+        "method": "GET",
+        "description": "Guards of a society with their current shift\n\nRequires a live account session (Bearer access token). Roles: Society security managers.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/guards?societyId={{societyId}}&status=ACTIVE",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "guards"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": false
+            },
+            {
+              "key": "status",
+              "value": "ACTIVE",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH guards/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Deactivate, reactivate or edit a guard\n\nRequires a live account session (Bearer access token). Roles: Society security managers.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"ACTIVE\",\n  \"agencyName\": \"text\",\n  \"employeeCode\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/guards/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "guards",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST guards/{id}/assign-gate",
+      "request": {
+        "method": "POST",
+        "description": "Schedule a guard at a gate (up to 24 hours, no overlaps)\n\nRequires a live account session (Bearer access token). Roles: Society security managers.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"gateId\": \"{{gateId}}\",\n  \"startsAt\": \"2026-12-31T10:00:00.000Z\",\n  \"endsAt\": \"2026-12-31T10:00:00.000Z\",\n  \"name\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/guards/:id/assign-gate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "guards",
+            ":id",
+            "assign-gate"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST security/select-assignment",
+      "request": {
+        "method": "POST",
+        "description": "Choose which current gate shift this session works on\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"shiftId\": \"{{shiftId}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/security/select-assignment",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "security",
+            "select-assignment"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET security/dashboard",
+      "request": {
+        "method": "GET",
+        "description": "Gate counters for today. Guards on shift omit societyId\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on shift, SECURITY_SUPERVISOR, society admins.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/security/dashboard?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "security",
+            "dashboard"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET security/expected-visitors",
+      "request": {
+        "method": "GET",
+        "description": "Pre-invited visitors valid today\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on shift, SECURITY_SUPERVISOR, society admins.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/security/expected-visitors?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "security",
+            "expected-visitors"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET security/pending-approvals",
+      "request": {
+        "method": "GET",
+        "description": "Gate entries still waiting for a resident decision\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on shift, SECURITY_SUPERVISOR, society admins.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/security/pending-approvals?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "security",
+            "pending-approvals"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET security/entry-logs",
+      "request": {
+        "method": "GET",
+        "description": "Entry and exit log, newest first\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on shift, SECURITY_SUPERVISOR, society admins.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/security/entry-logs?before={{before}}&limit=20&societyId={{societyId}}&gateId={{gateId}}&from=2026-12-31T10:00:00.000Z&to=2026-12-31T10:00:00.000Z&inside=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "security",
+            "entry-logs"
+          ],
+          "query": [
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "societyId",
+              "value": "{{societyId}}",
+              "disabled": true
+            },
+            {
+              "key": "gateId",
+              "value": "{{gateId}}",
+              "disabled": true
+            },
+            {
+              "key": "from",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "to",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "inside",
+              "value": "true",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    }
+  ]
 }

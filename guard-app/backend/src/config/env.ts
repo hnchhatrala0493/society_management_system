@@ -55,6 +55,28 @@ const schema = z.object({
   SHIFT_GRACE_MINUTES: z.coerce.number().int().min(0).max(120).default(30),
   JOBS_ENABLED: flag('1'),
   JOB_INTERVAL_SECONDS: z.coerce.number().int().min(2).max(300).default(5),
+  OVERSTAY_MINUTES: z.coerce.number().int().min(15).max(24 * 60).default(240),
+  ESCALATION_AFTER_SECONDS: z.coerce.number().int().min(0).max(3600).default(120),
+  UPLOAD_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+  /** Server-to-server token used by the Society Admin portal for device revocation. */
+  INTERNAL_SERVICE_TOKEN: optionalText,
+
+  MIN_APP_VERSION: z.string().trim().regex(/^\d+\.\d+\.\d+$/).default('1.0.0'),
+  LATEST_APP_VERSION: z.string().trim().regex(/^\d+\.\d+\.\d+$/).default('1.0.0'),
+  MAINTENANCE_MODE: flag('0'),
+
+  /**
+   * Demo sign-in. A fixed OTP is accepted only when all of these hold: not
+   * production, DEMO_MODE and DEMO_OTP_ENABLED on, and the number is in the
+   * allowlist. Every other number still receives a random OTP.
+   */
+  DEMO_MODE: flag('0'),
+  DEMO_OTP_ENABLED: flag('0'),
+  DEMO_OTP: z.string().trim().regex(/^\d{6}$/, 'Use 6 digits').optional(),
+  DEMO_OTP_ALLOWLIST: z.string().default('').transform(value => value.split(',').map(item => item.trim()).filter(Boolean))
+    .pipe(z.array(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use E.164 numbers such as +919000000001'))),
+
   API_DOCS_ENABLED: optionalText.transform(value => value === undefined ? undefined : value === '1' || value === 'true'),
   API_DOCS_USER: z.string().trim().default('docs'),
   API_DOCS_PASSWORD: optionalText,
@@ -74,6 +96,11 @@ const schema = z.object({
     if (!value.AWS_REGION) issue('AWS_REGION', 'Required for S3 storage');
   }
   if (production && value.CORS_ORIGINS.some(origin => !origin.startsWith('https://'))) issue('CORS_ORIGINS', 'Production origins must use HTTPS');
+  if (production && (value.DEMO_MODE || value.DEMO_OTP_ENABLED)) issue('DEMO_OTP_ENABLED', 'Demo mode and fixed OTPs are never allowed in production');
+  if (value.DEMO_OTP_ENABLED && !value.DEMO_MODE) issue('DEMO_MODE', 'DEMO_OTP_ENABLED requires DEMO_MODE');
+  if (value.DEMO_OTP_ENABLED && !value.DEMO_OTP) issue('DEMO_OTP', 'Required when DEMO_OTP_ENABLED is on');
+  if (value.DEMO_OTP_ENABLED && !value.DEMO_OTP_ALLOWLIST.length) issue('DEMO_OTP_ALLOWLIST', 'List the synthetic demo numbers allowed to use the demo OTP');
+  if (value.INTERNAL_SERVICE_TOKEN !== undefined && value.INTERNAL_SERVICE_TOKEN.length < 32) issue('INTERNAL_SERVICE_TOKEN', 'Use at least 32 characters');
   if (production && value.API_DOCS_ENABLED && (value.API_DOCS_PASSWORD?.length ?? 0) < 16) {
     issue('API_DOCS_PASSWORD', 'Production API docs require a password of at least 16 characters');
   }

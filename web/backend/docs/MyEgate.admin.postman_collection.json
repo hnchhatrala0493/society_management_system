@@ -11,8 +11,14 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/auth/me/roles",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "me", "roles"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me",
+            "roles"
+          ]
         }
       }
     },
@@ -23,8 +29,14 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/auth/me/permissions",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "me", "permissions"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me",
+            "permissions"
+          ]
         }
       }
     },
@@ -35,8 +47,14 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/auth/me/modules",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "me", "modules"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me",
+            "modules"
+          ]
         }
       }
     },
@@ -47,8 +65,14 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/auth/me/navigation",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "me", "navigation"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me",
+            "navigation"
+          ]
         }
       }
     },
@@ -3109,6 +3133,494 @@
           ]
         }
       }
+    },
+    {
+      "name": "POST /api/demo-requests",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{apiOrigin}}/api/demo-requests",
+          "host": [
+            "{{apiOrigin}}"
+          ],
+          "path": [
+            "api",
+            "demo-requests"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"fullName\": \"Fictional Contact\",\n  \"email\": \"contact@example.test\",\n  \"phone\": \"+91 90000 00001\",\n  \"designation\": \"Society administrator\",\n  \"organizationName\": \"Fictional Society\",\n  \"organizationType\": \"Residential Societies\",\n  \"city\": \"Surat\",\n  \"state\": \"Gujarat\",\n  \"totalFlats\": 120,\n  \"interestedModules\": [\n    \"Visitor Management\"\n  ],\n  \"preferredDate\": \"2027-01-15\",\n  \"preferredTime\": \"11:00\",\n  \"requirements\": \"Visitor approvals\",\n  \"consent\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /api/demo-requests",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{apiOrigin}}/api/demo-requests?q=&status=NEW&page=1&limit=25",
+          "host": [
+            "{{apiOrigin}}"
+          ],
+          "path": [
+            "api",
+            "demo-requests"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "NEW"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "25"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /api/demo-requests/stats",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{apiOrigin}}/api/demo-requests/stats",
+          "host": [
+            "{{apiOrigin}}"
+          ],
+          "path": [
+            "api",
+            "demo-requests",
+            "stats"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /api/demo-requests/export.csv",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{apiOrigin}}/api/demo-requests/export.csv?status=NEW",
+          "host": [
+            "{{apiOrigin}}"
+          ],
+          "path": [
+            "api",
+            "demo-requests",
+            "export.csv"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "NEW"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /api/demo-requests/{{demoRequestId}}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{apiOrigin}}/api/demo-requests/{{demoRequestId}}",
+          "host": [
+            "{{apiOrigin}}"
+          ],
+          "path": [
+            "api",
+            "demo-requests",
+            "{{demoRequestId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /api/demo-requests/{{demoRequestId}}/status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{apiOrigin}}/api/demo-requests/{{demoRequestId}}/status",
+          "host": [
+            "{{apiOrigin}}"
+          ],
+          "path": [
+            "api",
+            "demo-requests",
+            "{{demoRequestId}}",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"DEMO_SCHEDULED\",\n  \"followUpDate\": \"2027-01-15T05:30:00.000Z\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /api/demo-requests/{{demoRequestId}}/assign",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{apiOrigin}}/api/demo-requests/{{demoRequestId}}/assign",
+          "host": [
+            "{{apiOrigin}}"
+          ],
+          "path": [
+            "api",
+            "demo-requests",
+            "{{demoRequestId}}",
+            "assign"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assignedTo\": null\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /api/demo-requests/{{demoRequestId}}/notes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{apiOrigin}}/api/demo-requests/{{demoRequestId}}/notes",
+          "host": [
+            "{{apiOrigin}}"
+          ],
+          "path": [
+            "api",
+            "demo-requests",
+            "{{demoRequestId}}",
+            "notes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Called the secretary; demo confirmed.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/lookups/flats",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/lookups/flats?q=A-1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "lookups",
+            "flats"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "A-1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/flats/{{flatId}}/members",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/flats/{{flatId}}/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "flats",
+            "{{flatId}}",
+            "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/gates",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/gates",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "gates"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/amenities",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenities",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenities"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/residents",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/residents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "residents"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Fictional Resident\",\n  \"countryCode\": \"+91\",\n  \"mobileNumber\": \"{{inviteMobileNumber}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"residentType\": \"OWNER\",\n  \"moveInDate\": \"2027-01-01\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/visitors/invitations",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/visitors/invitations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "visitors",
+            "invitations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"gateId\": \"{{gateId}}\",\n  \"fullName\": \"Fictional Guest\",\n  \"purpose\": \"Family visit\",\n  \"category\": \"Guest\",\n  \"expectedDate\": \"{{visitDate}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/deliveries",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/deliveries",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "deliveries"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"carrier\": \"Fictional Courier\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/maintenance/requests",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/maintenance/requests",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "maintenance",
+            "requests"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"title\": \"Kitchen tap leak\",\n  \"category\": \"Plumbing\",\n  \"priority\": \"MEDIUM\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/notices",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"title\": \"Water supply update\",\n  \"category\": \"Maintenance\",\n  \"body\": \"Water supply pauses from 10:00 to 12:00.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/bookings",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/bookings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "bookings"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"amenityId\": \"{{amenityId}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"userId\": \"{{residentUserId}}\",\n  \"date\": \"{{visitDate}}\",\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:00\"\n}"
+        }
+      }
     }
   ],
   "variable": [
@@ -3126,6 +3638,34 @@
     },
     {
       "key": "inviteMobileNumber",
+      "value": ""
+    },
+    {
+      "key": "demoRequestId",
+      "value": ""
+    },
+    {
+      "key": "apiOrigin",
+      "value": "http://localhost:5001"
+    },
+    {
+      "key": "flatId",
+      "value": ""
+    },
+    {
+      "key": "gateId",
+      "value": ""
+    },
+    {
+      "key": "amenityId",
+      "value": ""
+    },
+    {
+      "key": "residentUserId",
+      "value": ""
+    },
+    {
+      "key": "visitDate",
       "value": ""
     }
   ]

@@ -122,4 +122,27 @@ export const Upload = model('GuardUpload', new Schema({
   .index({ storageKey: 1 }, { unique: true })
   .index({ societyId: 1, uploadedBy: 1, createdAt: -1 }));
 
-export const guardModels = [OtpChallenge, RateLimitCounter, DeviceToken, GuardPreference, ShiftHandover, SyncRecord, VehicleVisit, Upload];
+/**
+ * Guard device registry. The central `devices` collection only records resident
+ * installations (no status, no society, no revocation), so gate devices are
+ * tracked here. A device is bound to the guard on first sign-in; a revoked
+ * device can no longer sign in or call the API, and the app wipes its cache.
+ */
+export const GuardDevice = model('GuardDevice', new Schema({
+  userId: ref('User', true),
+  deviceId: { type: String, required: true },
+  platform: { type: String, enum: ['ios', 'android', 'web'], required: true },
+  appVersion: { type: String, required: true },
+  model: { type: String, maxlength: 80 },
+  societyId: ref('Society'),
+  gateId: ref('Gate'),
+  status: { type: String, enum: ['ACTIVE', 'REVOKED'], default: 'ACTIVE', required: true },
+  firstSeenAt: { type: Date, required: true },
+  lastSeenAt: { type: Date, required: true },
+  lastHeartbeatAt: Date,
+  revokedAt: Date, revokedBy: String, revokeReason: { type: String, maxlength: 200 },
+}, options('guarddevices'))
+  .index({ userId: 1, deviceId: 1 }, { unique: true })
+  .index({ societyId: 1, status: 1, lastSeenAt: -1 }));
+
+export const guardModels = [OtpChallenge, RateLimitCounter, DeviceToken, GuardPreference, ShiftHandover, SyncRecord, VehicleVisit, Upload, GuardDevice];

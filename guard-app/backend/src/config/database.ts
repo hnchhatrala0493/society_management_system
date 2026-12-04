@@ -1,8 +1,9 @@
-import mongoose from 'mongoose';
+import os from 'node:os';
+import mongoose, { type ConnectOptions } from 'mongoose';
 import type { Env } from './env';
 import type { Logger } from './logger';
 import { guardModels } from '../models/guard';
-import { Visitor, Parcel, StaffAttendance, SecurityIncident, Notification } from '../models/shared';
+import { BackgroundJob, GuardAttendance, Notification, Parcel, SecurityIncident, StaffAttendance, Visitor, VisitorPass } from '../models/shared';
 
 mongoose.set('bufferCommands', false);
 mongoose.set('strictQuery', true);
@@ -16,9 +17,17 @@ const sharedIndexes: [mongoose.Model<never>, Record<string, 1 | -1>, mongoose.mo
   [Visitor as never, { status: 1, guardDecisionNotifiedAt: 1, decidedAt: 1 }, { name: 'guard_decision_watch', partialFilterExpression: { status: { $in: ['APPROVED', 'REJECTED'] } } }],
   [Visitor as never, { societyId: 1, updatedAt: -1 }, { name: 'guard_changes' }],
   [Parcel as never, { societyId: 1, status: 1, createdAt: -1 }, { name: 'guard_parcel_status' }],
-  [StaffAttendance as never, { societyId: 1, staffId: 1 }, { name: 'guard_staff_open', unique: true, partialFilterExpression: { outAt: null } }],
+  [StaffAttendance as never, { societyId: 1, staffId: 1 }, { name: 'guard_staff_open', unique: true, partialFilterExpression: { open: true } }],
+  [StaffAttendance as never, { societyId: 1, inAt: -1 }, { name: 'guard_staff_in' }],
+  [GuardAttendance as never, { guardId: 1 }, { name: 'guard_attendance_open', unique: true, partialFilterExpression: { open: true } }],
+  [GuardAttendance as never, { societyId: 1, shiftId: 1 }, { name: 'guard_attendance_shift', unique: true }],
+  [BackgroundJob as never, { idempotencyKey: 1 }, { name: 'guard_job_key', unique: true }],
   [SecurityIncident as never, { societyId: 1, clientRequestId: 1 }, { name: 'guard_incident_request', unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } }],
   [Notification as never, { userId: 1, societyId: 1, createdAt: -1 }, { name: 'guard_inbox' }],
+  [Visitor as never, { status: 1, expiryNotifiedAt: 1, approvalExpiresAt: 1 }, { name: 'guard_expiry_watch', partialFilterExpression: { status: 'PENDING' } }],
+  [Visitor as never, { societyId: 1, status: 1, checkedInAt: 1 }, { name: 'guard_inside' }],
+  [VisitorPass as never, { tokenDigest: 1 }, { name: 'guard_pass_digest' }],
+  [BackgroundJob as never, { kind: 1, status: 1, nextRunAt: 1 }, { name: 'guard_job_due' }],
 ];
 
 export async function ensureIndexes(logger?: Logger) {
@@ -33,6 +42,12 @@ export async function ensureIndexes(logger?: Logger) {
   }
 }
 
+/**
+ * Driver 7 loads `os` with a dynamic import, which fails silently in CommonJS sandboxes such as Jest and
+ * leaves the handshake without client metadata. Supplying the adapter explicitly avoids that path.
+ */
+export const mongoClientOptions = (options: ConnectOptions): ConnectOptions => ({ ...options, runtimeAdapters: { os } } as ConnectOptions);
+
 export function createDatabase(env: Env, logger: Logger) {
   let connecting: Promise<void> | undefined;
   mongoose.connection.on('error', () => logger.error({ service: 'mongodb' }, 'MongoDB connection error'));
@@ -41,9 +56,9 @@ export function createDatabase(env: Env, logger: Logger) {
   async function connect() {
     if (mongoose.connection.readyState === 1) return;
     connecting ??= (async () => {
-      await mongoose.connect(env.MONGODB_URI, {
+      await mongoose.connect(env.MONGODB_URI, mongoClientOptions({
         dbName: env.MONGODB_DB_NAME, serverSelectionTimeoutMS: 5000, maxPoolSize: 20, autoIndex: false,
-      });
+      }));
       await ensureIndexes(logger);
     })().finally(() => { connecting = undefined; });
     await connecting;

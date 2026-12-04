@@ -2,7 +2,7 @@
 
 MyEgate Guard is a standalone Expo Router app. It has its own dependencies, native identifiers, environment file, and SecureStore session keys. Both native platforms use `com.myegate.guard`.
 
-From this directory run `npm ci` and `npx expo start --clear`. Copy `.env.example` to `.env` and point `EXPO_PUBLIC_GUARD_API_URL` at the authorized Mobile API including `/api/v1`. A physical phone needs an API host it can reach. The Guard App does not connect directly to MongoDB or carry provider credentials. EAS profiles for development, preview, and production use their corresponding environment scopes. Set the public API URL in each EAS environment before building.
+From this directory run `npm ci` and `npx expo start --clear`. Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_BASE_URL` to the Guard API including `/api` (for example `http://192.168.1.20:5002/api`; see `backend/README.md`). A physical phone needs an API host it can reach, so use your computer's LAN IP rather than `localhost`. The Guard App does not connect directly to MongoDB or carry provider credentials. EAS profiles for development, preview, and production use their corresponding environment scopes. Set the public API URL in each EAS environment before building.
 
 The root route restores a secure guard session or opens onboarding and OTP sign-in. After completing or skipping onboarding in development, select **Open development preview**. The preview uses disposable sample records in memory and sends no data to the gate or resident APIs.
 

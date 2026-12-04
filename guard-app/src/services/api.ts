@@ -6,12 +6,16 @@ export type Tokens = { accessToken: string; refreshToken: string; sessionId: str
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message); }
 }
-const base = process.env.EXPO_PUBLIC_GUARD_API_URL?.trim().replace(/\/+$/, '');
-export const apiConfigured = Boolean(base && /^https?:\/\/[^\s]+\/api\/v1$/.test(base));
+/** Guard API base, e.g. http://192.168.1.20:5002/api. Public by design: never put secrets in EXPO_PUBLIC_ variables. */
+const base = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '');
+export const apiConfigured = Boolean(base && /^https?:\/\/[^\s/]+(?:\/[^\s]*)?\/api$/.test(base));
+/** Origin used for the Socket.IO connection (same host as the REST API). */
+export const realtimeOrigin = apiConfigured ? base!.replace(/\/api$/, '') : '';
+const REQUEST_TIMEOUT_MS = 15000;
 const key = 'myegate-guard-session';
 let session: Tokens | null = null;
 let revision = 0;
-type RestoredAccount = { user: { roles: string[] } };
+export type RestoredAccount = { sessionId: string; userId: string; roles: string[] };
 let restore: Promise<RestoredAccount | null> | undefined;
 let refresh: Promise<Tokens> | undefined;
 let storage = Promise.resolve();
@@ -52,7 +56,7 @@ export async function publicRequest<T>(path: string, options: RequestInit = {}):
   options.signal?.addEventListener('abort', cancel);
   if (options.signal?.aborted) cancel();
   let timedOut = false;
-  const timeout = setTimeout(() => { timedOut = true; cancel(); }, 10000);
+  const timeout = setTimeout(() => { timedOut = true; cancel(); }, REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(base + path, { ...options, signal: controller.signal,
       headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
@@ -84,7 +88,7 @@ export async function publicRequest<T>(path: string, options: RequestInit = {}):
 
 function rotate(current: Tokens, generation: number) {
   if (!refresh) {
-    const work = publicRequest<Tokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
+    const work = publicRequest<Tokens>('/guard/auth/refresh-token', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
       .then(async value => {
         if (generation !== revision) throw new ApiError(401, 'Session ended.');
         await store(value);
@@ -104,7 +108,18 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
   const current = session;
   if (!current) throw new ApiError(401, 'Sign in to continue.');
   const generation = revision;
-  const request = (value: Tokens) => publicRequest<T>(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + value.accessToken } });
+  const send = (value: Tokens) => publicRequest<T>(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + value.accessToken } });
+  // Reads are retried once after a network failure. Writes are not retried here: they carry
+  // clientRequestId keys, so the caller can safely resubmit the same request.
+  const idempotent = !options.method || options.method.toUpperCase() === 'GET';
+  const request = async (value: Tokens) => {
+    try { return await send(value); }
+    catch (error) {
+      if (!idempotent || !(error instanceof ApiError) || error.status !== 0 || options.signal?.aborted) throw error;
+      await new Promise(resolve => setTimeout(resolve, 800));
+      return send(value);
+    }
+  };
   try { return await request(current); }
   catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || options.signal?.aborted || generation !== revision || !session) throw error;
@@ -129,7 +144,7 @@ export function restoreSession() {
       }
       publish(saved);
       try {
-        const account = await apiRequest<RestoredAccount>('/auth/me');
+        const account = await apiRequest<RestoredAccount>('/guard/auth/session');
         return revision === generation && session ? account : null;
       }
       catch (error) {
@@ -151,16 +166,26 @@ export async function endSession() {
   restore = undefined;
   if (current) {
     const logout = (value: Tokens) =>
-      publicRequest('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + value.accessToken } });
+      publicRequest('/guard/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + value.accessToken } });
     try {
       await pending?.catch(() => {});
       await logout(current);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        await publicRequest<Tokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
+        await publicRequest<Tokens>('/guard/auth/refresh-token', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
           .then(logout).catch(() => {});
       }
     }
   }
   await cleared;
 }
+
+/** Current access token, for the authenticated real-time channel. */
+export const currentAccessToken = () => session?.accessToken ?? null;
+/** Refreshes the session when the real-time channel reports an expired token. */
+export async function refreshAccessToken() {
+  const current = session;
+  if (!current) return null;
+  return (await rotate(current, revision)).accessToken;
+}
+export const newRequestId = () => (globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2));

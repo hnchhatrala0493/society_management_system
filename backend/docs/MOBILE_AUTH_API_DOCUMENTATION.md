@@ -6,7 +6,7 @@ Base path is /api/v1. The Expo client uses its existing public API URL configura
 | --- | --- |
 | POST /auth/otp/send | countryCode and mobileNumber. Sends the same challenge-shaped response regardless of enrollment. |
 | POST /auth/otp/resend | challengeId. Rotates the challenge under cooldown and quota rules. |
-| POST /auth/otp/verify | challengeId, six-digit otp, and device metadata. Returns the existing tokens, user, membershipStatus and nextAction for provisioned active accounts. Correct OTP for an unprovisioned number returns generic 401. Suspended accounts retain ACCOUNT_SUSPENDED and receive no tokens. |
+| POST /auth/otp/verify | challengeId, six-digit otp, and device metadata. Returns tokens, user, isNewUser, membershipStatus and nextAction. A correct OTP for an unknown number creates a restricted account (no roles, no society access, nextAction COMPLETE_PROFILE); a wrong OTP never creates anything. Society access follows only from join-request approval. Suspended accounts retain ACCOUNT_SUSPENDED and receive no tokens. |
 | POST /auth/refresh | refreshToken. Rotates the token on the existing mobile session. |
 | GET /auth/me | Mobile bearer. Returns the account and current membership context. |
 | GET /auth/sessions | Mobile bearer. Account session list with optional before cursor. |

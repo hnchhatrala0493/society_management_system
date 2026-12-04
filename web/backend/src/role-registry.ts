@@ -1,5 +1,6 @@
-﻿import { model, Schema } from 'mongoose';
-import { customTemplates, permissionCatalog, rolePermissions, societyRoles, templateNames, type Permission, type SocietyRole } from './role-catalog';
+import { model, Schema } from 'mongoose';
+import { SocietyRoleBaseline } from './society-role-policy';
+import { addedPermissions, customTemplates, permissionCatalog, rolePermissions, societyRoles, templateNames, type Permission, type SocietyRole } from './role-catalog';
 
 const navigation = [
   ['dashboard', '/overview', 'Overview', 'LayoutDashboard', 'Workspace'],
@@ -53,6 +54,8 @@ export async function seedRoleRegistry(dryRun = false) {
   const now = new Date();
   const insert = (record: object) => ({ $setOnInsert: { ...record, createdAt: now, updatedAt: now } });
   const options = { upsert: true, timestamps: false };
+  const known = new Set((await PortalPermission.find({ code: { $in: [...addedPermissions] } }).select('code').lean()).map(item => item.code));
+  const introduced = addedPermissions.filter(code => !known.has(code));
   await Promise.all(modules.map(item => PortalModule.updateOne({ code: item.code }, insert(item), options)));
   const ids = new Map((await PortalModule.find().select('code').lean()).map(item => [item.code, item._id]));
   await Promise.all([
@@ -60,7 +63,23 @@ export async function seedRoleRegistry(dryRun = false) {
       insert({ code, action, description, displayOrder, isActive: true, moduleId: ids.get(code.split(':')[0]!) }), options)),
     ...templates.map(item => PortalRoleTemplate.updateOne({ code: item.code }, insert(item), options)),
   ]);
+  await grantIntroduced(introduced);
   return counts;
+}
+
+/**
+ * One-time grant of newly introduced permissions to the built-in templates and to each society's untouched baseline.
+ * It runs only in the seed that first registers a permission, so a later removal by a Super Admin is never undone.
+ * Societies with a saved role revision keep their saved permissions until a Super Admin enables the new ones.
+ */
+async function grantIntroduced(codes: readonly string[]) {
+  for (const base of societyRoles) {
+    const grant = codes.filter(code => (rolePermissions[base] as readonly string[]).includes(code));
+    if (!grant.length) continue;
+    await PortalRoleTemplate.updateOne({ code: base, custom: false }, { $addToSet: { permissions: { $each: grant } } });
+    await SocietyRoleBaseline.updateMany({ 'roles.id': base }, { $addToSet: { 'roles.$[role].permissions': { $each: grant } } },
+      { arrayFilters: [{ 'role.id': base }] });
+  }
 }
 
 export const portalModules = () => PortalModule.find({ isActive: true }).sort({ displayOrder: 1, code: 1 }).lean();

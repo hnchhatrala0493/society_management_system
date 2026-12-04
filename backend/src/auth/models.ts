@@ -27,7 +27,7 @@ const deviceMetadata = new Schema({
 export const Session = model('Session', new Schema({
   userId: { type: Schema.Types.ObjectId, required: true, ref: 'User', index: true },
   authVersion: { type: Number, required: true },
-  channel: { type: String, enum: ['mobile', 'web-admin'], default: 'mobile' },
+  channel: { type: String, enum: ['mobile', 'web-admin', 'guard'], default: 'mobile' },
   refreshHash: { type: String, required: true, select: false },
   expiresAt: { type: Date, required: true, expires: 0 },
   device: { type: deviceMetadata, required: true },

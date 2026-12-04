@@ -32,12 +32,24 @@ test('a rejected challenge never reaches the account repository', async () => {
   expect(f.create).not.toHaveBeenCalled();
 });
 
-test('an unprovisioned mobile number creates neither user nor session', async () => {
+test('a verified new mobile number becomes a restricted account with no roles', async () => {
   const f = setup({ exists: false });
-  await expect(f.auth.login(input)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-  expect(f.upsert).not.toHaveBeenCalled();
-  expect(f.update).not.toHaveBeenCalled();
-  expect(f.create).not.toHaveBeenCalled();
+  f.find.mockResolvedValueOnce(null).mockResolvedValue(f.user);
+  f.upsert.mockResolvedValue({ upsertedCount: 1 });
+  await expect(f.auth.login(input)).resolves.toMatchObject({
+    isNewUser: true, nextAction: 'COMPLETE_PROFILE', membershipStatus: 'NONE', profileCompleted: false, user: { roles: [] },
+  });
+  expect(f.upsert).toHaveBeenCalledWith({ mobileNumber }, expect.objectContaining({
+    $setOnInsert: expect.objectContaining({ mobileNumber, countryCode: '+1' }),
+  }), expect.objectContaining({ upsert: true }));
+  expect(f.create).toHaveBeenCalledWith(expect.objectContaining({ channel: 'mobile', userId: f.user.id }));
+});
+
+test('a concurrent insert by another verification still yields one account and no error', async () => {
+  const f = setup({ exists: false });
+  f.find.mockResolvedValueOnce(null).mockResolvedValue(f.user);
+  f.upsert.mockRejectedValue(Object.assign(new Error('duplicate'), { code: 11000 }));
+  await expect(f.auth.login(input)).resolves.toMatchObject({ isNewUser: false, nextAction: 'COMPLETE_PROFILE' });
 });
 
 test('a suspended mobile account receives no tokens', async () => {

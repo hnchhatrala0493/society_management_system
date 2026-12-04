@@ -1,6 +1,21 @@
-export type Assignment = { id: string; societyName: string; gateName: string; timezone: string | null; startsAt: string; endsAt: string; permissions: string[]; enabledModules: string[] };
+export type Assignment = { id: string; shiftId: string; societyId: string; societyName: string; gateId: string; gateName: string; timezone: string | null;
+  startsAt: string; endsAt: string; shiftName: string | null; enabledModules: string[];
+  settings: { qrVisitorPassEnabled: boolean; dailyHelpEnabled: boolean; parkingEnabled: boolean } };
 export type Selection = { assignment: Assignment | null; assignments: Assignment[] };
-export type Dashboard = { profile: { id: string; fullName: string | null }; assignment: Assignment; counts?: { pending: number; inside: number } };
+export type AttendanceState = { state: 'NOT_STARTED' | 'ON_DUTY' | 'ON_BREAK' | 'COMPLETED'; attendanceId: string | null; startedAt: string | null;
+  endedAt: string | null; breakMinutes: number; workedMinutes: number; onBreakSince: string | null };
+export type Statistics = { todaysVisitors: number; pendingApprovals: number; readyForCheckIn: number; rejectedVisitors: number; visitorsInside: number;
+  completedVisits: number; deliveries: number; staffAttendance: { present: number; checkedInToday: number; totalActive: number }; vehiclesInside: number;
+  pendingParcelCollections: number; currentShift: AttendanceState & { shiftId: string } };
+export type Activity = { type: 'VISITOR' | 'PARCEL' | 'STAFF'; id: string; title: string; subtitle: string; status: string; at: string };
+/** A visitor as returned by the Guard API (shared visitors collection). */
+export type ApiVisitor = { id: string; flatId: string; flat: { id: string; label: string }; name: string; category: string; purpose: string;
+  mobileNumber: string | null; vehicleNumber: string | null; status: string; approvalStatus: string; visitStatus: string;
+  approvalExpiresAt: string | null; entryTime: string | null; exitTime: string | null; createdAt: string };
+export type Profile = { guardId: string; userId: string; fullName: string | null; mobileNumber: string | null; employeeCode: string | null;
+  securityAgency: string | null; supervisor: { id: string; name: string } | null; accountStatus: string };
+export type Dashboard = { profile: Profile; assignment: Assignment; statistics: Statistics; pendingApprovals: ApiVisitor[]; recentActivity: Activity[] };
+export type Page<T> = { items: T[]; pagination: { page: number; limit: number; total: number; totalPages: number; hasNextPage: boolean } };
 export const categories = ['Guest', 'Delivery', 'Cab', 'Domestic staff', 'Service provider', 'Contractor', 'Vehicle', 'Other'] as const;
 export const statuses = ['Pending', 'Approved', 'Inside', 'Rejected', 'Completed', 'Expired', 'Cancelled'] as const;
 export type Category = typeof categories[number];

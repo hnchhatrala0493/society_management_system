@@ -10,8 +10,9 @@ export default function Startup() {
     let current = true;
     void restoreSession().then(async account => {
       if (!current) return;
-      if (account && !account.user.roles.includes('SECURITY_GUARD')) await endSession();
-      if (current) setState(account?.user.roles.includes('SECURITY_GUARD') ? 'ready' : 'sign-in');
+      const guard = account?.roles.includes('SECURITY_GUARD') === true;
+      if (account && !guard) await endSession();
+      if (current) setState(guard ? 'ready' : 'sign-in');
     }).catch(() => { if (current) setState('error'); });
     return () => { current = false; };
   }, [attempt]);

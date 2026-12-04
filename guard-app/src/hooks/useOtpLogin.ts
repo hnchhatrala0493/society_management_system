@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { publicRequest, startSession, type Tokens } from '../services/api';
 
-type Challenge = { challengeId: string; resendAfter: number; maskedMobileNumber: string };
+type Challenge = { challengeId: string; resendAfter: number; maskedMobileNumber: string; devOtp?: string };
+export type NextAction = 'DASHBOARD' | 'SELECT_ASSIGNMENT' | 'NO_ACTIVE_SHIFT';
+type LoginResult = Tokens & { guard: { id: string; fullName: string | null; roles: string[] }; nextAction: NextAction };
 const installationKey = 'myegate-guard-installation';
 let webId: string | undefined;
 async function installationId() {
@@ -17,7 +19,7 @@ async function installationId() {
   return id;
 }
 
-export function useOtpLogin(onSignedIn: (guard: boolean) => void, mode?: 'guard') {
+export function useOtpLogin(onSignedIn: (guard: boolean, next: NextAction) => void, _mode?: 'guard') {
   const [challenge, setChallenge] = useState<Challenge>();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,22 +54,22 @@ export function useOtpLogin(onSignedIn: (guard: boolean) => void, mode?: 'guard'
   }
   return {
     challenge, code, setCode, busy, remaining, error, setError,
-    send: (countryCode: string, mobileNumber: string) => run(() => issue('/auth/otp/send', { countryCode, mobileNumber })),
-    resend: () => challenge && remaining === 0 && run(() => issue('/auth/otp/resend', { challengeId: challenge.challengeId })),
+    send: (countryCode: string, mobileNumber: string) => run(() => issue('/guard/auth/send-otp', { countryCode, mobileNumber })),
+    resend: () => challenge && remaining === 0 && run(() => issue('/guard/auth/resend-otp', { challengeId: challenge.challengeId })),
     verify: () => challenge && run(async () => {
-      const data = await publicRequest<(Tokens & { user?: { roles: string[] } }) | { nextAction: 'ACCOUNT_SUSPENDED' }>('/auth/otp/verify', {
+      // The Guard API only issues guard-channel sessions; non-guards are refused server-side.
+      const data = await publicRequest<LoginResult>('/guard/auth/verify-otp', {
         method: 'POST', body: JSON.stringify({ challengeId: challenge.challengeId, otp: code,
           device: { deviceId: await installationId(), platform: Platform.OS, appVersion: Constants.expoConfig?.version ?? '1.0.0' } }),
       });
-      if (!('accessToken' in data)) { setError('This account is suspended. Contact your society office.'); return; }
-      const guard = data.user?.roles.includes('SECURITY_GUARD') === true;
-      if (mode === 'guard' && !guard) {
-        await publicRequest('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + data.accessToken } }).catch(() => {});
+      const guard = data.guard?.roles.includes('SECURITY_GUARD') === true;
+      if (!guard) {
+        await publicRequest('/guard/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + data.accessToken } }).catch(() => {});
         setError('An eligible guard assignment is required.');
         return;
       }
       await startSession(data);
-      onSignedIn(guard);
+      onSignedIn(guard, data.nextAction);
     }),
     reset: () => { setChallenge(undefined); setCode(''); setError(''); setAvailableAt(0); },
   };

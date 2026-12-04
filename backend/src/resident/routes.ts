@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AuthService } from '../auth/service.js';
 import { objectId } from '../auth/schemas.js';
 import { HttpError, respond } from '../http.js';
-import { authorizedFlat, chooseMembership, membershipContext, memberships, profile, residentDashboard, unreadCount, updateProfile, type Identity } from './service.js';
+import { chooseMembership, membershipContext, memberships, profile, unreadCount, updateProfile, type Identity } from './service.js';
 
 const text = z.string();
 const nullable = text.nullable();
@@ -14,13 +14,6 @@ const flat = z.object({ id: objectId, number: text, formattedNumber: text, floor
 const membership = z.object({ id: objectId, residentType, role: text, society, block, flat });
 const account = z.object({ id: objectId, fullName: nullable, mobileNumber: text, email: nullable, avatar: nullable, profileCompleted: z.boolean() });
 const nextAction = z.enum(['COMPLETE_PROFILE', 'DASHBOARD', 'SELECT_MEMBERSHIP', 'PENDING_APPROVAL', 'SELECT_SOCIETY']);
-const counts = z.object({ pendingVisitorCount: z.number(), pendingDeliveryCount: z.number(), unreadNoticeCount: z.number(),
-  activeMaintenanceRequestCount: z.number(), unreadNotificationCount: z.number() });
-const details = z.union([
-  z.object({ nextAction: z.literal('DASHBOARD'), resident: z.object({ id: objectId, fullName: text, avatar: nullable, type: residentType }),
-    society, block, flat, membershipId: objectId, memberships: z.array(membership), counts }),
-  z.object({ nextAction: nextAction.exclude(['DASHBOARD']), memberships: z.array(membership) }),
-]);
 const changes = z.strictObject({ fullName: z.string().trim().min(1).max(100).optional(), email: z.email().max(254).nullable().optional() })
   .refine(value => Object.keys(value).length > 0);
 
@@ -39,8 +32,6 @@ export function residentRoutes(auth: AuthService, connect: () => Promise<void>) 
         return { profile: profile(identity.user), membership: context.active ?? null, nextAction: context.nextAction };
       } },
     { method: 'get', path: '/residents/me/memberships', output: z.array(membership), run: (_, identity) => memberships(identity.claims.sub) },
-    { method: 'get', path: '/flats/:id', id: true, output: flat.extend({ society, block }), run: (req, identity) => authorizedFlat(identity, objectId.parse(req.params.id)) },
-    { method: 'get', path: '/dashboard/resident', output: details, run: (_, identity) => residentDashboard(identity) },
     { method: 'get', path: '/notifications/unread-count', output: z.object({ count: z.number() }), run: (_, identity) => unreadCount(identity) },
     ...(['societyId', 'membershipId'] as const).map(field => {
       const body = field === 'societyId' ? z.strictObject({ societyId: objectId }) : z.strictObject({ membershipId: objectId });

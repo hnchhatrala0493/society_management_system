@@ -286,7 +286,12 @@ function Booking({ source }: { source: Record<string, string> }) {
       <h1>See <em>MyEgate</em> in Action</h1><p>Experience how MyEgate aims to simplify society management, improve security and enhance the resident experience.</p>
     </div></section>
     <div className="container book-grid"><aside className="booking-benefits"><DevicePair /><h2>During the demo, you will see</h2>
-      <ul className="check-list">{benefits.map(item => <li key={item}><Check />{item}</li>)}</ul></aside>
+      <ul className="check-list">{benefits.map(item => <li key={item}><Check />{item}</li>)}</ul>
+      {config.earlyAccess !== false && <section className="early-access-note" aria-labelledby="early-access-title">
+        <h3 id="early-access-title"><Sparkles size={16} /> Early access programme</h3>
+        <p>Societies that book a demo now can join our early-access programme, with guided onboarding and priority input on upcoming features.</p>
+        <p className="form-note">We use your details only to arrange the demo. They are never shown publicly.</p>
+      </section>}</aside>
       {config.demoEnabled === false ? <div className="demo-form"><h2>Demo booking is temporarily unavailable</h2><Link className="btn secondary" to="/contact">Contact Us</Link></div> :
         <Suspense fallback={<div className="demo-form" role="status">Loading booking form…</div>}><DemoForm source={source} /></Suspense>}</div>
     <section className="container booking-audience"><h2>Built for Forward-Thinking Communities</h2>

@@ -1,8 +1,8 @@
 import { Types, type QueryFilter } from 'mongoose';
 import type { Env } from '../config/env';
-import { NOTIFICATION_TYPES, REALTIME_EVENTS, type ApprovalStatus, type VisitorCategory, type VisitStatus } from '../constants';
+import { categoryCode, INCIDENT_NOTIFY_ROLES, NOTIFICATION_TYPES, REALTIME_EVENTS, type ApprovalStatus, type LifecycleStatus, type VisitorCategory, type VisitStatus } from '../constants';
 import { Upload } from '../models/guard';
-import { Block, Flat, SocietyMembership, Visitor, type VisitorDoc } from '../models/shared';
+import { AdminGrant, AuditLog, Block, Flat, Gate, SecurityGuard, SocietyMembership, User, Visitor, type VisitorDoc } from '../models/shared';
 import { publish, rooms } from '../sockets/publisher';
 import { deterministicId } from '../utils/crypto';
 import { AppError, errors } from '../utils/http';
@@ -11,6 +11,7 @@ import { maskMobile, normalizeMobile } from '../utils/phone';
 import type { Assignment } from './assignment.service';
 import { audit } from './audit.service';
 import { notify } from './notification.service';
+import { filter as q } from '../utils/query';
 
 export type GuardContext = { userId: string; sessionId: string; assignment: Assignment };
 type Lean<T> = T & { _id: Types.ObjectId };
@@ -23,13 +24,30 @@ export type VisitorInput = {
 export type VisitorChanges = Partial<Pick<VisitorInput, 'name' | 'purpose' | 'mobileNumber' | 'countryCode' | 'visitorCount' | 'vehicleNumber' | 'vehicleType' | 'photoKey' | 'notes' | 'company'>>;
 export type VisitorListQuery = PageInput & {
   status?: string; approvalStatus?: ApprovalStatus; visitStatus?: VisitStatus; category?: string | string[]; flatId?: string;
-  search?: string; from?: Date; to?: Date; scope?: 'gate' | 'society';
+  search?: string; from?: Date; to?: Date; scope?: 'gate' | 'society'; lifecycleStatus?: LifecycleStatus;
 };
+/** Maps a v1 lifecycle filter onto the canonical/derived filters. */
+const lifecycleToQuery = (value?: LifecycleStatus): Partial<VisitorListQuery> => !value ? {}
+  : value === 'EXPIRED' ? { approvalStatus: 'EXPIRED' } : value === 'PENDING' ? { approvalStatus: 'PENDING' }
+    : value === 'APPROVED' ? { visitStatus: 'READY_FOR_CHECK_IN' } : { status: value };
 
 const MAX_APPROVAL_REQUESTS = 5;
 const RESEND_COOLDOWN_MS = 30_000;
 const TERMINAL = ['CHECKED_OUT', 'REJECTED', 'CANCELLED'];
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Case-insensitive category match: the Resident API stores e.g. "Service provider", this API "Service Provider". */
+export const categoryFilter = (category: string | string[]) => ({ $in: (Array.isArray(category) ? category : [category]).map(value => new RegExp('^' + escapeRegex(value) + '$', 'i')) });
+
+/** API v1 lifecycle status: the canonical status with time-based expiry applied. */
+export function lifecycleStatus(row: { status: string; approvalExpiresAt?: Date | null }, now = new Date()): LifecycleStatus {
+  if ((row.status === 'PENDING' || row.status === 'APPROVED') && (!row.approvalExpiresAt || row.approvalExpiresAt <= now)) return 'EXPIRED';
+  return row.status as LifecycleStatus;
+}
+const displayName = (fullName?: string | null) => {
+  const parts = (fullName ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'Resident';
+  return parts.length === 1 ? parts[0]! : parts[0] + ' ' + parts.at(-1)![0] + '.';
+};
 
 /** Derives the approval and visit statuses from the canonical shared status. */
 export function deriveStatuses(row: { status: string; approvalExpiresAt?: Date | null }, now = new Date()): { approvalStatus: ApprovalStatus; visitStatus: VisitStatus } {
@@ -80,12 +98,13 @@ export function visitorView(row: Lean<VisitorDoc>, flats: Map<string, { id: stri
   return {
     id: String(row._id), societyId: String(row.societyId), gateId: row.gateId ? String(row.gateId) : null,
     flat: flats.get(String(row.flatId)) ?? { id: String(row.flatId), label: 'Unknown flat', blockName: null },
-    flatId: String(row.flatId), name: row.fullName ?? '', category: row.category ?? 'Other', purpose: row.purpose ?? '',
+    flatId: String(row.flatId), name: row.fullName ?? '', category: row.category ?? 'Other', categoryCode: categoryCode(row.category), purpose: row.purpose ?? '',
     mobileNumber: options.fullMobile ? row.mobileNumber ?? null : maskMobile(row.mobileNumber),
     visitorCount: row.visitorCount ?? 1, vehicleNumber: row.vehicleNumber ?? null, vehicleType: row.vehicleType ?? null,
     company: row.company ?? null, deliveryCategory: row.deliveryCategory ?? null, serviceType: row.serviceType ?? null,
     photoKey: row.photoKey ?? null, notes: row.notes ?? null, source: row.source ?? 'GATE',
-    status: row.status, ...deriveStatuses(row, now),
+    status: row.status, lifecycleStatus: lifecycleStatus(row, now), ...deriveStatuses(row, now),
+    escalatedAt: row.escalatedAt ?? null, checkInGateId: row.checkInGateId ? String(row.checkInGateId) : null, checkOutGateId: row.checkOutGateId ? String(row.checkOutGateId) : null,
     approvalRequestedAt: row.approvalRequestedAt ?? null, approvalExpiresAt: row.approvalExpiresAt ?? null,
     approvalRequestCount: row.approvalRequestCount ?? 0, decidedAt: row.decidedAt ?? null,
     entryTime: row.checkedInAt ?? null, exitTime: row.checkedOutAt ?? null, cancelReason: row.cancelReason ?? null,
@@ -151,7 +170,7 @@ export class VisitorService {
 
   async verifyUpload(societyId: string, key: string | undefined, purposes: string[]) {
     if (!key) return;
-    if (!await Upload.exists({ societyId, storageKey: key, purpose: { $in: purposes } })) {
+    if (!await Upload.exists(q({ societyId, storageKey: key, purpose: { $in: purposes } }))) {
       throw errors.invalid('INVALID_UPLOAD', 'Attachment not found for this society');
     }
   }
@@ -175,7 +194,7 @@ export class VisitorService {
       ...(request ? { approvalRequestedAt: now, approvalRequestCount: 1 } : { approvalRequestCount: 0 }),
     };
     try {
-      await Visitor.create(record);
+      await Visitor.create(record as never);
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error;
       const existing = await Visitor.findOne({ _id: id, societyId }).lean<Lean<VisitorDoc>>();
@@ -201,16 +220,17 @@ export class VisitorService {
       type: delivery ? NOTIFICATION_TYPES.deliveryRequest : NOTIFICATION_TYPES.visitorApprovalRequest,
       title: delivery ? 'Delivery at the gate' : 'Visitor at the gate',
       message: `${row.fullName ?? 'A visitor'}${row.company ? ' (' + row.company + ')' : ''} is waiting for your approval.`,
-      resourceType: 'visitor', resourceId: String(row._id),
+      resourceType: 'Visitor', resourceId: String(row._id),
     });
   }
 
-  async list(ctx: GuardContext, query: VisitorListQuery) {
+  async list(ctx: GuardContext, input: VisitorListQuery) {
+    const query = { ...input, ...lifecycleToQuery(input.lifecycleStatus) };
     const now = new Date();
     const filter: QueryFilter<VisitorDoc> = {
       ...(query.scope === 'society' ? this.societyScope(ctx) : this.gateScope(ctx)),
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.category ? { category: Array.isArray(query.category) ? { $in: query.category } : query.category } : {}),
+      ...(query.status ? { status: query.status as never } : {}),
+      ...(query.category ? { category: categoryFilter(query.category) } : {}),
       ...(query.flatId ? { flatId: query.flatId } : {}),
       ...(query.from || query.to ? { createdAt: { ...(query.from ? { $gte: query.from } : {}), ...(query.to ? { $lt: query.to } : {}) } } : {}),
       ...derivedFilter(query, now),
@@ -234,8 +254,8 @@ export class VisitorService {
     const now = new Date();
     const filter: QueryFilter<VisitorDoc> = {
       ...this.gateScope(ctx),
-      $or: [{ status: { $in: TERMINAL } }, { status: { $in: ['PENDING', 'APPROVED'] }, approvalExpiresAt: { $lte: now } }],
-      ...(query.category ? { category: Array.isArray(query.category) ? { $in: query.category } : query.category } : {}),
+      $or: [{ status: { $in: TERMINAL as never } }, { status: { $in: ['PENDING', 'APPROVED'] }, approvalExpiresAt: { $lte: now } }],
+      ...(query.category ? { category: categoryFilter(query.category) } : {}),
       ...(query.flatId ? { flatId: query.flatId } : {}),
       ...(query.from || query.to ? { createdAt: { ...(query.from ? { $gte: query.from } : {}), ...(query.to ? { $lt: query.to } : {}) } } : {}),
     };
@@ -248,7 +268,7 @@ export class VisitorService {
 
   /** Detail is readable across the guard's society (visitors may exit via another gate). */
   async get(ctx: GuardContext, id: string, category?: string[]) {
-    const row = await Visitor.findOne({ _id: id, ...this.societyScope(ctx), ...(category ? { category: { $in: category } } : {}) }).lean<Lean<VisitorDoc>>();
+    const row = await Visitor.findOne({ _id: id, ...this.societyScope(ctx), ...(category ? { category: categoryFilter(category) } : {}) }).lean<Lean<VisitorDoc>>();
     if (!row) throw errors.notFound('Visitor');
     return view(row);
   }
@@ -282,7 +302,7 @@ export class VisitorService {
 
   async checkIn(ctx: GuardContext, id: string, category?: string[]) {
     const now = new Date();
-    const scope = { _id: id, ...this.gateScope(ctx), ...(category ? { category: { $in: category } } : {}) };
+    const scope = { _id: id, ...this.gateScope(ctx), ...(category ? { category: categoryFilter(category) } : {}) };
     // Atomic precondition: resident-approved, approval unexpired, at the guard's assigned gate.
     const row = await Visitor.findOneAndUpdate(
       { ...scope, status: 'APPROVED', decisionBy: { $type: 'objectId' }, approvalExpiresAt: { $gt: now } },
@@ -302,7 +322,7 @@ export class VisitorService {
 
   async checkOut(ctx: GuardContext, id: string, category?: string[]) {
     const now = new Date();
-    const scope = { _id: id, ...this.societyScope(ctx), ...(category ? { category: { $in: category } } : {}) };
+    const scope = { _id: id, ...this.societyScope(ctx), ...(category ? { category: categoryFilter(category) } : {}) };
     const row = await Visitor.findOneAndUpdate({ ...scope, status: 'CHECKED_IN' },
       { $set: { status: 'CHECKED_OUT', checkedOutAt: now, checkOutGateId: ctx.assignment.gateId, lastGateActorId: ctx.userId } },
       { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
@@ -369,4 +389,135 @@ export class VisitorService {
       decidedAt: row.decidedAt ?? null, decidedBy: row.decisionBy ? 'RESIDENT' : null, requestCount: row.approvalRequestCount ?? 0,
       canCheckIn: derived.visitStatus === 'READY_FOR_CHECK_IN' && String(row.gateId) === ctx.assignment.gateId };
   }
+
+  /** Society-wide lookup by name, mobile number, vehicle number or company (e.g. to find a visitor leaving by another gate). */
+  async search(ctx: GuardContext, query: PageInput & { q: string; status?: string }) {
+    const text = query.q.trim();
+    const pattern = new RegExp(escapeRegex(text), 'i');
+    const digits = text.replace(/\D/g, '');
+    const or: QueryFilter<VisitorDoc>[] = [{ fullName: pattern }, { vehicleNumber: new RegExp(escapeRegex(text.toUpperCase().replace(/\s+/g, ' '))) }, { company: pattern }];
+    if (digits.length >= 6) or.push({ mobileNumber: new RegExp(escapeRegex(digits) + '$') });
+    const filter: QueryFilter<VisitorDoc> = { ...this.societyScope(ctx), $or: or, ...(query.status ? { status: query.status as never } : {}) };
+    const [rows, total] = await Promise.all([
+      Visitor.find(filter).sort({ updatedAt: -1, _id: -1 }).skip(skip(query)).limit(query.limit).lean<Lean<VisitorDoc>[]>(),
+      Visitor.countDocuments(filter),
+    ]);
+    return pageResult(await views(rows), total, query);
+  }
+
+  /** Visits completed today (society timezone) that left through this gate, or a date range. */
+  async checkedOut(ctx: GuardContext, query: PageInput & { from?: Date; to?: Date }) {
+    const range = query.from || query.to ? { ...(query.from ? { $gte: query.from } : {}), ...(query.to ? { $lt: query.to } : {}) } : undefined;
+    const filter: QueryFilter<VisitorDoc> = { ...this.societyScope(ctx), status: 'CHECKED_OUT', ...(range ? { checkedOutAt: range } : {}) };
+    const [rows, total] = await Promise.all([
+      Visitor.find(filter).sort({ checkedOutAt: -1, _id: -1 }).skip(skip(query)).limit(query.limit).lean<Lean<VisitorDoc>[]>(),
+      Visitor.countDocuments(filter),
+    ]);
+    return pageResult(await views(rows), total, query);
+  }
+
+  /** Visitors inside longer than the overstay threshold (minutes; default OVERSTAY_MINUTES). */
+  async overstay(ctx: GuardContext, query: PageInput & { minutes?: number }) {
+    const minutes = query.minutes ?? this.env.OVERSTAY_MINUTES;
+    const cutoff = new Date(Date.now() - minutes * 60_000);
+    const filter: QueryFilter<VisitorDoc> = { ...this.societyScope(ctx), status: 'CHECKED_IN', checkedInAt: { $lte: cutoff } };
+    const [rows, total] = await Promise.all([
+      Visitor.find(filter).sort({ checkedInAt: 1, _id: 1 }).skip(skip(query)).limit(query.limit).lean<Lean<VisitorDoc>[]>(),
+      Visitor.countDocuments(filter),
+    ]);
+    const now = Date.now();
+    const items = (await views(rows)).map(visitor => ({ ...visitor,
+      insideMinutes: visitor.entryTime ? Math.floor((now - new Date(visitor.entryTime).getTime()) / 60_000) : null, overstayThresholdMinutes: minutes }));
+    return pageResult(items, total, query);
+  }
+
+  /** Complete activity history: lifecycle timestamps plus every audited action by guards and residents. */
+  async timeline(ctx: GuardContext, id: string) {
+    const row = await Visitor.findOne({ _id: id, ...this.societyScope(ctx) }).lean<Lean<VisitorDoc>>();
+    if (!row) throw errors.notFound('Visitor');
+    return buildTimeline(row);
+  }
+
+  /**
+   * Escalates an unanswered approval request to the society's admins, managers
+   * and security supervisors and reminds the flat. It never approves and never
+   * changes the visitor status; check-in still needs a resident decision.
+   */
+  async escalate(ctx: GuardContext, id: string, reason?: string) {
+    const now = new Date();
+    const existing = await Visitor.findOne({ _id: id, ...this.gateScope(ctx) }).lean<Lean<VisitorDoc>>();
+    if (!existing) throw errors.notFound('Visitor');
+    if (existing.status !== 'PENDING') throw errors.conflict('NOT_ESCALATABLE', 'Only visitors still waiting for a resident decision can be escalated');
+    const requestedAt = existing.approvalRequestedAt ?? existing.createdAt;
+    if (now.getTime() - requestedAt.getTime() < this.env.ESCALATION_AFTER_SECONDS * 1000) {
+      throw new AppError(429, 'ESCALATION_TOO_EARLY', `Give residents at least ${this.env.ESCALATION_AFTER_SECONDS} seconds before escalating`);
+    }
+    // One escalation per approval request window, claimed atomically.
+    const row = await Visitor.findOneAndUpdate({ _id: id, ...this.gateScope(ctx), status: 'PENDING',
+      $or: [{ escalatedAt: { $exists: false } }, { escalatedAt: { $lt: requestedAt } }] },
+    { $set: { escalatedAt: now }, $inc: { escalationCount: 1 } }, { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
+    if (!row) throw errors.conflict('ALREADY_ESCALATED', 'This request was already escalated. Resend the approval request first.');
+    const [admins, guard, residents] = await Promise.all([
+      AdminGrant.find({ societyId: ctx.assignment.societyId, status: 'APPROVED', role: { $in: INCIDENT_NOTIFY_ROLES }, revokedAt: { $exists: false } }).select('userId').lean(),
+      SecurityGuard.findById(ctx.assignment.guardId).select('supervisorUserId').lean(),
+      this.residentIds(ctx.assignment.societyId, row.flatId),
+    ]);
+    const result = await view(row);
+    const supervisors = [...admins.map(item => String(item.userId)), ...(guard?.supervisorUserId ? [String(guard.supervisorUserId)] : [])].filter(user => user !== ctx.userId);
+    await notify({ userIds: supervisors, societyId: ctx.assignment.societyId, app: 'resident', type: NOTIFICATION_TYPES.visitorEscalated,
+      title: 'Visitor approval needs attention', message: `${row.fullName ?? 'A visitor'} for ${result.flat.label} has been waiting at ${ctx.assignment.gateName} without a resident response.${reason ? ' Note: ' + reason : ''}`,
+      resourceType: 'Visitor', resourceId: id });
+    await notify({ userIds: residents, societyId: ctx.assignment.societyId, app: 'resident', type: NOTIFICATION_TYPES.visitorApprovalRequest,
+      title: 'Reminder: visitor waiting at the gate', message: `${row.fullName ?? 'A visitor'} is still waiting for your approval.`, resourceType: 'Visitor', resourceId: id });
+    await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.approval.escalated', resourceType: 'visitor', resourceId: id });
+    this.emit(ctx, REALTIME_EVENTS.visitorApprovalUpdated, { visitor: result });
+    return { visitor: result, notified: { supervisors: supervisors.length, residents: residents.length } };
+  }
+}
+
+const TIMELINE_ACTIONS: Record<string, string> = {
+  'guard.visitor.created': 'CREATED', 'guard.visitor.updated': 'DETAILS_UPDATED', 'guard.approval.requested': 'APPROVAL_REQUESTED',
+  'guard.approval.resent': 'APPROVAL_RESENT', 'guard.approval.escalated': 'ESCALATED', 'guard.approval.cancelled': 'CANCELLED',
+  'guard.visitor.cancelled': 'CANCELLED', 'guard.visitor.checked_in': 'CHECKED_IN', 'guard.visitor.checked_out': 'CHECKED_OUT',
+  'guard.pass.checked_in': 'CHECKED_IN', 'visitor.entry_requested': 'CREATED', 'visitor.approved': 'APPROVED', 'visitor.rejected': 'REJECTED',
+  'visitor.checked_in': 'CHECKED_IN', 'visitor.checked_out': 'CHECKED_OUT',
+};
+
+/**
+ * Builds the visit timeline from the canonical record and the shared audit log
+ * (written by this API and the Resident API). Usable by guards and, through
+ * the internal API, by the Society Admin portal.
+ */
+export async function buildTimeline(row: Lean<VisitorDoc>) {
+  const id = String(row._id);
+  const [logs, gates] = await Promise.all([
+    AuditLog.find({ resourceId: row._id, resourceType: { $in: ['visitor', 'Visitor'] } }).sort({ createdAt: 1 }).limit(200)
+      .lean<{ action: string; actorId: Types.ObjectId; actorRole?: string; createdAt: Date }[]>(),
+    Gate.find({ _id: { $in: [row.gateId, row.checkInGateId, row.checkOutGateId].filter(Boolean) } }).select('name').lean(),
+  ]);
+  const actorIds = [...new Set([...logs.map(item => String(item.actorId)), ...(row.decisionBy ? [String(row.decisionBy)] : [])])];
+  const users = actorIds.length ? await User.find({ _id: { $in: actorIds } }).select('fullName').lean() : [];
+  const nameOf = (userId?: Types.ObjectId | string | null) => userId ? displayName(users.find(user => String(user._id) === String(userId))?.fullName) : null;
+  const gateName = (gateId?: Types.ObjectId | null) => gateId ? gates.find(gate => gate._id.equals(gateId))?.name ?? null : null;
+  type Event = { type: string; at: Date; actor: { role: string; name: string | null } | null; gate: string | null; source: 'record' | 'audit' };
+  const events: Event[] = [];
+  const add = (type: string, at: Date | null | undefined, actor: Event['actor'], gate: string | null = null) => { if (at) events.push({ type, at, actor, gate, source: 'record' }); };
+  add('CREATED', row.createdAt, { role: 'SECURITY_GUARD', name: nameOf(row.createdBy) }, gateName(row.gateId));
+  if (row.source === 'PASS') add('PASS_REDEEMED', row.checkedInAt, { role: 'SECURITY_GUARD', name: nameOf(row.lastGateActorId) }, gateName(row.checkInGateId));
+  add(row.status === 'REJECTED' ? 'REJECTED' : 'APPROVED', row.source === 'PASS' ? null : row.decidedAt, { role: 'RESIDENT', name: nameOf(row.decisionBy) });
+  add('CHECKED_IN', row.checkedInAt, { role: 'SECURITY_GUARD', name: null }, gateName(row.checkInGateId));
+  add('CHECKED_OUT', row.checkedOutAt, { role: 'SECURITY_GUARD', name: null }, gateName(row.checkOutGateId));
+  add('CANCELLED', row.cancelledAt, { role: 'SECURITY_GUARD', name: null });
+  if (lifecycleStatus(row) === 'EXPIRED') add('EXPIRED', row.approvalExpiresAt, null);
+  for (const log of logs) {
+    const type = TIMELINE_ACTIONS[log.action];
+    if (!type) continue;
+    const role = log.actorRole ?? (type === 'APPROVED' || type === 'REJECTED' ? 'RESIDENT' : 'STAFF');
+    // Prefer the audited actor for events already present from the record.
+    const match = events.find(item => item.type === type && item.source === 'record' && Math.abs(item.at.getTime() - log.createdAt.getTime()) < 5_000);
+    if (match) { match.actor = { role, name: nameOf(log.actorId) }; continue; }
+    events.push({ type, at: log.createdAt, actor: { role, name: nameOf(log.actorId) }, gate: null, source: 'audit' });
+  }
+  events.sort((a, b) => a.at.getTime() - b.at.getTime());
+  return { visitorId: id, status: row.status, lifecycleStatus: lifecycleStatus(row), events: events.map(({ source: _source, ...rest }) => rest) };
 }

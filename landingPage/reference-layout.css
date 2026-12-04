@@ -160,3 +160,8 @@
 .brochure-receipt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem 1rem; text-align: start; }
 .brochure-receipt dd { margin: 0; overflow-wrap: anywhere; }
 .brochure-receipt dt { font-weight: 700; }
+
+.early-access-note { margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: #0b2545; color: #fff; }
+.early-access-note h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font-size: 1rem; color: #6deadd; }
+.early-access-note p { margin: 0 0 6px; font-size: .9rem; line-height: 1.5; }
+.early-access-note .form-note { color: #c7d6e6; font-size: .8rem; margin: 0; }

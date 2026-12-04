@@ -20,8 +20,10 @@ import type { Config } from '../../../backend/src/config';
 import { errorResponse, HttpError, respond, unauthorized } from '../../../backend/src/http';
 import { openApi } from '../../../backend/src/openapi';
 import { assignedSocieties, requireActiveSociety, requirePortal, requireSociety, selectedSociety, type Permission } from './access';
+import { adminActionRoutes } from './admin-actions';
 import { dashboardRoutes } from './dashboard.routes';
-import { registerDemoRoutes } from './demo-requests';
+import { demoOpenApi, registerDemoRoutes } from './demo-requests';
+import { createMailer, type loadEmailConfig, type Mailer } from './demo-email';
 import { registerSettingsRoutes } from './settings-routes';
 import { registerSocietyRoleRoutes } from './society-role-routes';
 import { platformSettings } from './settings-service';
@@ -67,7 +69,8 @@ type Route = {
   run: (request: Request, response: Response) => unknown;
 };
 
-export function createApp(config: Config & { devLogin?: DevLoginConfig; platformAdminIds?: string; demoOrigin?: string }, redis: Redis, provider: OtpProvider, logger = pino(), invitationProvider?: InvitationProvider) {
+export function createApp(config: Config & { devLogin?: DevLoginConfig; platformAdminIds?: string; demoOrigin?: string;
+  email?: ReturnType<typeof loadEmailConfig>; mailer?: Mailer }, redis: Redis, provider: OtpProvider, logger = pino(), invitationProvider?: InvitationProvider) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.TRUST_PROXY_HOPS || false);
@@ -311,9 +314,11 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   };
   registerSettingsRoutes(app, platformSettings, actorFor, config.CORS_ORIGINS, ip => challenges.limit('branding-upload', ip, 15, 3600));
   registerSocietyRoleRoutes(app, actorFor, config.CORS_ORIGINS);
-  registerDemoRoutes(app, actorFor, ip => challenges.limit('demo-lead', ip, 8, 3600), () => platformSettings.demoPolicy());
+  const emailConfig = config.email ?? { provider: 'none' as const, settings: { team: [], requester: false } };
+  registerDemoRoutes(app, actorFor, ip => challenges.limit('demo-lead', ip, 8, 3600), () => platformSettings.demoPolicy(),
+    { mailer: config.mailer ?? createMailer(emailConfig, logger), settings: emailConfig.settings, logger });
   routes.push(...dashboardRoutes(operationalIdentity), searchRoute(operationalIdentity), ...setupRoutes(actorFor, context, invitationProvider),
-    ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity));
+    ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity), ...adminActionRoutes(operationalIdentity));
 
   for (const route of routes) app[route.method]('/api/v1' + route.path, async (req, res) => {
     if (route.method !== 'get' && (!config.CORS_ORIGINS.includes(req.get('origin') ?? '') || req.get('X-MyEgate-Portal') !== '1')) {
@@ -349,6 +354,10 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
       Object.assign(operation, { parameters: [...existing, { name: 'X-MyEgate-Portal', in: 'header', required: true, schema: { const: '1' } }] });
     }
   }
+  const demoSpec = demoOpenApi();
+  Object.assign(spec.paths, demoSpec.paths);
+  const components = spec.components as { schemas?: object };
+  components.schemas = { ...components.schemas, ...demoSpec.schemas };
   app.get('/api/openapi.json', (_, res) => res.json(spec));
   app.use('/api/docs', helmet({ contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "'unsafe-inline'"] } } }), swagger.serve, swagger.setup(spec));
   app.get('/api/v1/health', (_, res) => respond(res, { status: 'ok', environment: config.NODE_ENV }, 200, 'MyEgate API is running'));

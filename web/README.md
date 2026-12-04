@@ -63,6 +63,47 @@ All application files under `web/src/`, `web/backend/src/`, `web/backend/tests/`
 - Dashboard and inbox endpoints in `backend/src/dashboard.{routes,service,models}.ts`. The three new collections support real event, booking and vehicle reads. The existing shared models supply resident occupancy, visitor, maintenance, notice, delivery and notification records.
 - The 1440px dashboard preview and browser checks used a local in-memory fixture. The smoke passed sign-in, the 30-day range control, inbox read state, society switching, tablet navigation, mobile-width layout, session restoration and logout. The MongoDB tests ran separately against disposable services. The approval reviewer blocked a combined browser-and-database cleanup command because it could not verify the cleanup target.
 
+### Dashboard quick actions
+
+The dashboard shows only the quick actions the signed-in role holds the write permission for. Each action opens a form that writes to the shared collections the resident app and guard app already read.
+
+| Action | Endpoint | Permission | Default roles |
+| --- | --- | --- | --- |
+| Add Resident | `POST /api/v1/admin/residents` | `residents:create` | Society Admin, Society Manager |
+| Invite Visitor | `POST /api/v1/admin/visitors/invitations` | `visitors:create` | Society Admin, Society Manager, Security Supervisor |
+| Log Delivery | `POST /api/v1/admin/deliveries` | `deliveries:create` | Society Admin, Society Manager, Security Supervisor |
+| Create Notice | `POST /api/v1/admin/notices` | `notices:create` | Society Admin, Society Manager, Committee Member |
+| Raise Maintenance Request | `POST /api/v1/admin/maintenance/requests` | `maintenance:create` | Society Admin, Society Manager, Facility Manager |
+| Book Amenity | `POST /api/v1/admin/bookings` | `amenities:book` | Society Admin, Society Manager |
+
+**Shared rules.** Every action follows these rules:
+- The society comes from the session. A `societyId` in the request body is rejected.
+- Every flat, gate, amenity and resident referenced must belong to that society.
+- Repeating a request with the same `submissionId` returns the first record instead of creating another.
+- Each action writes an `auditlogs` entry with the actor's real role.
+- Turning off a module also removes its write action.
+
+The forms use lookup endpoints that return no contact details: `GET /admin/lookups/flats`, `/admin/flats/:id/members`, `/admin/gates` and `/admin/amenities`.
+
+**What each action does:**
+- **Add Resident** creates a membership and, when needed, an account with no password.
+  - The resident gets access only after verifying their own mobile number by OTP in the app.
+  - If an account already exists for that number, its name and email are left unchanged.
+  - A Society Admin's record is approved immediately. Other roles create a pending record for approval.
+- **Invite Visitor** stores a pre-approved visit for the selected gate that is valid for the whole visit day. This matches the check-in rule of both guard services.
+- **Log Delivery** and **Invite Visitor** also send a notification to the flat's approved residents.
+- **Create Notice** publishes immediately. The shared `Notice` model gained optional `body` and `createdBy` fields. This change is backward compatible and needs no backfill.
+
+**Permission rollout:**
+- At startup, the registry seed grants the six new permissions once to:
+  - the built-in role templates
+  - each society's baseline roles, if those roles were never customised
+- A Super Admin's later removal of a permission is never undone by a restart.
+- Societies with a saved role revision keep their saved permissions until a Super Admin enables the new actions in Roles and Permissions.
+- The role editor now requires a module's view permission before granting any other action in that module.
+
+**Dashboard analytics.** The dashboard also shows resident growth, delivery trend and maintenance status charts, each gated by its module's read permission. A trend shows a percentage only when the previous period has data.
+
 ### Remaining phases
 
 Society setup, resident writes and approval actions, visitor and delivery lifecycle operations, assignments, billing, exports, audit log storage, and Socket.IO synchronization remain scheduled for later phases. The dashboard links open the read workspaces available today. Live SMS acceptance and production deployment require the configured infrastructure. The brief was available as text and the reference image was absent, so the design uses the supplied tokens and existing MyEgate artwork.

@@ -1,5 +1,6 @@
 import { loadConfig } from '../../../backend/src/config';
 import { devPortalAccounts } from './dev-accounts';
+import { EmailConfigurationError, loadEmailConfig } from './demo-email';
 
 export class PortalConfigurationError extends Error {}
 export type DevLoginConfig = { otp: string; mobiles: ReadonlySet<string> };
@@ -38,11 +39,23 @@ export function loadPortalConfig(env: NodeJS.ProcessEnv) {
       !(demoOrigin.startsWith('https://') || (config.NODE_ENV === 'development' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(demoOrigin))))) {
       throw new PortalConfigurationError('DEMO_LANDING_ORIGIN must be the exact HTTPS landing origin');
     }
-    return { ...config, devLogin, platformAdminIds, invitationTemplateId, demoOrigin };
+    let email: ReturnType<typeof loadEmailConfig>;
+    try { email = loadEmailConfig(env); }
+    catch (error) {
+      if (error instanceof EmailConfigurationError) throw new PortalConfigurationError(error.message);
+      throw error;
+    }
+    if (config.NODE_ENV === 'production' && email.provider === 'log') throw new PortalConfigurationError('EMAIL_PROVIDER=log is for development only');
+    return { ...config, devLogin, platformAdminIds, invitationTemplateId, demoOrigin, email };
   } catch (error) {
     if (error instanceof PortalConfigurationError) throw error;
-    const message = error instanceof Error && error.message.startsWith('Invalid environment settings:')
+    let message = error instanceof Error && error.message.startsWith('Invalid environment settings:')
       ? error.message : 'Invalid portal configuration';
+    if (env.OTP_PROVIDER === 'fast2sms' && /FAST2SMS_(SENDER|MESSAGE)_ID/.test(message)) {
+      // The portal sends OTPs over the Fast2SMS DLT route (FAST2SMS_ROUTE defaults to dlt above), which needs both IDs.
+      message += '. Admin Portal OTP over Fast2SMS uses the DLT route: set FAST2SMS_SENDER_ID and FAST2SMS_MESSAGE_ID from Fast2SMS DLT Manager.' +
+        ' For local development, use OTP_PROVIDER=mock with ENABLE_DEV_LOGIN=true against loopback MongoDB and Redis (.env.development.local).';
+    }
     throw new PortalConfigurationError(message);
   }
 }

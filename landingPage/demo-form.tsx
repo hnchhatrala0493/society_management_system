@@ -78,6 +78,7 @@ export default function DemoForm({ source }: { source: Record<string, string> })
           preferredTime: preferredTime || undefined, submissionId: submission.current, source }),
       });
       const result = await response.json();
+      if (response.status === 429) throw new Error('Too many requests from this network. Please wait a little while and try again.');
       if (!response.ok || typeof result.data?.referenceNumber !== 'string') throw new Error(result.message || 'Your demo request could not be saved.');
       setReference(result.data.referenceNumber);
       track('demo_submitted');
@@ -91,6 +92,7 @@ export default function DemoForm({ source }: { source: Record<string, string> })
     if (invalid >= 0) go(invalid);
   });
   if (reference) return <div className="demo-form success" role="status"><CircleCheck size={40} /><h2>Demo request received</h2>
+    <p>Thank you. Our team will contact you to confirm a demo time. If email confirmations are enabled, you will also receive one shortly.</p>
     <p>Save your request reference for follow-up.</p><strong>{reference}</strong><Link className="btn secondary" to="/">Back to home</Link></div>;
   return <form className="demo-form" noValidate onSubmit={event => {
     if (step === steps.length - 1) void submit(event);
