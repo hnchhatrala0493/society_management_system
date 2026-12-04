@@ -67,6 +67,12 @@ describe('Visitor creation', () => {
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('MODULE_DISABLED');
   });
+
+  test('works for a society whose module switches were never set (created in the admin portal)', async () => {
+    const unset = await createSociety({ modules: {} });
+    const unsetAuth = (await login(ctx.api, unset.mobile)).auth;
+    expect((await ctx.api().post('/api/guard/visitors').set(unsetAuth).send(visitorBody(unset.flats[0]!._id))).status).toBe(201);
+  });
 });
 
 describe('Resident approval and check-in', () => {

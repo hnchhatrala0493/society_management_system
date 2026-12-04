@@ -13,13 +13,17 @@ export type Assignment = {
 const MODULES = ['visitors', 'deliveries', 'parking', 'dailyHelp', 'security', 'notices'] as const;
 
 /**
- * `visitors` must be explicitly enabled because resident approval in the
- * Resident API requires moduleConfig.visitors === true. Other modules follow
- * the Admin Portal rule: enabled unless explicitly set to false.
+ * A module is enabled unless the society explicitly sets it to false. This is
+ * the rule of the canonical resident decision endpoint
+ * (backend/src/visitors/common.ts requireVisitorsModule) and of the Admin
+ * Portal, so a society created in the portal works at the gate and for
+ * resident approval alike. (The older backend/src/guard/visitors.ts
+ * residentScope requires visitors === true; it is a superseded path that
+ * the Resident App does not call.)
  */
 export function enabledModules(moduleConfig: Record<string, unknown> | null | undefined) {
   const config = moduleConfig ?? {};
-  return MODULES.filter(key => key === 'visitors' ? config[key] === true : config[key] !== false);
+  return MODULES.filter(key => config[key] !== false);
 }
 
 export class AssignmentService {

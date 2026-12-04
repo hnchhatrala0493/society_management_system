@@ -12,6 +12,20 @@ export const apiConfigured = Boolean(base && /^https?:\/\/[^\s/]+(?:\/[^\s]*)?\/
 /** Origin used for the Socket.IO connection (same host as the REST API). */
 export const realtimeOrigin = apiConfigured ? base!.replace(/\/api$/, '') : '';
 const REQUEST_TIMEOUT_MS = 15000;
+/** Every call goes to Guard API v1 (/api/v1/guard/...). The server keeps /api/guard as a compatibility alias. */
+const versioned = (path: string) => path.startsWith('/guard/') ? '/v1' + path : path;
+/** Codes after which this device must forget the session and any cached gate data. */
+const DEVICE_LOCKOUT_CODES = new Set(['DEVICE_REVOKED']);
+let notice: string | null = null;
+const noticeListeners = new Set<() => void>();
+/** A one-off message for the sign-in screen (e.g. the society admin removed this device). */
+export function useSessionNotice() {
+  return useSyncExternalStore(fn => { noticeListeners.add(fn); return () => noticeListeners.delete(fn); }, () => notice, () => null);
+}
+export function clearSessionNotice() { notice = null; noticeListeners.forEach(fn => fn()); }
+const cacheWipers = new Set<() => Promise<void> | void>();
+/** Lets features that cache gate data on the device register a wipe for device revocation. */
+export function onDeviceWipe(wipe: () => Promise<void> | void) { cacheWipers.add(wipe); return () => { cacheWipers.delete(wipe); }; }
 const key = 'myegate-guard-session';
 let session: Tokens | null = null;
 let revision = 0;
@@ -58,7 +72,7 @@ export async function publicRequest<T>(path: string, options: RequestInit = {}):
   let timedOut = false;
   const timeout = setTimeout(() => { timedOut = true; cancel(); }, REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(base + path, { ...options, signal: controller.signal,
+    const response = await fetch(base + versioned(path), { ...options, signal: controller.signal,
       headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
     const result = await response.json().catch(error => {
       if (controller.signal.aborted) throw error;
@@ -72,6 +86,8 @@ export async function publicRequest<T>(path: string, options: RequestInit = {}):
         ? 'MyEgate sign-in is unavailable because the server configuration needs attention.'
         : code === 'NOT_READY' || code === 'INITIALIZATION_FAILED'
           ? 'The MyEgate service is temporarily unavailable. Try again later.'
+          : code === 'DEVICE_REVOKED'
+            ? 'This device was removed by your society admin. Contact your supervisor to sign in again.'
           : typeof result?.message === 'string' && result.message ? result.message : 'Request failed.';
       throw new ApiError(response.status, message, code);
     }
@@ -96,7 +112,8 @@ function rotate(current: Tokens, generation: number) {
         publish(value);
         return value;
       }).catch(async error => {
-        if (generation === revision && error instanceof ApiError && error.status === 401) await replace(null);
+        if (generation === revision && error instanceof ApiError && error.code && DEVICE_LOCKOUT_CODES.has(error.code)) await wipeDevice(error.message);
+        else if (generation === revision && error instanceof ApiError && error.status === 401) await replace(null);
         throw error;
       }).finally(() => { if (refresh === work) refresh = undefined; });
     refresh = work;
@@ -122,6 +139,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
   };
   try { return await request(current); }
   catch (error) {
+    if (error instanceof ApiError && error.code && DEVICE_LOCKOUT_CODES.has(error.code) && generation === revision) {
+      await wipeDevice(error.message);
+      throw error;
+    }
     if (!(error instanceof ApiError) || error.status !== 401 || options.signal?.aborted || generation !== revision || !session) throw error;
     const next = session.accessToken !== current.accessToken ? session : await rotate(current, generation);
     return request(next);
@@ -178,6 +199,24 @@ export async function endSession() {
     }
   }
   await cleared;
+}
+
+/**
+ * The society admin revoked this device: drop the tokens without calling logout (the server already
+ * ended every session of the device), wipe cached gate data and tell the sign-in screen why.
+ */
+async function wipeDevice(message: string) {
+  restore = undefined;
+  await replace(null);
+  await Promise.all([...cacheWipers].map(wipe => Promise.resolve(wipe()).catch(() => {})));
+  notice = message;
+  noticeListeners.forEach(fn => fn());
+}
+
+export type AppStatus = { currentVersion: string | null; minimumVersion: string; latestVersion: string; updateRequired: boolean; updateAvailable: boolean; maintenanceMode: boolean };
+/** Public check before sign-in and on resume: forced update and maintenance mode. */
+export function checkAppStatus(currentVersion: string) {
+  return publicRequest<AppStatus>('/guard/app/version?current=' + encodeURIComponent(currentVersion));
 }
 
 /** Current access token, for the authenticated real-time channel. */

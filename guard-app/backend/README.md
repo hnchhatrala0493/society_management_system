@@ -5,7 +5,7 @@ The backend for the MyEgate Guard App. It is built with Express 5, TypeScript, M
 It shares the MyEgate MongoDB database with the Resident API (`../../backend`) and the Society Admin backend (`../../web/backend`). There is one source of truth for every shared record:
 
 - **Shared collections, used as they are:** `users`, `sessions`, `societies`, `blocks`, `flats`, `societymemberships`, `notifications`, `visitors`, `deliveries`, `securityguards`, `gates`, `guardshifts`, `guardattendances`, `domesticstaff`, `staffattendances`, `visitorinvitations`, `visitorpasses`, `securityincidents` and `auditlogs`.
-- **Guard-owned collections:** `guardotpchallenges`, `guardratelimits`, `devicetokens`, `guardpreferences`, `shifthandovers`, `syncrecords`, `vehiclevisits` and `guarduploads`.
+- **Guard-owned collections:** `guardotpchallenges`, `guardratelimits`, `devicetokens`, `guardpreferences`, `shifthandovers`, `syncrecords`, `vehiclevisits`, `guarduploads` and `guarddevices`.
 
 The API only adds optional fields and indexes to the shared collections. Every index it adds is named with a `guard_` prefix. It never drops anything.
 
@@ -16,8 +16,11 @@ cd guard-app/backend
 npm install
 cp .env.example .env      # then fill in MONGODB_URI and the four secrets
 npm run dev               # http://localhost:5002
-npm run seed:dev          # optional: demo society GUARDDEMO, guard +919876500001, a QR pass token
+npm run seed:dev          # optional: small society GUARDDEMO, guard +919876500001, a QR pass token
+npm run seed:demo         # full demo: Green Valley Residency (60 flats) + Silver Oak Heights; needs a *demo* database
 ```
+
+See [docs/DEMO_SETUP_GUIDE.md](docs/DEMO_SETUP_GUIDE.md) for the demo accounts and the allowlisted demo OTP.
 
 **Secrets:** generate each of the four secrets separately, for example with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. The four values must differ. `.env` is git-ignored.
 
@@ -29,10 +32,11 @@ npm run seed:dev          # optional: demo society GUARDDEMO, guard +91987650000
 
 | URL | Purpose |
 | --- | --- |
-| `GET /api/health` | Liveness check. It does not touch the database. |
-| `GET /api/ready` | Readiness check. It pings MongoDB and returns 503 when the database is down. |
+| `GET /api/health`, `GET /api/v1/guard/health` | Liveness check. It does not touch the database. |
+| `GET /api/ready`, `GET /api/v1/guard/ready` | Readiness check. It pings MongoDB and returns 503 when the database is down. |
 | `/api-docs` and `/api-docs.json` | Swagger UI and the OpenAPI 3.1 document. In production they are disabled unless `API_DOCS_ENABLED=true`, and then they need Basic auth with `API_DOCS_USER` and `API_DOCS_PASSWORD`. |
-| `/api/guard/*` | The guard endpoints. The full list is in Swagger. |
+| `/api/v1/guard/*` | The guard endpoints (API v1). Full list: [docs/GUARD_API_LIST.md](docs/GUARD_API_LIST.md) and Swagger. |
+| `/api/guard/*` | The same router, kept as a compatibility alias for app builds released before v1. |
 | `/socket.io` | Real-time events. |
 
 ## Connecting the Guard App
@@ -54,6 +58,9 @@ A physical phone cannot reach `localhost`. Add the app's web origin to `CORS_ORI
 | `npm test` | Jest and Supertest against an in-memory MongoDB (mongodb-memory-server). Tests never use a real database. The first run downloads a MongoDB binary. |
 | `npm run lint` | ESLint. |
 | `npm run typecheck` | Type-checks `src` and `tests`. |
+| `npm run test:e2e` | Builds, then runs the cross-service E2E against the real central backend (needs `TEST_MONGODB_URI` replica set and `TEST_REDIS_URL`; skipped otherwise). |
+| `npm run seed:demo`, `npm run demo:reset` | Idempotent demo data; reset removes only the demo societies. Both refuse production and non-demo databases. |
+| `npm run docs:api` | Regenerates `docs/GUARD_API_LIST.md` from the route table. |
 
 ## Response format
 
@@ -89,6 +96,24 @@ Lists return `{ items, pagination: { page, limit, total, totalPages, hasNextPage
 
 ## Deployment notes
 
-- **Real-time and background jobs:** Socket.IO and the background jobs need a long-running Node process, such as a VM, a container, Render or Railway. On Vercel or other serverless hosts, set `REALTIME_PROVIDER=none` and `JOBS_ENABLED=0`, and run the jobs elsewhere. The jobs are the resident-decision watcher and shift reminders. The app polls when the socket is unavailable.
-- **Multiple instances:** set `REDIS_URL` so rate limits are shared across instances. Without it, rate limits are stored in MongoDB. Socket fan-out across instances additionally needs a Socket.IO adapter, which is not included.
+- **Real-time and background jobs:** Socket.IO and the background jobs need a long-running Node process, such as a VM, a container, Render or Railway. On Vercel or other serverless hosts, set `REALTIME_PROVIDER=none` and `JOBS_ENABLED=0`, and run the jobs elsewhere. The jobs are the resident-decision watcher, request expiry, push retries, shift reminders and upload retention. The app polls when the socket is unavailable.
+- **Multiple instances:** set `REDIS_URL`. Rate limits are then shared and Socket.IO events fan out across instances through `@socket.io/redis-adapter`. Without it, rate limits are stored in MongoDB and each instance reaches only its own sockets (clients recover with `GET /sync/changes`).
+- **Container:** `Dockerfile` (non-root, healthcheck on `/api/v1/guard/health`). See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
 - **Production requirements:** a real SMS provider (`fast2sms` or `msg91`), S3 storage, HTTPS `CORS_ORIGINS`, and `TRUST_PROXY_HOPS` set to match your load balancer.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [GUARD_API_LIST.md](docs/GUARD_API_LIST.md) | Generated inventory of all routes: request, response, auth, permissions, collections, implementation and test status |
+| [GUARD_DATABASE_SCHEMA.md](docs/GUARD_DATABASE_SCHEMA.md) | Shared and guard-owned collections, added fields and indexes, retention |
+| [GUARD_AUTHENTICATION_FLOW.md](docs/GUARD_AUTHENTICATION_FLOW.md) | OTP, tokens, sessions, device binding and revocation, demo OTP |
+| [VISITOR_APPROVAL_WORKFLOW.md](docs/VISITOR_APPROVAL_WORKFLOW.md) | The single visitor state machine and who owns each transition |
+| [GUARD_APP_INTEGRATION.md](docs/GUARD_APP_INTEGRATION.md) | App configuration, client behaviour, screen-to-endpoint map |
+| [SOCKET_EVENTS.md](docs/SOCKET_EVENTS.md) | Rooms, events, payloads and recovery |
+| [ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md) | Every setting and the production checks |
+| [DEMO_SETUP_GUIDE.md](docs/DEMO_SETUP_GUIDE.md) | Demo data, accounts and script |
+| [API_TEST_REPORT.md](docs/API_TEST_REPORT.md) | Executed test results and what is not covered |
+| [SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) | Controls, issues fixed, residual risks |
+| [DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Container, checklist, rollout and rollback |
+| [GUARD_BACKEND_STATUS.md](docs/GUARD_BACKEND_STATUS.md) | Readiness by area and open items |

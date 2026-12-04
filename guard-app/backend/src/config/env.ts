@@ -15,7 +15,7 @@ const flag = (fallback: '0' | '1') => z.enum(['0', '1', 'true', 'false']).defaul
 const optionalText = z.string().trim().optional().transform(value => value || undefined);
 const secret = z.string().min(32, 'Use at least 32 characters');
 
-const schema = z.object({
+const baseSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().trim().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(5002),
@@ -81,7 +81,8 @@ const schema = z.object({
   API_DOCS_USER: z.string().trim().default('docs'),
   API_DOCS_PASSWORD: optionalText,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-}).superRefine((value, ctx) => {
+});
+const schema = baseSchema.superRefine((value, ctx) => {
   const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
   const production = value.NODE_ENV === 'production';
   if (new Set([value.JWT_ACCESS_SECRET, value.JWT_REFRESH_SECRET, value.AUTH_HASH_SECRET, value.OTP_HMAC_SECRET]).size !== 4) {
@@ -107,6 +108,8 @@ const schema = z.object({
 });
 
 export type Env = z.output<typeof schema>;
+/** Names of every validated setting (used to keep .env.example complete). */
+export const envSchemaKeys = Object.keys(baseSchema.shape);
 
 export class ConfigurationError extends Error {
   constructor(readonly settings: { name: string; reason: string }[]) {

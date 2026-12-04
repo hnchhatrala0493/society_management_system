@@ -1,9 +1,10 @@
 import { Types } from 'mongoose';
-import { GUARD_ROLE, INCIDENT_NOTIFY_ROLES, NOTIFICATION_TYPES } from '../constants';
+import { GUARD_ROLE, INCIDENT_NOTIFY_ROLES, NOTIFICATION_TYPES, REALTIME_EVENTS } from '../constants';
 import { AdminGrant, SecurityGuard, SecurityIncident } from '../models/shared';
 import { deterministicId } from '../utils/crypto';
 import { errors } from '../utils/http';
 import { pageResult, skip, type PageInput } from '../utils/pagination';
+import { publish, rooms } from '../sockets/publisher';
 import { audit } from './audit.service';
 import { notify } from './notification.service';
 import type { GuardContext, VisitorService } from './visitor.service';
@@ -49,6 +50,8 @@ export class IncidentService {
     await notify({ userIds: recipients, societyId, app: 'resident', type: NOTIFICATION_TYPES.incidentReported,
       title: `${input.priority} priority security incident`, message: `${row.title} — reported at ${ctx.assignment.gateName}.`, resourceType: 'incident', resourceId: String(id) });
     await audit({ actorId: ctx.userId, societyId, action: 'guard.incident.reported', resourceType: 'security_incident', resourceId: id });
+    // Other guards of the society see it without polling; the payload carries no reporter-specific fields.
+    publish([rooms.society(societyId)], REALTIME_EVENTS.incidentUpdated, { incidentId: String(id), status: row.status, severity: row.severity, change: 'CREATED' });
     return { incident: view(row, ctx.userId), duplicate: false };
   }
 
@@ -77,6 +80,7 @@ export class IncidentService {
       throw errors.conflict('COMMENT_LIMIT', 'Comment limit reached for this incident');
     }
     await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.incident.commented', resourceType: 'security_incident', resourceId: id });
+    publish([rooms.society(ctx.assignment.societyId)], REALTIME_EVENTS.incidentUpdated, { incidentId: id, status: row.status, severity: row.severity, change: 'UPDATE_ADDED' });
     return view(row, ctx.userId);
   }
 }
