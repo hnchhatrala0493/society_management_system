@@ -9,7 +9,7 @@ import mongoose, { Types } from 'mongoose';
 import { loadEnv } from '../config/env';
 import { ensureIndexes, mongoClientOptions } from '../config/database';
 import {
-  Block, DomesticStaff, Flat, Gate, GuardShift, SecurityGuard, Society, SocietyMembership, User, Vehicle, VisitorInvitation, VisitorPass,
+  Block, DomesticStaff, Flat, Gate, GuardAssignment, GuardShift, SecurityGuard, Society, SocietyMembership, User, Vehicle, VisitorInvitation, VisitorPass,
 } from '../models/shared';
 import { randomToken, sha256 } from '../utils/crypto';
 
@@ -33,6 +33,8 @@ async function main() {
   const guard = await SecurityGuard.findOneAndUpdate({ societyId, userId: user!._id }, { $set: { status: 'ACTIVE', agencyName: 'Demo Security Agency' } },
     { upsert: true, returnDocument: 'after' });
   const now = new Date();
+  await GuardAssignment.updateOne({ societyId, guardId: guard!._id, source: 'ADMIN' }, { $setOnInsert: { societyId, guardId: guard!._id, userId: user!._id,
+    authorizedGateIds: [gate!._id], primaryGateId: gate!._id, assignmentType: 'PERMANENT', effectiveFrom: now, status: 'ACTIVE', source: 'ADMIN' } }, { upsert: true });
   await GuardShift.updateOne({ societyId, guardId: guard!._id, startsAt: { $lte: now }, endsAt: { $gt: now }, status: 'SCHEDULED' },
     { $setOnInsert: { societyId, guardId: guard!._id, gateId: gate!._id, startsAt: new Date(now.getTime() - 3_600_000), endsAt: new Date(now.getTime() + 11 * 3_600_000), status: 'SCHEDULED', name: 'Day shift' } },
     { upsert: true });

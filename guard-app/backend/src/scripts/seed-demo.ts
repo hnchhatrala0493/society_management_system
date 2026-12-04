@@ -22,7 +22,7 @@ import {
   DeviceToken, GuardDevice, GuardPreference, OtpChallenge, ShiftHandover, SyncRecord, Upload, VehicleVisit,
 } from '../models/guard';
 import {
-  AdminGrant, AuditLog, Block, DomesticStaff, Flat, Floor, Gate, GuardAttendance, GuardShift, Notification, Parcel, SecurityGuard, SecurityIncident,
+  AdminGrant, AuditLog, Block, DomesticStaff, Flat, Floor, Gate, GuardAssignment, GuardAttendance, GuardShift, Notification, Parcel, SecurityGuard, SecurityIncident,
   Session, Society, SocietyMembership, SocietySettings, StaffAttendance, User, Vehicle, Visitor, VisitorInvitation, VisitorPass,
 } from '../models/shared';
 import { sha256 } from '../utils/crypto';
@@ -132,6 +132,9 @@ async function seedGreenValley(now: number) {
     const guardId = await upsert(SecurityGuard, `guard:${code}:${spec.key}`, { societyId, userId, status: 'ACTIVE', agencyName: 'Shield Demo Security',
       supervisorUserId: adminId, employeeCode: 'GVR-' + spec.key.toUpperCase() });
     guards[spec.key] = { guardId, userId };
+    // Independent assignment: each guard is authorized for both gates, primary = their usual gate.
+    const assignmentId = await upsert(GuardAssignment, `assignment:${code}:${spec.key}`, { societyId, guardId, userId, authorizedGateIds: [mainGate, serviceGate],
+      primaryGateId: spec.gate, assignmentType: 'PERMANENT', effectiveFrom: new Date(now - 30 * 24 * HOUR), status: 'ACTIVE', assignedBy: adminId, source: 'ADMIN' });
     // Shifts for yesterday, today and tomorrow (IST): day 06:00-18:00, night 18:00-06:00.
     for (const dayOffset of [-1, 0, 1]) {
       const midnight = istMidnight(now).getTime() + dayOffset * 24 * HOUR;
@@ -139,7 +142,8 @@ async function seedGreenValley(now: number) {
       const endsAt = new Date(startsAt.getTime() + 12 * HOUR);
       const dayKey = new Date(midnight + IST_OFFSET).toISOString().slice(0, 10);
       await upsert(GuardShift, `shift:${code}:${spec.key}:${dayKey}`, { societyId, guardId, gateId: spec.gate, startsAt, endsAt,
-        status: endsAt.getTime() < now ? 'COMPLETED' : 'SCHEDULED', name: spec.night ? 'Night shift' : 'Day shift' });
+        status: endsAt.getTime() < now ? 'COMPLETED' : 'SCHEDULED', name: spec.night ? 'Night shift' : 'Day shift', assignmentId,
+        shiftType: spec.night ? 'NIGHT' : 'MORNING', createdBy: adminId });
     }
   }
   const inactiveUser = await user('gvr-guard-inactive', DEMO_NUMBERS.guards.inactive, 'Former Guard');
@@ -239,6 +243,8 @@ async function seedSilverOak(now: number) {
     status: 'APPROVED', approvedAt: new Date(now - 10 * 24 * HOUR) });
   const guardUser = await user('soh-guard', DEMO_NUMBERS.secondGuard, 'Ganesh Pawar');
   const guardId = await upsert(SecurityGuard, `guard:${code}:0`, { societyId, userId: guardUser, status: 'ACTIVE', agencyName: 'Shield Demo Security' });
+  await upsert(GuardAssignment, `assignment:${code}:0`, { societyId, guardId, userId: guardUser, authorizedGateIds: [gate], primaryGateId: gate,
+    assignmentType: 'PERMANENT', effectiveFrom: new Date(now - 30 * 24 * HOUR), status: 'ACTIVE', source: 'ADMIN' });
   const midnight = istMidnight(now).getTime();
   await upsert(GuardShift, `shift:${code}:0:${new Date(midnight + IST_OFFSET).toISOString().slice(0, 10)}`, { societyId, guardId, gateId: gate,
     startsAt: new Date(midnight), endsAt: new Date(midnight + 24 * HOUR), status: 'SCHEDULED', name: 'All day' });
@@ -253,7 +259,7 @@ async function resetDemo() {
   const societies = await Society.find({ societyCode: { $in: DEMO_SOCIETY_CODES } }).select('_id').lean();
   const societyIds = societies.map(row => row._id);
   if (!societyIds.length) return { societies: 0 };
-  const scoped = [Block, Floor, Flat, Gate, SocietyMembership, SocietySettings, AdminGrant, SecurityGuard, GuardShift, GuardAttendance, Visitor, VisitorInvitation,
+  const scoped = [Block, Floor, Flat, Gate, SocietyMembership, SocietySettings, AdminGrant, SecurityGuard, GuardShift, GuardAssignment, GuardAttendance, Visitor, VisitorInvitation,
     VisitorPass, Parcel, Vehicle, DomesticStaff, StaffAttendance, SecurityIncident, Notification, AuditLog, ShiftHandover, SyncRecord, VehicleVisit, Upload, GuardDevice];
   for (const model of scoped) await (model as mongoose.Model<unknown>).deleteMany({ societyId: { $in: societyIds } });
   const numbers = [DEMO_NUMBERS.admin, DEMO_NUMBERS.secondAdmin, ...Object.values(DEMO_NUMBERS.guards), DEMO_NUMBERS.secondGuard, DEMO_NUMBERS.secondResident,

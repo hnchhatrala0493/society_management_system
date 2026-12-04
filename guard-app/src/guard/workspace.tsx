@@ -81,8 +81,10 @@ function Notes({ handover, pending, inside, saved, onSave }: {
     {saved.map(row => <GuardCard key={row.stamp}><GuardBadge label="Saved in this preview session" /><GuardText>{row.text}</GuardText><GuardText muted>{format(row.stamp)}</GuardText></GuardCard>)}</>;
 }
 
-export function GuardWorkspace({ dashboard, preview = false, error, busy, canSelect, onSelect, onRefresh, onChanged, onLogout }: {
+export function GuardWorkspace({ dashboard, preview = false, error, busy, canSelect, onSelect, onRefresh, onChanged, onLogout, dutyNote }: {
   dashboard?: Dashboard; preview?: boolean; error?: string; busy?: boolean; canSelect?: boolean; onSelect?: () => void; onRefresh?: () => void; onChanged?: () => void; onLogout: () => void;
+  /** Server-provided on-duty summary (gate, shift end, countdown). */
+  dutyNote?: string;
 }) {
   const { preferences, save } = useGuardPreferences();
   const t = translator(preferences.language);
@@ -168,8 +170,9 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
         {screen === 'Home' && <>
           <GuardHero title={getTimeBasedGreeting(tz).text + ', ' + (dashboard?.profile.fullName || (preview ? 'Preview Guard' : 'Guard'))}
             copy={assignment ? assignment.societyName + ' · ' + assignment.gateName : 'Sample Society · Main Gate'}>
-            <GuardBadge label={preview ? duty : t('Assigned shift')} tone={preview && duty === 'Off duty' ? 'neutral' : 'success'} />
+            <GuardBadge label={preview ? duty : t('On Duty')} tone={preview && duty === 'Off duty' ? 'neutral' : 'success'} />
           </GuardHero>
+          {dutyNote && <GuardNotice text={dutyNote} />}
           <GuardCard><GuardTitle>{t('My Shift')}</GuardTitle><GuardText muted>{format(now, tz)}</GuardText>
             {assignment && <GuardText>{format(assignment.startsAt, tz)} – {format(assignment.endsAt, tz)}</GuardText>}
             <View style={guardStyles.wrap}><GuardButton label={t('My Shift')} icon="time-outline" secondary onPress={() => open('My Shift')} />

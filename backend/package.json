@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "docs:postman": "node scripts/generate-postman.cjs",
     "start": "node --env-file-if-exists=.env dist/serve.js",
-    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs"
+    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/otp-inbox.spec.cjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

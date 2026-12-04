@@ -2,6 +2,7 @@ import { Router, type Request, type RequestHandler } from 'express';
 import multer from 'multer';
 import { guardRepository } from '../repositories/guard.repository';
 import type { Services } from '../services';
+import { isGraceRoute } from '../services/duty-policy';
 import { MAX_UPLOAD_BYTES } from '../services/storage.service';
 import type { AnyRoute, HandlerInput } from '../types';
 import { AppError, errors, respond } from '../utils/http';
@@ -42,9 +43,14 @@ export function buildRouter(routes: AnyRoute[], services: Services) {
         await services.limiter.consume('public-' + def.path, ip(req), 60, 60);
       }
       if (def.access === 'assignment') {
-        const { assignments, assignment } = await services.assignments.resolve(input.identity.userId, input.identity.sessionId, input.identity.activeShiftId);
+        // Grace routes (attendance, handover, escalation) use the ± grace window and need no check-in; every other
+        // gate operation needs the strict shift window and, when the society requires it, a check-in (duty-policy.ts).
+        const grace = isGraceRoute(def.path);
+        const { assignments, assignment, assigned } = await services.assignments.resolve(input.identity.userId, input.identity.sessionId, input.identity.activeShiftId, { grace });
+        if (!assigned) throw errors.guardAssignmentRequired();
         if (!assignment) throw assignments.length ? errors.selectAssignment() : errors.assignmentRequired();
         if (def.module && !assignment.enabledModules.includes(def.module)) throw errors.moduleDisabled(def.module);
+        if (!grace && await services.assignments.needsCheckIn(assignment)) throw errors.attendanceRequired();
         input.ctx = { userId: input.identity.userId, sessionId: input.identity.sessionId, assignment };
       }
       input.params = (def.params ? def.params.parse(req.params) : undefined) as never;

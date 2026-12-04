@@ -2,11 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Linking, View } from 'react-native';
+import { Image, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { myEgateEmblem } from '../branding';
 import { languageOptions, translator, useGuardPreferences } from '../guard/preferences';
-import { GuardBadge, GuardButton, GuardCard, GuardField, GuardHeader, GuardHero, GuardLoading, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle, guardStyles, type IconName } from '../guard/ui';
-import { useOtpLogin } from '../hooks/useOtpLogin';
+import { OtpBoxes } from '../guard/otp-input';
+import { GuardButton, GuardCard, GuardHeader, GuardHero, GuardLoading, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle, guardStyles, useGuardPalette, type IconName } from '../guard/ui';
+import { mobileError, useOtpLogin, validMobile } from '../hooks/useOtpLogin';
 import { apiConfigured, checkAppStatus, clearSessionNotice, useSessionNotice, type AppStatus } from '../services/api';
 
 const intro: { title: string; copy: string; icon: IconName }[] = [
@@ -20,7 +21,7 @@ export default function GuardLogin() {
   const [step, setStep] = useState(0);
   const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [phone, setPhone] = useState('');
-  const [country, setCountry] = useState('+91');
+  const [touched, setTouched] = useState(false);
   const otp = useOtpLogin(() => { clearSessionNotice(); router.replace('/guard'); }, 'guard');
   const sessionNotice = useSessionNotice();
   const [status, setStatus] = useState<AppStatus | null>(null);
@@ -35,19 +36,16 @@ export default function GuardLogin() {
   const blocked = Boolean(status?.updateRequired || status?.maintenanceMode);
   const t = translator(preferences.language);
   const item = intro[step]!;
-  function send() {
-    const digits = phone.replace(/[ ()-]/g, '');
-    if (!/^\d{7,15}$/.test(digits) || (country === '+91' && !/^[6-9]\d{9}$/.test(digits))) {
-      otp.setError('Enter a valid mobile number.');
-      return;
-    }
-    void otp.send(country, digits);
-  }
-  const legal = [
-    ['Privacy Policy', process.env.EXPO_PUBLIC_GUARD_PRIVACY_URL],
-    ['Terms', process.env.EXPO_PUBLIC_GUARD_TERMS_URL],
-    ['Contact support', process.env.EXPO_PUBLIC_GUARD_SUPPORT_URL],
-  ].filter(([, value]) => value?.startsWith('https://'));
+  // Explain as soon as 10 digits are in (or the field was left), so a disabled Send OTP is never a mystery.
+  const inputError = touched || phone.length >= 10 ? mobileError(phone) : '';
+  const links = {
+    terms: process.env.EXPO_PUBLIC_GUARD_TERMS_URL,
+    privacy: process.env.EXPO_PUBLIC_GUARD_PRIVACY_URL,
+    support: process.env.EXPO_PUBLIC_GUARD_SUPPORT_URL,
+  };
+  const open = (url?: string) => url?.startsWith('https://')
+    ? void Linking.openURL(url).catch(() => otp.setError('Could not open the link.'))
+    : otp.setError('This link is not available yet. Contact your society office.');
   return <GuardTheme theme={preferences.theme}>
     <GuardHeader title={choosingLanguage ? t('Language') : 'Smart Security. Seamless Access.'}
       action={!choosingLanguage ? <GuardButton label={t('Language')} icon="language-outline" secondary onPress={() => setChoosingLanguage(true)} /> : undefined} />
@@ -63,32 +61,71 @@ export default function GuardLogin() {
         <GuardButton label={step === 2 ? t('Get started') : t('Next')} onPress={() => step === 2 ? save({ onboarded: true }) : setStep(step + 1)} />
         <GuardButton label={t('Skip')} onPress={() => save({ onboarded: true })} secondary />
       </> : <>
-        <GuardHero title={t(otp.challenge ? 'Verify and continue' : 'Sign in')} copy={otp.challenge ? 'Code sent to ' + otp.challenge.maskedMobileNumber : 'Use the mobile number registered to your guard assignment.'}>
-          <Image source={myEgateEmblem} style={{ width: 56, height: 56 }} /><GuardBadge label={'Version ' + version} />
-        </GuardHero>
+        <View style={{ alignItems: 'center', gap: 10, paddingTop: 8 }}>
+          <Image source={myEgateEmblem} style={{ width: 72, height: 72 }} accessibilityLabel="MyEgate Guard" />
+          <GuardTitle>{otp.challenge ? t('Verify OTP') : t('Welcome Back')}</GuardTitle>
+          <GuardText muted>{otp.challenge
+            ? t('Enter the 6-digit code sent to') + ' ' + otp.challenge.maskedMobileNumber
+            : t('Sign in to continue to your guard account.')}</GuardText>
+        </View>
         {sessionNotice && <GuardNotice text={sessionNotice} error />}
         {status?.updateRequired && <GuardNotice text={`This version (${version}) is no longer supported. Update MyEgate Guard to ${status.latestVersion} to continue.`} error />}
         {status?.maintenanceMode && <GuardNotice text="MyEgate Guard is under maintenance. Please try again shortly." error />}
         {!status?.updateRequired && status?.updateAvailable && <GuardNotice text={`A newer version (${status.latestVersion}) is available.`} />}
-        {otp.error && <GuardNotice text={otp.error} error />}
         {!apiConfigured && <GuardNotice text="The Guard API URL is not configured. Set EXPO_PUBLIC_API_BASE_URL (for example http://192.168.1.20:5002/api)." error />}
-        {__DEV__ && otp.challenge?.devOtp && <GuardNotice text={'Development code (mock SMS provider): ' + otp.challenge.devOtp} />}
+        {otp.error && <GuardNotice text={otp.error} error />}
         <GuardCard>{otp.challenge ? <>
-          <GuardField label={t('One-time code')} autoFocus value={otp.code} onChangeText={value => otp.setCode(value.replace(/\D/g, '').slice(0, 6))}
-            keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="sms-otp" maxLength={6} />
-          <GuardButton label={t('Verify and continue')} onPress={() => void otp.verify()} disabled={otp.busy || blocked || !/^\d{6}$/.test(otp.code)} />
-          <GuardButton label={otp.remaining ? t('Resend OTP') + ' · ' + otp.remaining + 's' : t('Resend OTP')} onPress={() => void otp.resend()} disabled={otp.busy || otp.remaining > 0} secondary />
-          <GuardButton label={t('Change mobile number')} onPress={otp.reset} disabled={otp.busy} secondary />
+          <OtpBoxes value={otp.code} autoFocus disabled={otp.busy} error={Boolean(otp.error)}
+            onChange={value => { otp.setCode(value); if (otp.error) otp.setError(''); }} />
+          <GuardButton label={otp.busy ? t('Verifying…') : t('Verify OTP')} onPress={() => void otp.verify()}
+            disabled={otp.busy || blocked || otp.code.length !== 6} />
+          <GuardButton label={otp.remaining ? `${t('Resend OTP in')} ${otp.remaining}s` : t('Resend OTP')}
+            onPress={() => void otp.resend()} disabled={otp.busy || otp.remaining > 0} secondary />
+          <GuardButton label={t('Change Mobile Number')} onPress={otp.reset} disabled={otp.busy} secondary />
         </> : <>
-          <GuardTitle>{t('Mobile number')}</GuardTitle><View style={guardStyles.wrap}>{['+91', '+1', '+44', '+971'].map(value =>
-            <GuardButton key={value} label={value} selected={country === value} secondary onPress={() => setCountry(value)} />)}</View>
-          <GuardField label={t('Mobile number')} keyboardType="phone-pad" autoComplete="tel-national" value={phone} onChangeText={value => { setPhone(value); otp.setError(''); }} maxLength={24} />
-          <GuardButton label={t('Send OTP')} onPress={send} disabled={otp.busy || !phone.trim() || !apiConfigured || blocked} />
-        </>}{otp.busy && <GuardText muted>Checking your request…</GuardText>}</GuardCard>
-        {legal.length > 0 && <View style={guardStyles.wrap}>{legal.map(([label, url]) => <GuardButton key={label} label={label!} secondary
-          onPress={() => void Linking.openURL(url!).catch(() => otp.setError('Could not open the link.'))} />)}</View>}
-        {__DEV__ && <GuardButton label="Open development preview" secondary onPress={() => router.push({ pathname: '/guard', params: { preview: '1' } })} />}
+          <MobileInput label={t('Mobile Number')} placeholder={t('Enter your mobile number')} value={phone} error={inputError}
+            onChange={value => { setPhone(value); otp.setError(''); }} onBlur={() => setTouched(true)}
+            onSubmit={() => { setTouched(true); if (validMobile(phone) && !blocked) void otp.send(phone); }} />
+          <GuardButton label={otp.busy ? t('Checking…') : t('Continue')} onPress={() => { setTouched(true); void otp.send(phone); }}
+            disabled={otp.busy || !validMobile(phone) || !apiConfigured || blocked} />
+        </>}{otp.busy && <GuardText muted>{otp.challenge ? 'Verifying your code…' : 'Checking your number and sending the code…'}</GuardText>}</GuardCard>
+        <Text style={{ textAlign: 'center', color: '#526783', fontSize: 13, lineHeight: 19 }}>
+          {t('By continuing, you agree to our')}{' '}
+          <Text accessibilityRole="link" style={{ color: '#007A7D', fontWeight: '800' }} onPress={() => open(links.terms)}>{t('Terms & Conditions')}</Text>
+          {' '}{t('and')}{' '}
+          <Text accessibilityRole="link" style={{ color: '#007A7D', fontWeight: '800' }} onPress={() => open(links.privacy)}>{t('Privacy Policy')}</Text>
+        </Text>
+        {links.support?.startsWith('https://') && <GuardButton label={t('Contact support')} secondary onPress={() => open(links.support)} />}
+        <GuardText muted>{'Version ' + version}</GuardText>
       </>}
     </GuardScroll>
   </GuardTheme>;
+}
+
+/** Indian mobile number only: digits, at most 10, numeric keyboard. No country picker (+91 is implied). */
+function MobileInput({ label, placeholder, value, error, onChange, onBlur, onSubmit }: {
+  label: string; placeholder: string; value: string; error: string; onChange: (digits: string) => void; onBlur: () => void; onSubmit: () => void;
+}) {
+  const c = useGuardPalette();
+  return <View style={{ gap: 6 }}>
+    <Text style={{ color: c.text, fontWeight: '800' }}>{label}</Text>
+    <Pressable accessible={false} style={[guardStyles.field, { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.surface,
+      borderColor: error ? '#C62828' : c.line }]}>
+      <Ionicons name="call-outline" size={18} color={c.teal} />
+      {/* No maxLength: autofill and paste deliver "+91 87808 70844" or "087808 70844", which must be normalised, not truncated. */}
+      <TextInput value={value} onChangeText={text => onChange(normaliseMobile(text))} onBlur={onBlur} onSubmitEditing={onSubmit}
+        placeholder={placeholder} placeholderTextColor={c.muted} keyboardType="number-pad" inputMode="numeric"
+        autoComplete="tel-national" textContentType="telephoneNumber" returnKeyType="done" accessibilityLabel={label}
+        style={{ flex: 1, color: c.text, fontSize: 17, letterSpacing: 1, paddingVertical: 0 }} />
+    </Pressable>
+    {error ? <Text accessibilityLiveRegion="polite" style={{ color: '#C62828', fontSize: 13 }}>{error}</Text> : null}
+  </View>;
+}
+
+/** Digits only; drops a leading +91 / 91 / 0 from pasted or autofilled numbers; at most 10 digits. */
+function normaliseMobile(text: string) {
+  let digits = text.replace(/\D/g, '');
+  if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
+  else if (digits.length > 10 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits.slice(0, 10);
 }

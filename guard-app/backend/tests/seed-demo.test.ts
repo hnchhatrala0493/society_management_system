@@ -54,8 +54,9 @@ describe('Demo seed', () => {
     // Silver Oak's pending visitor is never visible to a Green Valley guard.
     expect(JSON.stringify(pending)).not.toContain('Isolation Test Visitor');
     // Inactive guard is refused.
-    const inactive = await ctx.api().post('/api/v1/guard/auth/send-otp').send({ countryCode: '+91', mobileNumber: DEMO_NUMBERS.guards.inactive.slice(3) });
+    const inactive = await ctx.api().post('/api/v1/guard/auth/send-otp').send({ mobileNumber: DEMO_NUMBERS.guards.inactive.slice(3) });
     expect(inactive.status).toBe(403);
+    expect(inactive.body.error.code).toBe('GUARD_NOT_AUTHORIZED');
   });
 
   test('reset removes only demo societies and their synthetic users', async () => {

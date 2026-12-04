@@ -89,7 +89,7 @@ describe('Passwordless authentication', () => {
   test('demo OTP works only for allowlisted synthetic numbers and never sends SMS to them', async () => {
     const guard = await createGuard(soc.society._id, soc.gate._id, { mobile: DEMO_NUMBER });
     const demo = await loginV1(DEMO_NUMBER, '246810');
-    expect(demo.send.body.data.demoAccount).toBe(true);
+    expect(demo.send.body.data).not.toHaveProperty('demoAccount');
     expect(demo.verify.status).toBe(200);
     // A non-allowlisted guard cannot use the demo code.
     const normal = await createGuard(soc.society._id, soc.gate._id);
@@ -106,7 +106,7 @@ describe('Passwordless authentication', () => {
   });
 
   test('unregistered numbers cannot sign in; refresh alias rotates tokens', async () => {
-    const unknown = await api().post(V1 + '/auth/send-otp').send({ countryCode: '+91', mobileNumber: uniqueMobile().slice(3) });
+    const unknown = await api().post(V1 + '/auth/send-otp').send({ mobileNumber: uniqueMobile().slice(3) });
     expect(unknown.status).toBe(403);
     expect(unknown.body.error.code).toBe('GUARD_NOT_AUTHORIZED');
     const login = await loginV1(soc.mobile);

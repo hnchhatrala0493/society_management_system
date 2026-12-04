@@ -121,6 +121,10 @@ function rotate(current: Tokens, generation: number) {
   return refresh;
 }
 
+const shiftListeners = new Set<() => void>();
+/** Called when the server refuses a gate operation because the guard is off duty (shift ended or not started). */
+export function onShiftRequired(listener: () => void) { shiftListeners.add(listener); return () => { shiftListeners.delete(listener); }; }
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}) {
   const current = session;
   if (!current) throw new ApiError(401, 'Sign in to continue.');
@@ -143,6 +147,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
       await wipeDevice(error.message);
       throw error;
     }
+    if (error instanceof ApiError && error.code === 'GUARD_SHIFT_REQUIRED') shiftListeners.forEach(listener => listener());
     if (!(error instanceof ApiError) || error.status !== 401 || options.signal?.aborted || generation !== revision || !session) throw error;
     const next = session.accessToken !== current.accessToken ? session : await rotate(current, generation);
     return request(next);

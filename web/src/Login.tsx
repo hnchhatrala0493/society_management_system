@@ -32,6 +32,7 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
   const [resending, setResending] = useState(false);
   const phone = useForm<z.infer<typeof phoneSchema>>({ resolver: zodResolver(phoneSchema), defaultValues: { countryCode: '+91', mobileNumber: '' } });
   const code = useForm<z.infer<typeof codeSchema>>({ resolver: zodResolver(codeSchema), defaultValues: { otp: '' } });
+  const otpField = code.register('otp');
   useEffect(() => {
     if (!challenge) return;
     const tick = () => {
@@ -118,7 +119,8 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
           <Button type="submit" className="w-full" disabled={phone.formState.isSubmitting || capability.isFetching}>{phone.formState.isSubmitting ? 'Sending code…' : developerMode ? 'Continue' : 'Send OTP'}</Button>
         </form> : <form onSubmit={verify}>
           <label htmlFor="otp">One-time code</label>
-          <input className="otp-field" id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" maxLength={6} {...code.register('otp')} />
+          <input className="otp-field" id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" maxLength={12} {...otpField}
+            onChange={event => { event.target.value = event.target.value.replace(/\D/g, '').slice(0, 6); void otpField.onChange(event); }} />
           {challenge && expired && <p role="status" className="status-info">This code expired. Request a new code to continue.</p>}
           {code.formState.errors.otp && <p className="field-error">{code.formState.errors.otp.message}</p>}
           <Button type="submit" className="w-full" disabled={code.formState.isSubmitting || resending || Boolean(challenge && expired)}>{code.formState.isSubmitting ? 'Verifying…' : 'Verify OTP'}</Button>

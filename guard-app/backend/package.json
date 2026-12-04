@@ -18,6 +18,7 @@
     "test": "jest --runInBand",
     "seed:dev": "tsx --env-file-if-exists=.env src/scripts/seed-dev.ts",
     "seed:demo": "tsx --env-file-if-exists=.env src/scripts/seed-demo.ts",
+    "migrate:assignments": "tsx --env-file-if-exists=.env src/scripts/migrate-guard-assignments.ts",
     "demo:reset": "tsx --env-file-if-exists=.env src/scripts/seed-demo.ts --reset",
     "test:e2e": "npm run build && node --test tests/e2e/*.spec.cjs",
     "docs:api": "tsx src/scripts/api-inventory.ts"

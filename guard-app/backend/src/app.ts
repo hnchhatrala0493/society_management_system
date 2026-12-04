@@ -11,6 +11,7 @@ import { guardRoutes } from './routes/guard.routes';
 import type { Services } from './services';
 import { safeEqualHex, sha256 } from './utils/crypto';
 import { AppError, respond } from './utils/http';
+import { mountDevOtpInbox } from './services/dev-inbox';
 import { maintenanceError } from './controllers/v1.controller';
 
 /** Paths still served in maintenance mode, so apps can show the notice and check versions. */
@@ -62,6 +63,7 @@ export function createApp(env: Env, services: Services, database: { ready: () =>
     next();
   }) as RequestHandler, router];
   // API v1 (specification) and the original prefix used by existing app builds share one router.
+  if (env.OTP_DEV_INBOX && env.OTP_PROVIDER === 'mock' && env.NODE_ENV !== 'production') mountDevOtpInbox(app);
   app.use('/api/v1/guard', ...api);
   app.use('/api/guard', ...api);
   app.use(notFound);

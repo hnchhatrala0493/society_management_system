@@ -28,7 +28,7 @@ See [docs/DEMO_SETUP_GUIDE.md](docs/DEMO_SETUP_GUIDE.md) for the demo accounts a
 - A resident token is refused by this API.
 - A guard token is refused by the Resident API.
 
-**Signing in during development:** with `OTP_PROVIDER=mock` and `NODE_ENV=development`, `send-otp` returns `devOtp`, and the app shows it. No SMS is sent. The mock provider is refused in production.
+**Signing in during development:** the API never returns OTP codes. With `OTP_PROVIDER=mock` and `OTP_DEV_INBOX=1`, read each code at `http://127.0.0.1:5002/__dev/otp-inbox` on this machine (loopback clients only; refused in production and with real providers). Alternatively, use the demo OTP for allowlisted synthetic numbers: `DEMO_MODE=true DEMO_OTP_ENABLED=true DEMO_OTP=123456 DEMO_OTP_ALLOWLIST=+919000000001` (see docs/DEMO_SETUP_GUIDE.md). Startup refuses this configuration, and the mock provider, in production.
 
 | URL | Purpose |
 | --- | --- |

@@ -43,6 +43,9 @@ export function v1Routes(s: Services): AnyRoute[] {
     route({ method: 'delete', path: '/auth/sessions/:id', tag: T.auth, access: 'guard', params: v.sessionParams, summary: 'Revoke one of my sessions', handler: x.revokeSession }),
 
     // Profile
+    route({ method: 'get', path: '/duty-status', tag: T.shifts, access: 'guard', summary: 'On duty / off duty (server time)',
+      description: 'Available without a shift. onDuty is true during a current SCHEDULED shift (± SHIFT_GRACE_MINUTES) at an active gate; gate operations then work, otherwise they return 403 GUARD_SHIFT_REQUIRED. secondsUntilChange is when to ask again (shift start or end).',
+      handler: x.dutyStatus }),
     route({ method: 'get', path: '/profile/assignment', tag: T.profile, access: 'guard', summary: 'Current society, gate and shift assignment', handler: x.assignment }),
     route({ method: 'get', path: '/profile/permissions', tag: T.profile, access: 'assignment', summary: 'Operations allowed at the current gate',
       description: 'Derived from the society modules and settings. Approving visitors is never a guard permission.', handler: x.permissions }),

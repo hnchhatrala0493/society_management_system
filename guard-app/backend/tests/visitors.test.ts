@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { processResidentDecisions } from '../src/jobs/decision-watcher.job';
-import { Notification, Visitor } from '../src/models/shared';
+import { GuardShift, Notification, Visitor } from '../src/models/shared';
 import { createGuard, createSociety, login, residentDecides, residentToken, setupApp, teardown, visitorBody } from './helpers';
 
 let ctx: Awaited<ReturnType<typeof setupApp>>;
@@ -207,11 +207,13 @@ describe('Tenant and gate isolation', () => {
   });
 
   test('a guard without a current shift has no visitor access', async () => {
-    const offShift = await createGuard(soc.society._id, soc.gate._id, { shift: false });
+    // Guards can only sign in during a shift; this one's shift ends after sign-in.
+    const offShift = await createGuard(soc.society._id, soc.gate._id);
     const offAuth = (await login(ctx.api, offShift.mobile)).auth;
+    await GuardShift.updateOne({ _id: offShift.shift!._id }, { $set: { endsAt: new Date(Date.now() - 2 * 3_600_000), startsAt: new Date(Date.now() - 8 * 3_600_000) } });
     const res = await ctx.api().get('/api/guard/visitors').set(offAuth);
     expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('GUARD_ASSIGNMENT_REQUIRED');
+    expect(res.body.error.code).toBe('GUARD_SHIFT_REQUIRED');
   });
 
   test('lists are paginated and scoped', async () => {

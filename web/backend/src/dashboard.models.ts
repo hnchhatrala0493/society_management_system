@@ -21,5 +21,6 @@ export const Vehicle = model('Vehicle', new Schema({
 export const SecurityGuard = model('SecurityGuard', new Schema({
   societyId, userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   status: { type: String, enum: ['ACTIVE', 'INACTIVE'], required: true },
+  agencyName: String, supervisorUserId: { type: Schema.Types.ObjectId, ref: 'User' }, employeeCode: String, photo: String,
 }, options).index({ societyId: 1, userId: 1 }, { unique: true }).index({ societyId: 1, status: 1 }));
 export const dashboardModels = [CommunityEvent, AmenityBooking, Vehicle, SecurityGuard];

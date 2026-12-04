@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import type { Env } from '../config/env';
-import { OtpChallenge } from '../models/guard';
-import { Session, User } from '../models/shared';
+import { OtpChallenge, RateLimitCounter } from '../models/guard';
+import { SecurityGuard, Session, User } from '../models/shared';
 import { guardRepository } from '../repositories/guard.repository';
 import { generateOtp, hmac, safeEqualHex } from '../utils/crypto';
 import { AppError, errors } from '../utils/http';
@@ -16,6 +16,11 @@ import { filter as q } from '../utils/query';
 
 export type Device = { deviceId: string; platform: 'ios' | 'android' | 'web'; appVersion: string };
 const MAX_SENDS_PER_CHALLENGE = 5;
+/** One public answer for unknown numbers, residents, inactive or suspended guards and guards without an assignment. */
+const notAuthorized = () => new AppError(403, 'GUARD_NOT_AUTHORIZED',
+  'This mobile number is not authorised to sign in to MyEgate Guard. Contact your society admin.');
+const cooldown = () => new AppError(429, 'OTP_COOLDOWN', 'Please wait before requesting another code');
+const duplicateKey = (error: unknown) => typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
 const invalidOtp = (remaining?: number) => new AppError(400, 'INVALID_OTP', 'Verification code is invalid or expired',
   remaining === undefined ? [] : [{ path: 'otp', code: 'attempts_remaining', remaining }]);
 
@@ -41,77 +46,145 @@ export class AuthService {
     return hmac(this.env.OTP_HMAC_SECRET, 'guard-otp', challengeId, code);
   }
 
-  /** A guard may sign in only with an active account and an active guard record in an active society. */
-  private async eligibleGuard(mobileNumber: string) {
-    const user = await guardRepository.findActiveUserByMobile(mobileNumber);
-    if (!user) return null;
-    const { guards } = await guardRepository.activeGuardRecords(user._id);
-    return guards.length ? { user, guards } : null;
+  /**
+   * Checked before any challenge is created or code sent: an active user account with an ACTIVE guard record in
+   * an ACTIVE society and a valid guard assignment (GuardAssignment in effect, authorizing an ACTIVE gate). A current shift is NOT required to sign in (off-duty guards see
+   * their schedule); gate operations require one (GUARD_SHIFT_REQUIRED).
+   * Every failure gets the same public error, so the response does not reveal which check failed.
+   */
+  private async assertMayRequestOtp(mobileNumber: string) {
+    const user = await User.findOne({ mobileNumber, status: 'active' }).select('_id').lean();
+    const scope = user ? await this.assignments.signInScope(String(user._id)) : undefined;
+    if (!scope?.valid) throw notAuthorized();
   }
 
   private async deliver(challengeId: string, mobile: string) {
     const demo = this.demoCode(mobile);
+    if (!demo && this.env.OTP_MODE === 'development' && this.provider.name === 'mock' && !this.env.OTP_DEV_INBOX) {
+      // Development mode sends no SMS: a random code would be undeliverable, so say how to fix the setup instead.
+      throw new AppError(503, 'OTP_DELIVERY_NOT_CONFIGURED',
+        'No SMS is sent in this development environment and this number is not a configured test account. Add it to DEV_OTP_ALLOWED_MOBILES.');
+    }
     const code = demo ?? (this.options.code ?? generateOtp)();
     // Demo numbers are synthetic: no SMS is ever sent to them.
     if (!demo) await this.provider.send(mobile, code);
-    return { code, codeHash: this.codeHash(challengeId, code), demo: Boolean(demo) };
+    return { codeHash: this.codeHash(challengeId, code) };
   }
 
-  private challengeView(id: string, mobile: string, code: string, demo = false) {
+  /** Codes are never returned (not even in development). */
+  private challengeView(id: string, mobile: string) {
     return {
       challengeId: id, expiresIn: this.env.OTP_EXPIRY_MINUTES * 60, resendAfter: this.env.OTP_RESEND_COOLDOWN_SECONDS,
-      maskedMobileNumber: maskMobile(mobile), ...(demo ? { demoAccount: true } : {}),
-      // Development convenience only: the mock provider never delivers SMS. Never enabled in production.
-      ...(this.env.NODE_ENV === 'development' && this.provider.name === 'mock' ? { devOtp: code } : {}),
+      maskedMobileNumber: maskMobile(mobile),
     };
   }
 
-  async sendOtp(input: { countryCode: string; mobileNumber: string }, ip: string) {
+  /**
+   * One SMS send per number at a time, across instances: a unique lock row in the shared store (TTL as a
+   * crash safety net). A concurrent duplicate (double tap, client retry) gets OTP_COOLDOWN and costs no SMS.
+   */
+  private async withSendLock<T>(mobileNumber: string, task: () => Promise<T>): Promise<T> {
+    const key = 'otp-send-lock:' + hmac(this.env.OTP_HMAC_SECRET, 'otp-send-lock', mobileNumber).slice(0, 32);
+    const acquire = () => RateLimitCounter.create({ key, count: 1, expiresAt: new Date(Date.now() + 60_000) });
+    try {
+      await acquire();
+    } catch (error) {
+      if (!duplicateKey(error)) throw error;
+      // A crashed holder's lock may outlive its TTL until MongoDB's TTL sweep: take it over once expired.
+      const stale = await RateLimitCounter.deleteOne({ key, expiresAt: { $lte: new Date() } });
+      if (!stale.deletedCount) throw cooldown();
+      try { await acquire(); } catch (again) { throw duplicateKey(again) ? cooldown() : again; }
+    }
+    try { return await task(); } finally { await RateLimitCounter.deleteOne({ key }).catch(() => undefined); }
+  }
+
+  async sendOtp(input: { mobileNumber: string }, ip: string) {
     await this.limiter.consume('otp-send-ip', ip, 20, 900);
-    const { e164 } = normalizeMobile(input.countryCode, input.mobileNumber);
+    const { e164 } = normalizeMobile('+91', input.mobileNumber);
+    await this.assertMayRequestOtp(e164);
     await this.limiter.consume('otp-send-mobile', e164, this.env.OTP_SMS_HOURLY_LIMIT, 3600);
-    if (!await this.eligibleGuard(e164)) throw errors.guardNotAuthorized();
+    return this.withSendLock(e164, () => this.issueChallenge(e164));
+  }
+
+  private async issueChallenge(e164: string) {
     const now = new Date();
     const recent = await OtpChallenge.findOne({ mobileNumber: e164, lastSentAt: { $gt: new Date(now.getTime() - this.env.OTP_RESEND_COOLDOWN_SECONDS * 1000) } }).lean();
-    if (recent) throw new AppError(429, 'OTP_COOLDOWN', 'Please wait before requesting another code');
+    if (recent) throw cooldown();
     // Invalidate any earlier open challenge for this number.
     await OtpChallenge.updateMany({ mobileNumber: e164, consumedAt: { $exists: false } }, { $set: { consumedAt: now } });
     const id = new Types.ObjectId();
-    const { code, codeHash, demo } = await this.deliver(String(id), e164);
+    const { codeHash } = await this.deliver(String(id), e164);
     await OtpChallenge.create({ _id: id, mobileNumber: e164, codeHash, attempts: 0, sendCount: 1, lastSentAt: now,
       expiresAt: new Date(now.getTime() + this.env.OTP_EXPIRY_MINUTES * 60_000) });
-    return this.challengeView(String(id), e164, code, demo);
+    return this.challengeView(String(id), e164);
   }
 
   async resendOtp(challengeId: string, ip: string) {
     await this.limiter.consume('otp-send-ip', ip, 20, 900);
+    const open = await OtpChallenge.findOne({ _id: challengeId, consumedAt: { $exists: false } }).select('mobileNumber').lean();
+    if (!open) throw invalidOtp();
+    // Eligibility can change between send and resend (deactivated, shift ended): check again before paying for an SMS.
+    await this.assertMayRequestOtp(open.mobileNumber);
+    return this.withSendLock(open.mobileNumber, () => this.reissueChallenge(challengeId));
+  }
+
+  /** Resend = new code on the same challenge; the previous code stops working immediately. */
+  private async reissueChallenge(challengeId: string) {
     const now = new Date();
     const challenge = await OtpChallenge.findOne({ _id: challengeId, consumedAt: { $exists: false } }).lean();
     if (!challenge) throw invalidOtp();
     if (challenge.lastSentAt.getTime() > now.getTime() - this.env.OTP_RESEND_COOLDOWN_SECONDS * 1000) {
-      throw new AppError(429, 'OTP_COOLDOWN', 'Please wait before requesting another code');
+      throw cooldown();
     }
     if (challenge.sendCount >= MAX_SENDS_PER_CHALLENGE) throw errors.rateLimited();
     await this.limiter.consume('otp-send-mobile', challenge.mobileNumber, this.env.OTP_SMS_HOURLY_LIMIT, 3600);
-    if (!await this.eligibleGuard(challenge.mobileNumber)) throw errors.guardNotAuthorized();
-    const { code, codeHash, demo } = await this.deliver(challengeId, challenge.mobileNumber);
+    const { codeHash } = await this.deliver(challengeId, challenge.mobileNumber);
     const updated = await OtpChallenge.updateOne({ _id: challengeId, consumedAt: { $exists: false }, lastSentAt: challenge.lastSentAt }, {
       $set: { codeHash, attempts: 0, lastSentAt: now, expiresAt: new Date(now.getTime() + this.env.OTP_EXPIRY_MINUTES * 60_000) },
       $inc: { sendCount: 1 },
     });
-    if (!updated.modifiedCount) throw new AppError(429, 'OTP_COOLDOWN', 'Please wait before requesting another code');
-    return this.challengeView(challengeId, challenge.mobileNumber, code, demo);
+    if (!updated.modifiedCount) throw cooldown();
+    return this.challengeView(challengeId, challenge.mobileNumber);
   }
 
-  async verifyOtp(input: { challengeId: string; otp: string; device: Device }, ip: string) {
+  /**
+   * Runs only after the OTP proved possession of the number, so specific reasons are safe to return.
+   * Order: suspended account, not a guard, guard deactivated, society unavailable.
+   */
+  private async signInEligibility(mobileNumber: string) {
+    const user = await User.findOne({ mobileNumber }).lean();
+    if (!user) throw errors.guardNotAuthorized();
+    if (user.status !== 'active') throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Contact your society office.');
+    const records = await SecurityGuard.find({ userId: user._id }).select('status societyId').lean();
+    if (!records.length) throw errors.guardNotAuthorized();
+    const { guards, societies } = await guardRepository.activeGuardRecords(user._id);
+    if (!guards.length) {
+      if (records.some(row => row.status === 'ACTIVE')) {
+        throw new AppError(403, 'SOCIETY_UNAVAILABLE', 'Your society is not active on MyEgate. Contact your society office.');
+      }
+      throw new AppError(403, 'GUARD_INACTIVE', 'Your guard account is inactive. Contact your society admin.');
+    }
+    // Re-checked after the OTP. A shift is not needed to sign in, but a valid guard assignment is.
+    if (!(await this.assignments.signInScope(String(user._id))).valid) {
+      throw errors.guardAssignmentRequired();
+    }
+    return { user, guards, societies };
+  }
+
+  async verifyOtp(input: { challengeId: string; otp: string; mobileNumber?: string; device?: Device }, ip: string) {
+    // API clients without an app installation get a stable per-challenge device id (the app always sends its own).
+    const device: Device = input.device ?? { deviceId: 'api-client-' + hmac(this.env.OTP_HMAC_SECRET, 'api-device', input.challengeId).slice(0, 24),
+      platform: 'web', appVersion: '0.0.0' };
     await this.limiter.consume('otp-verify-ip', ip, 60, 900);
-    await this.limiter.consume('otp-verify-device', input.device.deviceId, 20, 900);
+    await this.limiter.consume('otp-verify-device', device.deviceId, 20, 900);
+    const expectedMobile = input.mobileNumber ? normalizeMobile('+91', input.mobileNumber).e164 : undefined;
     const now = new Date();
     // Reserve an attempt atomically before comparing, so parallel guesses cannot exceed the limit.
     const challenge = await OtpChallenge.findOneAndUpdate(
       { _id: input.challengeId, consumedAt: { $exists: false }, expiresAt: { $gt: now }, attempts: { $lt: this.env.OTP_MAX_ATTEMPTS } },
       { $inc: { attempts: 1 } }, { returnDocument: 'after' },
     ).select('+codeHash').lean();
+    if (challenge) await this.limiter.consume('otp-verify-mobile', challenge.mobileNumber, 30, 900);
     if (!challenge) {
       const known = await OtpChallenge.findById(input.challengeId).lean();
       if (known && !known.consumedAt && known.attempts >= this.env.OTP_MAX_ATTEMPTS) {
@@ -120,25 +193,40 @@ export class AuthService {
       if (known && !known.consumedAt && known.expiresAt <= now) throw new AppError(400, 'OTP_EXPIRED', 'Verification code expired. Request a new code.');
       throw invalidOtp();
     }
-    if (!safeEqualHex(challenge.codeHash, this.codeHash(input.challengeId, input.otp))) {
+    const wrongNumber = expectedMobile !== undefined && expectedMobile !== challenge.mobileNumber;
+    if (wrongNumber || !safeEqualHex(challenge.codeHash, this.codeHash(input.challengeId, input.otp))) {
       throw invalidOtp(Math.max(0, this.env.OTP_MAX_ATTEMPTS - challenge.attempts));
     }
     const consumed = await OtpChallenge.updateOne({ _id: input.challengeId, consumedAt: { $exists: false } }, { $set: { consumedAt: now } });
     if (!consumed.modifiedCount) throw invalidOtp();
 
-    const eligible = await this.eligibleGuard(challenge.mobileNumber);
-    if (!eligible) throw errors.guardNotAuthorized();
-    await this.devices.bindOnLogin(String(eligible.user._id), input.device);
+    const eligible = await this.signInEligibility(challenge.mobileNumber);
+    const userId = String(eligible.user._id);
+    await this.devices.bindOnLogin(userId, device);
     await User.updateOne({ _id: eligible.user._id, status: 'active' }, { $set: { lastLoginAt: now, mobileVerifiedAt: now } });
-    const session = await this.createSession(String(eligible.user._id), eligible.user.authVersion, input.device);
-    const resolved = await this.assignments.resolve(String(eligible.user._id), session.sessionId);
-    await audit({ actorId: String(eligible.user._id), societyId: resolved.assignment?.societyId, action: 'guard.auth.login', resourceType: 'session', resourceId: session.sessionId });
+    const session = await this.createSession(userId, eligible.user.authVersion, device);
+    const resolved = await this.assignments.resolve(userId, session.sessionId);
+    await audit({ actorId: userId, societyId: resolved.assignment?.societyId, action: 'guard.auth.login', resourceType: 'session', resourceId: session.sessionId });
+    // Everything below comes from the stored records: the guard record of the current assignment (else the first active one).
+    const current = resolved.assignment;
+    const duty = await this.assignments.dutyStatus(userId);
+    const record = eligible.guards.find(row => current && String(row._id) === current.guardId)
+      ?? eligible.guards.find(row => duty.society && String(row.societyId) === duty.society.id) ?? eligible.guards[0]!;
+    const society = eligible.societies.find(row => String(row._id) === String(record.societyId));
     return {
       ...session,
-      guard: { id: String(eligible.user._id), fullName: eligible.user.fullName ?? null, roles: ['SECURITY_GUARD'] },
-      assignment: resolved.assignment ?? null,
+      guard: {
+        id: String(record._id), userId, fullName: eligible.user.fullName ?? null, mobileNumber: maskMobile(eligible.user.mobileNumber),
+        employeeCode: record.employeeCode ?? null, role: 'SECURITY_GUARD', roles: ['SECURITY_GUARD'], status: record.status,
+        society: society ? { id: String(society._id), name: society.name } : null,
+        // The current shift's gate; off duty, the next (else most recent) shift's gate.
+        gate: current ? { id: current.gateId, name: current.gateName } : duty.gate,
+      },
+      assignment: current ?? null,
       assignments: resolved.assignments,
-      nextAction: resolved.assignment ? 'DASHBOARD' : resolved.assignments.length ? 'SELECT_ASSIGNMENT' : 'NO_ACTIVE_SHIFT',
+      duty: { onDuty: duty.onDuty, dutyStatus: duty.dutyStatus, nextShift: duty.nextShift, secondsUntilChange: duty.secondsUntilChange, message: duty.message,
+        allowedOperations: duty.allowedOperations, primaryGate: duty.primaryGate },
+      nextAction: current ? 'DASHBOARD' : resolved.assignments.length ? 'SELECT_ASSIGNMENT' : 'NO_ACTIVE_SHIFT',
     };
   }
 

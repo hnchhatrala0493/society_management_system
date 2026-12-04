@@ -1,12 +1,12 @@
 # Guard backend status
 
-As of 2026-12-04. The classifications rest on the executed test results in API_TEST_REPORT.md: 122 Guard API tests, 4 cross-service E2E tests, and the central backend's 43 + 28 regression tests, all passing. No percentages are claimed.
+As of 2026-12-04. The classifications rest on the executed test results in API_TEST_REPORT.md: 158 Guard API tests, 4 cross-service E2E tests, and the central backend's 43 + 28 regression tests, all passing. No percentages are claimed.
 
 **Overall: READY WITH LIMITATIONS.** The server side is complete and verified against the real central backend. What remains is mainly client-side (Guard App and Resident App) and production infrastructure verification.
 
 | # | Area | Status | Notes |
 |---|---|---|---|
-| 1 | API inventory and contract (`/api/v1/guard`, envelopes, pagination, OpenAPI) | **READY** | 171 routes, generated inventory, Swagger; `/api/guard` kept as an alias for released app builds |
+| 1 | API inventory and contract (`/api/v1/guard`, envelopes, pagination, OpenAPI) | **READY** | 172 routes, generated inventory, Swagger; `/api/guard` kept as an alias for released app builds |
 | 2 | Authentication (OTP, tokens, sessions, rate limits) | **READY** | Rotation with reuse detection; channel isolation verified across services. OTP challenges are in MongoDB (HMAC + TTL), not Redis: a documented deviation |
 | 3 | Demo OTP | **READY** | Allowlisted synthetic numbers only; production refuses it at startup (tested) |
 | 4 | Device management and revocation | **READY WITH LIMITATIONS** | Server and app wipe are done; the admin portal has no UI yet (internal API only) |

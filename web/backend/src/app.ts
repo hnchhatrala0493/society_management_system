@@ -11,6 +11,7 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { z } from 'zod';
 import { Challenges } from '../../../backend/src/auth/challenges';
 import type { OtpProvider } from '../../../backend/src/auth/delivery';
+import { mountDevOtpInbox } from '../../../backend/src/auth/dev-inbox';
 import { objectId, normalizeMobile, schemas } from '../../../backend/src/auth/schemas';
 import { AuthService } from '../../../backend/src/auth/service';
 import { Session, User } from '../../../backend/src/auth/models';
@@ -19,6 +20,7 @@ import { verify } from '../../../backend/src/auth/tokens';
 import type { Config } from '../../../backend/src/config';
 import { errorResponse, HttpError, respond, unauthorized } from '../../../backend/src/http';
 import { openApi } from '../../../backend/src/openapi';
+import { guardManagementRoutes } from './guard-management';
 import { assignedSocieties, requireActiveSociety, requirePortal, requireSociety, selectedSociety, type Permission } from './access';
 import { adminActionRoutes } from './admin-actions';
 import { dashboardRoutes } from './dashboard.routes';
@@ -318,7 +320,8 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   registerDemoRoutes(app, actorFor, ip => challenges.limit('demo-lead', ip, 8, 3600), () => platformSettings.demoPolicy(),
     { mailer: config.mailer ?? createMailer(emailConfig, logger), settings: emailConfig.settings, logger });
   routes.push(...dashboardRoutes(operationalIdentity), searchRoute(operationalIdentity), ...setupRoutes(actorFor, context, invitationProvider),
-    ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity), ...adminActionRoutes(operationalIdentity));
+    ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity), ...adminActionRoutes(operationalIdentity),
+    ...guardManagementRoutes(operationalIdentity));
 
   for (const route of routes) app[route.method]('/api/v1' + route.path, async (req, res) => {
     if (route.method !== 'get' && (!config.CORS_ORIGINS.includes(req.get('origin') ?? '') || req.get('X-MyEgate-Portal') !== '1')) {
@@ -360,6 +363,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   components.schemas = { ...components.schemas, ...demoSpec.schemas };
   app.get('/api/openapi.json', (_, res) => res.json(spec));
   app.use('/api/docs', helmet({ contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "'unsafe-inline'"] } } }), swagger.serve, swagger.setup(spec));
+  if (config.OTP_DEV_INBOX === '1' && config.OTP_PROVIDER === 'mock' && config.NODE_ENV !== 'production') mountDevOtpInbox(app);
   app.get('/api/v1/health', (_, res) => respond(res, { status: 'ok', environment: config.NODE_ENV }, 200, 'MyEgate API is running'));
   app.get('/api/v1/ready', async (_, res) => {
     try {

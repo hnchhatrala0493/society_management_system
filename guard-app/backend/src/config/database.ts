@@ -3,7 +3,7 @@ import mongoose, { type ConnectOptions } from 'mongoose';
 import type { Env } from './env';
 import type { Logger } from './logger';
 import { guardModels } from '../models/guard';
-import { BackgroundJob, GuardAttendance, Notification, Parcel, SecurityIncident, StaffAttendance, Visitor, VisitorPass } from '../models/shared';
+import { BackgroundJob, GuardAssignment, GuardAttendance, GuardShift, Notification, Parcel, SecurityIncident, StaffAttendance, Visitor, VisitorPass } from '../models/shared';
 
 mongoose.set('bufferCommands', false);
 mongoose.set('strictQuery', true);
@@ -22,6 +22,9 @@ const sharedIndexes: [mongoose.Model<never>, Record<string, 1 | -1>, mongoose.mo
   [GuardAttendance as never, { guardId: 1 }, { name: 'guard_attendance_open', unique: true, partialFilterExpression: { open: true } }],
   [GuardAttendance as never, { societyId: 1, shiftId: 1 }, { name: 'guard_attendance_shift', unique: true }],
   [BackgroundJob as never, { idempotencyKey: 1 }, { name: 'guard_job_key', unique: true }],
+  [GuardAssignment as never, { guardId: 1, status: 1, effectiveFrom: 1 }, { name: 'guard_assignment_guard' }],
+  [GuardAssignment as never, { societyId: 1, status: 1 }, { name: 'guard_assignment_society' }],
+  [GuardShift as never, { guardId: 1, status: 1, startsAt: 1, endsAt: 1 }, { name: 'guard_shift_window' }],
   [SecurityIncident as never, { societyId: 1, clientRequestId: 1 }, { name: 'guard_incident_request', unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } }],
   [Notification as never, { userId: 1, societyId: 1, createdAt: -1 }, { name: 'guard_inbox' }],
   [Visitor as never, { status: 1, expiryNotifiedAt: 1, approvalExpiresAt: 1 }, { name: 'guard_expiry_watch', partialFilterExpression: { status: 'PENDING' } }],

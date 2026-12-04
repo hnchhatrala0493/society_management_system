@@ -15,6 +15,8 @@ import { DELIVERY_CATEGORIES, INCIDENT_PRIORITIES, VISITOR_STATUS } from '../con
 const oid = Schema.Types.ObjectId;
 const ref = (name: string, required = false) => ({ type: oid, ref: name, required });
 const options = (collection: string) => ({ collection, timestamps: true, strict: 'throw', autoIndex: false, autoCreate: false } as const);
+export const SHIFT_TYPES = ['MORNING', 'AFTERNOON', 'NIGHT', 'CUSTOM', 'OVERNIGHT'] as const;
+export const ASSIGNMENT_TYPES = ['PERMANENT', 'TEMPORARY', 'REPLACEMENT'] as const;
 const activeStatus = { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE', required: true };
 
 export const User = model('User', new Schema({
@@ -61,6 +63,8 @@ export const SocietySettings = model('SocietySettings', new Schema({
   visitorApprovalRequired: Boolean, deliveryApprovalRequired: Boolean, qrVisitorPassEnabled: Boolean,
   dailyHelpEnabled: Boolean, parkingEnabled: Boolean, notificationsEnabled: Boolean,
   defaultLanguage: String, timezone: String,
+  /** Gate operations need an attendance check-in (written by the Admin Portal guard management). */
+  guardAttendanceRequired: Boolean,
 }, { ...options('societysettings'), strict: false }));
 
 export const Block = model('Block', new Schema({
@@ -160,7 +164,32 @@ export const GuardShift = model('GuardShift', new Schema({
   startsAt: { type: Date, required: true }, endsAt: { type: Date, required: true },
   status: { type: String, enum: ['SCHEDULED', 'CANCELLED', 'COMPLETED'], default: 'SCHEDULED', required: true },
   name: String,
+  /** Optional (added with independent assignments). Legacy shifts without these fields stay valid; see AssignmentService. */
+  assignmentId: ref('GuardAssignment'),
+  shiftType: { type: String, enum: SHIFT_TYPES },
+  replacementForGuardId: ref('SecurityGuard'), replacesShiftId: ref('GuardShift'), scheduleId: oid,
+  createdBy: ref('User'), cancelledAt: Date, cancelledBy: ref('User'), cancelReason: String,
 }, options('guardshifts')));
+
+/**
+ * Who may work where, independent of when (shifts). Written by the Society Admin (Admin Portal);
+ * the Guard API reads it. A guard signs in only with an ACTIVE assignment that is in effect now and
+ * authorizes at least one ACTIVE gate of the same society.
+ */
+export const GuardAssignment = model('GuardAssignment', new Schema({
+  societyId: ref('Society', true), guardId: ref('SecurityGuard', true), userId: ref('User'),
+  authorizedGateIds: { type: [{ type: oid, ref: 'Gate' }], required: true },
+  primaryGateId: ref('Gate'),
+  assignmentType: { type: String, enum: ASSIGNMENT_TYPES, required: true, default: 'PERMANENT' },
+  effectiveFrom: { type: Date, required: true }, effectiveUntil: Date,
+  status: { type: String, enum: ['ACTIVE', 'SUSPENDED', 'ENDED'], required: true, default: 'ACTIVE' },
+  assignedBy: ref('User'),
+  /** For TEMPORARY/REPLACEMENT assignments: the guard being covered. */
+  replacesGuardId: ref('SecurityGuard'),
+  /** MIGRATION when created by scripts/migrate-guard-assignments from existing shifts. */
+  source: { type: String, enum: ['ADMIN', 'MIGRATION', 'LEGACY_API'], default: 'ADMIN' },
+  notes: String,
+}, options('guardassignments')));
 
 const breakSchema = new Schema({ startedAt: { type: Date, required: true }, endedAt: Date }, { _id: false, strict: 'throw' });
 export const GuardAttendance = model('GuardAttendance', new Schema({
@@ -232,5 +261,5 @@ export type VisitorDoc = InferSchemaType<typeof Visitor.schema> & { _id: import(
 export type ParcelDoc = InferSchemaType<typeof Parcel.schema> & { _id: import('mongoose').Types.ObjectId; createdAt: Date; updatedAt: Date };
 
 export const sharedModels = [User, Session, Society, SocietySettings, Block, Floor, Wing, WingFloorPlacement, Flat, SocietyMembership,
-  Notification, Visitor, Parcel, Vehicle, SecurityGuard, Gate, GuardShift, GuardAttendance, DomesticStaff, StaffAttendance,
+  Notification, Visitor, Parcel, Vehicle, SecurityGuard, Gate, GuardShift, GuardAssignment, GuardAttendance, DomesticStaff, StaffAttendance,
   VisitorInvitation, VisitorPass, SecurityIncident, AdminGrant, AuditLog, BackgroundJob];

@@ -12,7 +12,7 @@ Phase 1 provides mobile OTP sign-in, account session management, and process and
 
 For MSG91, use `OTP_PROVIDER=msg91` with an approved Flow template containing the variable `OTP`. Set the template ID and auth key. For Twilio, use `OTP_PROVIDER=twilio-verify` with a Verify service configured for six-digit codes and SMS. The backend verifies by provider SID and cancels prior managed challenges before resending. Confirm both send and verify with a permitted test recipient before rolling out the chosen provider. See [MSG91's SMS API](https://docs.msg91.com/en/sms/send-sms) and [Twilio Verify](https://www.twilio.com/docs/verify/api/verification-check).
 
-Explicit `OTP_PROVIDER=mock` is limited to loopback-bound development and testing. It discards SMS by default. Tests inject an in-memory capture adapter. For manual local testing, attach a local debugger and inspect the generated `code` when the challenge service calls the provider. The full Compose API container binds to its container interface and requires MSG91 or Twilio. Use host-side `npm run dev` with the Compose data services for mock mode.
+Explicit `OTP_PROVIDER=mock` is limited to loopback-bound development and testing. It discards SMS by default. Tests inject an in-memory capture adapter. For manual local testing, set `OTP_DEV_INBOX=1`: each code then appears at `http://127.0.0.1:<PORT>/__dev/otp-inbox` (JSON at `/__dev/otp-inbox.json`), which answers loopback clients only. Codes never appear in API responses or logs, entries expire with the OTP, and configuration refuses the inbox in production or with a real provider. The Admin Portal backend imports the same provider factory (`src/auth/delivery.ts`) and inbox (`src/auth/dev-inbox.ts`) and labels its entries `Admin Web`. The full Compose API container binds to its container interface and requires MSG91 or Twilio. Use host-side `npm run dev` with the Compose data services for mock mode.
 
 ## Authentication contract
 
@@ -29,7 +29,9 @@ All routes below except health and readiness are relative to `/api/v1/auth`.
 | `DELETE /sessions/:id` | Bearer access token. Idempotently revokes a session owned by the account. |
 | `POST /logout`, `POST /logout-all` | Bearer access token. Revoke this session or all sessions. |
 
-`GET /api/v1/health` checks liveness. `GET /api/v1/ready` checks MongoDB and Redis. Society and flat switching are available through the resident dashboard APIs.
+`GET /health` (also `/api/v1/health`) checks liveness. `GET /ready` (also `/api/v1/ready`) pings MongoDB and Redis and returns 503 until both answer.
+
+Redis is required. For local development, start it with `docker compose up -d redis` (or any `redis-server` on `127.0.0.1:6379`) and set `REDIS_URL=redis://127.0.0.1:6380`. Managed Redis usually needs TLS: use `rediss://user:password@host:port`. At startup the API retries Redis `REDIS_STARTUP_ATTEMPTS` times with backoff. If it still can't connect, each `Data dependency unavailable` log entry shows the target (scheme, host, port, TLS, whether credentials are set, never their values), the error class, and a fix hint. Society and flat switching are available through the resident dashboard APIs.
 
 Development seed usage is restricted to the loopback `myegate_dev` database. Set `NODE_ENV=development` and a permitted `SEED_MOBILE_NUMBER`, build, and run `node --env-file-if-exists=.env dist/seed.js`. A seeded profile still requires OTP authentication. The account operator command remains `node --env-file-if-exists=.env dist/account-status.js <user-id> <active|suspended> <change-ticket>`.
 

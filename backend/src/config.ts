@@ -15,7 +15,13 @@ const schema = z.object({
   HOST: z.enum(['127.0.0.1', '0.0.0.0', '::1', '::']).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/[^\s/]+/),
+  MONGODB_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(5000),
+  /** Startup connection attempts (with backoff) before a server refuses to start. */
+  MONGODB_STARTUP_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
   REDIS_URL: z.url({ protocol: /^rediss?$/, hostname: /.+/ }),
+  REDIS_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(5000),
+  /** Startup connection attempts before the server refuses to start. */
+  REDIS_STARTUP_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
   AUTH_HASH_SECRET: z.string().min(32),
@@ -27,6 +33,8 @@ const schema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   OTP_PROVIDER: z.enum(['mock', 'msg91', 'twilio-verify', 'fast2sms']),
   GUARD_AUTH_TEST_PREVIEW: z.enum(['0', '1']).default('0'),
+  /** 1 = the mock provider records codes in the loopback-only dev inbox (GET /__dev/otp-inbox). Development/test only. */
+  OTP_DEV_INBOX: z.enum(['0', '1']).default('0'),
   OTP_LENGTH: z.coerce.number().pipe(z.literal(6)).default(6),
   OTP_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(300).default(300),
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(60).max(300).default(60),
@@ -71,6 +79,9 @@ const schema = z.object({
     if (!/^AC[\da-f]{32}$/i.test(value.TWILIO_ACCOUNT_SID ?? '')) issue('TWILIO_ACCOUNT_SID', 'Configure Twilio account SID');
     if (!/^VA[\da-f]{32}$/i.test(value.TWILIO_VERIFY_SERVICE_SID ?? '')) issue('TWILIO_VERIFY_SERVICE_SID', 'Configure Twilio Verify service SID');
     if (!value.TWILIO_AUTH_TOKEN?.trim()) issue('TWILIO_AUTH_TOKEN', 'Configure Twilio auth token');
+  }
+  if (value.OTP_DEV_INBOX === '1' && (value.NODE_ENV === 'production' || value.OTP_PROVIDER !== 'mock')) {
+    issue('OTP_DEV_INBOX', 'The OTP test inbox requires the mock provider in development or tests');
   }
   if (value.OTP_PROVIDER === 'mock' && (value.NODE_ENV === 'production' ||
       (value.NODE_ENV === 'development' && value.HOST !== '127.0.0.1' && value.HOST !== '::1'))) {

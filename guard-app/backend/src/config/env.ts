@@ -32,9 +32,18 @@ const baseSchema = z.object({
   OTP_PROVIDER: z.enum(['mock', 'fast2sms', 'msg91']),
   OTP_PROVIDER_API_KEY: optionalText,
   OTP_PROVIDER_TEMPLATE_ID: optionalText,
+  /** Fast2SMS endpoint, used exactly as configured (never rewritten). FAST2SMS_API_URL is accepted as an alias. */
+  SMS_OTP_API_URL: z.string().trim().default('https://www.fast2sms.com/dev/bulkV2'),
+  /** q = Quick SMS (works without DLT; the central backend's default), dlt = approved DLT template. */
+  FAST2SMS_ROUTE: z.enum(['q', 'dlt']).default('q'),
+  FAST2SMS_SENDER_ID: optionalText,
+  FAST2SMS_MESSAGE_ID: optionalText,
+  /** 1 = the mock provider records codes in the loopback-only dev inbox (GET /__dev/otp-inbox). Never in production. */
+  OTP_DEV_INBOX: flag('0'),
+  SMS_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
   OTP_EXPIRY_MINUTES: z.coerce.number().int().min(1).max(10).default(5),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
-  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(15).max(300).default(60),
+  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(15).max(300).default(30),
   OTP_SMS_HOURLY_LIMIT: z.coerce.number().int().min(1).max(50).default(5),
 
   CORS_ORIGINS: z.string().default('').transform(value => value.split(',').map(item => item.trim()).filter(Boolean))
@@ -53,6 +62,12 @@ const baseSchema = z.object({
 
   APPROVAL_EXPIRY_MINUTES: z.coerce.number().int().min(2).max(120).default(15),
   SHIFT_GRACE_MINUTES: z.coerce.number().int().min(0).max(120).default(30),
+  /**
+   * Guards that have NO GuardAssignment document at all (data created before assignments existed) are
+   * treated as authorized for the gates of their own non-cancelled shifts. Turn off (0) after running
+   * scripts/migrate-guard-assignments so only explicit assignments count.
+   */
+  LEGACY_SHIFT_ASSIGNMENTS: flag('1'),
   JOBS_ENABLED: flag('1'),
   JOB_INTERVAL_SECONDS: z.coerce.number().int().min(2).max(300).default(5),
   OVERSTAY_MINUTES: z.coerce.number().int().min(15).max(24 * 60).default(240),
@@ -71,10 +86,17 @@ const baseSchema = z.object({
    * production, DEMO_MODE and DEMO_OTP_ENABLED on, and the number is in the
    * allowlist. Every other number still receives a random OTP.
    */
+  /**
+   * development = fixed DEV_OTP for the test guards in DEV_OTP_ALLOWED_MOBILES (no SMS; mock provider; never in
+   * production). live = random codes sent by OTP_PROVIDER. loadEnv maps development onto the DEMO_* settings below.
+   */
+  OTP_MODE: z.enum(['development', 'live']).default('live'),
   DEMO_MODE: flag('0'),
   DEMO_OTP_ENABLED: flag('0'),
   DEMO_OTP: z.string().trim().regex(/^\d{6}$/, 'Use 6 digits').optional(),
-  DEMO_OTP_ALLOWLIST: z.string().default('').transform(value => value.split(',').map(item => item.trim()).filter(Boolean))
+  DEMO_OTP_ALLOWLIST: z.string().default('').transform(value => value.split(',').map(item => item.trim()).filter(Boolean)
+    // A bare 10-digit Indian number is accepted and stored as +91XXXXXXXXXX.
+    .map(item => /^[6-9]\d{9}$/.test(item) ? '+91' + item : item))
     .pipe(z.array(z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use E.164 numbers such as +919000000001'))),
 
   API_DOCS_ENABLED: optionalText.transform(value => value === undefined ? undefined : value === '1' || value === 'true'),
@@ -90,7 +112,18 @@ const schema = baseSchema.superRefine((value, ctx) => {
   }
   if (value.OTP_PROVIDER === 'mock' && production) issue('OTP_PROVIDER', 'The mock OTP provider is only allowed outside production');
   if (value.OTP_PROVIDER !== 'mock' && !value.OTP_PROVIDER_API_KEY) issue('OTP_PROVIDER_API_KEY', 'Required for the selected OTP provider');
+  if (value.OTP_DEV_INBOX && (production || value.OTP_PROVIDER !== 'mock')) issue('OTP_DEV_INBOX', 'The OTP test inbox requires the mock provider outside production');
   if (value.OTP_PROVIDER === 'msg91' && !value.OTP_PROVIDER_TEMPLATE_ID) issue('OTP_PROVIDER_TEMPLATE_ID', 'Required for MSG91');
+  if (value.OTP_PROVIDER === 'fast2sms') {
+    if (value.OTP_PROVIDER_API_KEY && !/^[!-~]+$/.test(value.OTP_PROVIDER_API_KEY)) issue('FAST2SMS_API_KEY', 'The Fast2SMS key contains spaces or invalid characters');
+    let url: URL | undefined;
+    try { url = new URL(value.SMS_OTP_API_URL); } catch { /* reported below */ }
+    if (!url || url.protocol !== 'https:' || !/(^|\.)fast2sms\.com$/.test(url.hostname)) issue('SMS_OTP_API_URL', 'Use the HTTPS Fast2SMS endpoint (https://www.fast2sms.com/dev/bulkV2)');
+    if (value.FAST2SMS_ROUTE === 'dlt') {
+      if (!/^[A-Za-z]{3,6}$/.test(value.FAST2SMS_SENDER_ID ?? '')) issue('FAST2SMS_SENDER_ID', 'The DLT route needs the approved sender ID from Fast2SMS DLT Manager');
+      if (!/^[1-9]\d*$/.test(value.FAST2SMS_MESSAGE_ID ?? '')) issue('FAST2SMS_MESSAGE_ID', 'The DLT route needs the numeric message ID from Fast2SMS DLT Manager');
+    }
+  }
   if (value.STORAGE_PROVIDER === 'local' && production) issue('STORAGE_PROVIDER', 'Local file storage is not allowed in production');
   if (value.STORAGE_PROVIDER === 's3') {
     if (!value.STORAGE_BUCKET) issue('STORAGE_BUCKET', 'Required for S3 storage');
@@ -98,6 +131,13 @@ const schema = baseSchema.superRefine((value, ctx) => {
   }
   if (production && value.CORS_ORIGINS.some(origin => !origin.startsWith('https://'))) issue('CORS_ORIGINS', 'Production origins must use HTTPS');
   if (production && (value.DEMO_MODE || value.DEMO_OTP_ENABLED)) issue('DEMO_OTP_ENABLED', 'Demo mode and fixed OTPs are never allowed in production');
+  if (value.OTP_MODE === 'development') {
+    if (production) issue('OTP_MODE', 'Development OTP mode is never allowed in production; use OTP_MODE=live with an SMS provider');
+    else if (value.NODE_ENV !== 'development' && value.NODE_ENV !== 'test') issue('OTP_MODE', 'Development OTP mode requires NODE_ENV=development');
+    if (value.OTP_PROVIDER !== 'mock') issue('OTP_PROVIDER', 'Development OTP mode sends no SMS: use OTP_PROVIDER=mock');
+    if (!value.DEMO_OTP) issue('DEV_OTP', 'Set the six-digit development OTP');
+    if (!value.DEMO_OTP_ALLOWLIST.length) issue('DEV_OTP_ALLOWED_MOBILES', 'List the test guard numbers that may use the development OTP');
+  }
   if (value.DEMO_OTP_ENABLED && !value.DEMO_MODE) issue('DEMO_MODE', 'DEMO_OTP_ENABLED requires DEMO_MODE');
   if (value.DEMO_OTP_ENABLED && !value.DEMO_OTP) issue('DEMO_OTP', 'Required when DEMO_OTP_ENABLED is on');
   if (value.DEMO_OTP_ENABLED && !value.DEMO_OTP_ALLOWLIST.length) issue('DEMO_OTP_ALLOWLIST', 'List the synthetic demo numbers allowed to use the demo OTP');
@@ -129,6 +169,18 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   input.JWT_REFRESH_EXPIRY ??= source.JWT_REFRESH_EXPIRES_IN;
   if (!input.OTP_EXPIRY_MINUTES && source.OTP_EXPIRY_SECONDS) input.OTP_EXPIRY_MINUTES = String(Math.ceil(Number(source.OTP_EXPIRY_SECONDS) / 60));
   if (!input.OTP_PROVIDER_API_KEY && source.OTP_PROVIDER === 'fast2sms') input.OTP_PROVIDER_API_KEY = source.FAST2SMS_API_KEY;
+  input.SMS_OTP_API_URL ||= source.FAST2SMS_API_URL;
+  // OTP_MODE=development: fixed DEV_OTP for allowlisted test guards, built on the demo OTP checks (never production).
+  if (source.OTP_MODE === 'development') {
+    input.DEMO_MODE = 'true';
+    input.DEMO_OTP_ENABLED = 'true';
+    input.DEMO_OTP ||= source.DEV_OTP;
+    input.DEMO_OTP_ALLOWLIST ||= source.DEV_OTP_ALLOWED_MOBILES;
+    input.OTP_PROVIDER ||= 'mock';
+  }
+  // Same variable names as the central backend, so one .env can configure every MyEgate API.
+  if (!input.OTP_PROVIDER_API_KEY && source.OTP_PROVIDER === 'msg91') input.OTP_PROVIDER_API_KEY = source.MSG91_AUTH_KEY;
+  input.OTP_PROVIDER_TEMPLATE_ID ||= source.MSG91_TEMPLATE_ID;
   if (!input.STORAGE_BUCKET) input.STORAGE_BUCKET = source.AWS_S3_BUCKET;
   for (const key of Object.keys(input)) if (input[key] === '') delete input[key];
   const result = schema.safeParse(input);
@@ -138,7 +190,21 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       reason: input[String(issue.path[0])] ? issue.message : 'missing',
     })));
   }
+  const hosted = hostedEnvironment(source);
+  if (hosted && (result.data.DEMO_OTP_ENABLED || result.data.OTP_MODE === 'development')) {
+    // Fixed OTPs are for an isolated local machine only, never a public staging or production deployment.
+    throw new ConfigurationError([{ name: 'OTP_MODE', reason: `Fixed OTPs are not allowed on a hosted or staging environment (${hosted})` }]);
+  }
   return result.data;
+}
+
+/** Names the hosting platform or declared stage when this process is not a local development machine. */
+export function hostedEnvironment(source: NodeJS.ProcessEnv) {
+  const stage = (source.APP_ENV ?? source.DEPLOY_ENV ?? source.ENVIRONMENT ?? '').trim().toLowerCase();
+  if (['staging', 'stage', 'production', 'prod', 'preview', 'uat'].includes(stage)) return 'APP_ENV=' + stage;
+  const platforms: [string, string][] = [['VERCEL', 'Vercel'], ['RENDER', 'Render'], ['RAILWAY_ENVIRONMENT', 'Railway'], ['FLY_APP_NAME', 'Fly.io'],
+    ['K_SERVICE', 'Cloud Run'], ['DYNO', 'Heroku'], ['WEBSITE_SITE_NAME', 'Azure App Service'], ['AWS_EXECUTION_ENV', 'AWS'], ['ECS_CONTAINER_METADATA_URI_V4', 'AWS ECS']];
+  return platforms.find(([key]) => source[key])?.[1];
 }
 
 export const docsEnabled = (env: Env) => env.API_DOCS_ENABLED ?? env.NODE_ENV !== 'production';

@@ -25,6 +25,8 @@ export const v1Controller = (s: Services) => ({
       profile: await s.profile.profile(identity, resolved.assignment), assignment: resolved.assignment ?? null, assignments: resolved.assignments } };
   },
   sessions: async ({ identity }: In) => ({ data: await s.auth.sessions(identity.claims) }),
+  /** On/off duty from server time; available without a shift so the off-duty dashboard can show the schedule. */
+  dutyStatus: async ({ identity }: In) => ({ data: await s.assignments.dutyStatus(identity.userId) }),
   revokeSession: async ({ identity, params }: In<undefined, undefined, typeof v.sessionParams>) =>
     ({ data: await s.auth.revokeSession(identity.claims, params.id), message: 'Session revoked' }),
 

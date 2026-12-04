@@ -10,8 +10,8 @@ export const page = <T extends z.ZodType>(item: T) => z.object({
   pagination: z.object({ page: z.number(), limit: z.number(), total: z.number(), totalPages: z.number(), hasNextPage: z.boolean() }),
 });
 
-export const challenge = z.object({ challengeId: id, expiresIn: z.number(), resendAfter: z.number(), maskedMobileNumber: z.string(),
-  devOtp: z.string().optional().describe('Only in development with the mock OTP provider') });
+export const challenge = z.object({ challengeId: id, expiresIn: z.number(), resendAfter: z.number(), maskedMobileNumber: z.string() })
+  .describe('Identical for every number (registered or not); the code itself is never returned');
 export const tokens = z.object({ accessToken: z.string(), refreshToken: z.string(), accessExpiresIn: z.number(), refreshExpiresAt: date, sessionId: id });
 export const assignment = z.object({
   id, shiftId: id, guardId: id, societyId: id, societyName: z.string(), timezone: z.string(), gateId: id, gateName: z.string(),
@@ -19,7 +19,11 @@ export const assignment = z.object({
   settings: z.object({ qrVisitorPassEnabled: z.boolean(), dailyHelpEnabled: z.boolean(), parkingEnabled: z.boolean() }),
 });
 export const login = tokens.extend({
-  guard: z.object({ id, fullName: nullableString, roles: z.array(z.string()) }),
+  guard: z.object({
+    id: id.describe('SecurityGuard record id'), userId: id, fullName: nullableString, mobileNumber: z.string().describe('Masked'),
+    employeeCode: nullableString, role: z.literal('SECURITY_GUARD'), roles: z.array(z.string()), status: z.enum(['ACTIVE', 'INACTIVE']),
+    society: z.object({ id, name: z.string() }).nullable(), gate: z.object({ id, name: z.string() }).nullable().describe('Null until a shift is current'),
+  }),
   assignment: assignment.nullable(), assignments: z.array(assignment), nextAction: z.enum(['DASHBOARD', 'SELECT_ASSIGNMENT', 'NO_ACTIVE_SHIFT']),
 });
 export const session = z.object({ sessionId: id, userId: id, device: z.object({ deviceId: z.string(), platform: z.string(), appVersion: z.string() }),

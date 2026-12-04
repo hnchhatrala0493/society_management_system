@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Activity, Building2, CalendarCheck, LayoutDashboard, Menu, Settings, ShieldCheck, Users, X } from 'lucide-react';
-import { NavLink, Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { NavLink, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage, queryClient, request } from '../api';
@@ -124,22 +124,34 @@ function AuditLogs() {
   </section>;
 }
 
+const societyLinks = [['All Societies', '/super-admin/societies'], ['Add Society', '/super-admin/societies/create'],
+  ...['ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'].map(status => [roleLabel(status) + ' Societies', '/super-admin/societies?status=' + status])] as const;
+/** The Society Management entry that matches the current URL; the status filters differ only by query string, so NavLink cannot tell them apart. */
+function activeSocietyLink(pathname: string, search: string) {
+  if (pathname === '/super-admin/societies/create') return '/super-admin/societies/create';
+  if (pathname !== '/super-admin/societies') return undefined;
+  const status = new URLSearchParams(search).get('status');
+  return status ? societyLinks.find(([, to]) => to.endsWith('?status=' + status))?.[1] : '/super-admin/societies';
+}
+
 const navigation = [['dashboard', 'Dashboard', LayoutDashboard], ['societies', 'Society Management', Building2], ['demo-requests', 'Demo Requests', CalendarCheck], ['administrators', 'Society Administrators', Users], ['users', 'Platform Users', Users],
   ['roles', 'Roles and Permissions', ShieldCheck], ['audit-logs', 'Audit Logs', Activity], ['platform-settings', 'Platform Settings', Settings]] as const;
 export default function SuperAdminLayout({ administrator, links, signOut }: { administrator: Bootstrap['administrator']; links?: Bootstrap['navigation']; signOut: () => void }) {
   const [drawer, setDrawer] = useState(false);
+  const { pathname, search } = useLocation();
   const visible = (path: string) => links?.some(item => item.path === '/super-admin/' + path) ?? true;
+  const inSocieties = pathname === '/super-admin/societies' || pathname.startsWith('/super-admin/societies/');
+  const societyChild = inSocieties ? activeSocietyLink(pathname, search) : undefined;
+  const societiesState = !inSocieties ? '' : societyChild ? ' has-active-child' : ' is-active';
   return <div className={'admin-shell' + (drawer ? ' drawer-open' : '')}>
     {drawer && <button className="drawer-backdrop" aria-label="Close sidebar" onClick={() => setDrawer(false)} />}
     <aside className="sidebar"><div className="sidebar-brand"><Link to="/super-admin/dashboard"><Brand /></Link><button className="icon-button mobile-toggle" aria-label="Close sidebar" onClick={() => setDrawer(false)}><X size={20} /></button></div>
       <nav className="nav-group" aria-label="Platform navigation">{navigation.filter(([path]) => visible(path)).map(([path, label, Icon]) => path === 'societies' ?
-        <details key={path} className="setup-nav" open><summary><Icon size={19} /><span>{label}</span></summary>
-          <Link to="/super-admin/societies" onClick={() => setDrawer(false)}>All Societies</Link>
-          <Link to="/super-admin/societies/create" onClick={() => setDrawer(false)}>Add Society</Link>
-          {['ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'].map(status => <Link key={status} to={'/super-admin/societies?status=' + status} onClick={() => setDrawer(false)}>{roleLabel(status)} Societies</Link>)}
-        </details> : <NavLink key={path} to={'/super-admin/' + path} onClick={() => setDrawer(false)}><Icon size={19} /><span>{label}</span></NavLink>)}
-        {visible('reports') && <NavLink to="/super-admin/reports" onClick={() => setDrawer(false)}><Activity size={19} /><span>Reports and Analytics</span></NavLink>}
-        {visible('profile') && <NavLink to="/super-admin/profile" onClick={() => setDrawer(false)}><Users size={19} /><span>My Profile</span></NavLink>}</nav></aside>
+        <details key={path} className={'setup-nav' + societiesState} open><summary title={label}><Icon size={20} /><span>{label}</span></summary>
+          {societyLinks.map(([text, to]) => <Link key={to} to={to} title={text} aria-current={societyChild === to ? 'page' : undefined} onClick={() => setDrawer(false)}><span>{text}</span></Link>)}
+        </details> : <NavLink key={path} to={'/super-admin/' + path} title={label} onClick={() => setDrawer(false)}><Icon size={20} /><span>{label}</span></NavLink>)}
+        {visible('reports') && <NavLink to="/super-admin/reports" title="Reports and Analytics" onClick={() => setDrawer(false)}><Activity size={20} /><span>Reports and Analytics</span></NavLink>}
+        {visible('profile') && <NavLink to="/super-admin/profile" title="My Profile" onClick={() => setDrawer(false)}><Users size={20} /><span>My Profile</span></NavLink>}</nav></aside>
     <div className="admin-main" inert={drawer || undefined}><main className="workspace"><div className="panel setup-title platform-header"><span><button className="icon-button mobile-toggle" aria-label="Open sidebar" onClick={() => setDrawer(true)}><Menu size={20} /></button> Super Administrator</span><Button variant="outline" onClick={signOut}>Log out</Button></div>
       <Routes>
         <Route path="/super-admin/dashboard" element={<Dashboard />} />

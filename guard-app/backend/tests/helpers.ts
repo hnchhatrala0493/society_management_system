@@ -6,7 +6,7 @@ import { ensureIndexes, mongoClientOptions } from '../src/config/database';
 import { loadEnv, type Env } from '../src/config/env';
 import { createLogger } from '../src/config/logger';
 import {
-  Block, Flat, Gate, GuardShift, SecurityGuard, Session, Society, SocietyMembership, User, Visitor,
+  Block, Flat, Gate, GuardAssignment, GuardShift, SecurityGuard, Session, Society, SocietyMembership, User, Visitor,
 } from '../src/models/shared';
 import { createServices } from '../src/services';
 import { TokenService } from '../src/services/token.service';
@@ -54,18 +54,27 @@ export async function createSociety(options: { modules?: Record<string, boolean>
   return { society, societyId: String(societyId), block, gate, otherGate, flats, emptyFlat, residents, ...guard };
 }
 
-export async function createGuard(societyId: Types.ObjectId, gateId: Types.ObjectId, options: { shift?: boolean; status?: 'ACTIVE' | 'INACTIVE'; mobile?: string } = {}) {
+/**
+ * An enrolled guard with an ACTIVE assignment authorizing every gate of the society (primary: `gateId`) and,
+ * unless `shift: false`, a current shift. `assignment: false` creates a legacy guard (no assignment document).
+ */
+export async function createGuard(societyId: Types.ObjectId, gateId: Types.ObjectId,
+  options: { shift?: boolean; status?: 'ACTIVE' | 'INACTIVE'; mobile?: string; assignment?: false | { gateIds?: Types.ObjectId[]; effectiveFrom?: Date; effectiveUntil?: Date; status?: 'ACTIVE' | 'SUSPENDED' | 'ENDED' } } = {}) {
   const user = await User.create({ mobileNumber: options.mobile ?? uniqueMobile(), countryCode: '+91', fullName: 'Guard ' + randomUUID().slice(0, 4), profileCompleted: true });
   const guard = await SecurityGuard.create({ societyId, userId: user._id, status: options.status ?? 'ACTIVE', agencyName: 'Shield Security' });
   const now = Date.now();
+  const assignment = options.assignment === false ? null : await GuardAssignment.create({ societyId, guardId: guard._id, userId: user._id,
+    authorizedGateIds: options.assignment?.gateIds ?? (await Gate.find({ societyId }).select('_id').lean()).map(row => row._id), primaryGateId: gateId,
+    assignmentType: 'PERMANENT', effectiveFrom: options.assignment?.effectiveFrom ?? new Date(now - 86_400_000),
+    effectiveUntil: options.assignment?.effectiveUntil, status: options.assignment?.status ?? 'ACTIVE' });
   const shift = options.shift === false ? null : await GuardShift.create({ societyId, guardId: guard._id, gateId, status: 'SCHEDULED',
-    startsAt: new Date(now - 3_600_000), endsAt: new Date(now + 6 * 3_600_000), name: 'Day' });
-  return { guardUser: user, guard, shift, mobile: user.mobileNumber };
+    startsAt: new Date(now - 3_600_000), endsAt: new Date(now + 6 * 3_600_000), name: 'Day', ...(assignment ? { assignmentId: assignment._id } : {}) });
+  return { guardUser: user, guard, shift, assignment, mobile: user.mobileNumber };
 }
 
 /** Runs the full OTP login flow and returns tokens. */
 export async function login(api: () => request.Agent | ReturnType<typeof request>, mobile: string, deviceInfo = device()) {
-  const send = await api().post('/api/guard/auth/send-otp').send({ countryCode: '+91', mobileNumber: mobile.slice(3) });
+  const send = await api().post('/api/guard/auth/send-otp').send({ mobileNumber: mobile.slice(3) });
   if (send.status !== 200) throw new Error('send-otp failed: ' + JSON.stringify(send.body));
   const verify = await api().post('/api/guard/auth/verify-otp').send({ challengeId: send.body.data.challengeId, otp: OTP, device: deviceInfo });
   if (verify.status !== 200) throw new Error('verify-otp failed: ' + JSON.stringify(verify.body));

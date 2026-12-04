@@ -67,12 +67,25 @@ h1,h2,h3 { font-weight: 720; letter-spacing: -.035em; }
 .sidebar-brand { min-height: 78px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
 .sidebar-brand .brand > span > span { color: #77bcff; }
 .sidebar nav { flex: 1; overflow-y: auto; scrollbar-width: thin; padding-bottom: 15px; }
-.nav-group { display: grid; gap: 4px; margin: 8px 0 18px; }
+.nav-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; margin: 6px 0 14px; }
 .nav-heading { padding: 0 11px 7px; font-size: .67rem; color: #a7bcdf; font-weight: 650; letter-spacing: .11em; text-transform: uppercase; white-space: nowrap; }
-.nav-group a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; height: 43px; border-radius: 10px; font-size: .88rem; font-weight: 545; color: #dbe8fe; }
-.nav-group a svg { flex: none; }
-.nav-group a:hover { background: #ffffff14; color: #fff; }
-.nav-group a[aria-current="page"] { color: white; background: var(--royal); box-shadow: 0 4px 12px #061a5360; font-weight: 660; }
+/* Sidebar items: one shape for links and the collapsible group header. No borders or shadows, so selection never shifts layout. */
+.nav-group a,.setup-nav > summary { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; height: auto; padding: 0 12px 0 14px;
+  border: 0; border-radius: 8px; box-shadow: none; font-size: .88rem; font-weight: 500; line-height: 1.25; color: #dce9ff;
+  transition: background-color .16s ease, color .16s ease; }
+.nav-group a > svg,.setup-nav > summary > svg:first-child { flex: none; width: 20px; height: 20px; color: #c4d6ef; transition: color .16s ease; }
+.nav-group a > span,.setup-nav > summary > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-group a:hover,.setup-nav > summary:hover { background: #ffffff12; color: #fff; }
+.nav-group a:hover > svg,.setup-nav > summary:hover > svg:first-child { color: #fff; }
+.nav-group a[aria-current="page"],.setup-nav.is-active > summary,.setup-nav.has-active-child:not([open]) > summary { background: #24518a; color: #fff; font-weight: 600; }
+.nav-group a[aria-current="page"] > svg,.setup-nav.is-active > summary > svg,.setup-nav.has-active-child > summary > svg { color: #fff; }
+.nav-group a[aria-current="page"]:hover,.setup-nav.is-active > summary:hover,.setup-nav.has-active-child:not([open]) > summary:hover { background: #2a5b98; }
+.nav-group a[aria-current="page"]::before,.setup-nav.is-active > summary::before,.setup-nav.has-active-child:not([open]) > summary::before {
+  content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: #60a5fa; }
+/* Open group whose child is selected: the child carries the highlight, the header is only emphasised. */
+.setup-nav.has-active-child[open] > summary { color: #fff; font-weight: 600; }
+/* Inset focus ring: the scrollable nav clips outlines drawn outside the item (that clipping left only top and bottom lines). */
+.nav-group a:focus-visible,.setup-nav > summary:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
 .sidebar-footer { border-top: 1px solid #ffffff24; padding: 17px 9px 20px; display: flex; align-items: center; gap: 10px; font-size: .76rem; color: #bfd4f9; }
 .sidebar-footer svg { flex: none; }
 .collapsed .sidebar .brand > span,.collapsed .sidebar-footer span,.collapsed .nav-heading,.collapsed .nav-group a span { display: none; }
@@ -215,10 +228,9 @@ h1,h2,h3 { font-weight: 720; letter-spacing: -.035em; }
   .quick-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }.panel { padding-inline: 13px; }.notification-menu { right: -45px; }
 }
 
-.setup-nav summary { display:flex; align-items:center; gap:10px; min-height:43px; padding:8px 12px; cursor:pointer; font-size:.88rem; font-weight:650; color:#dbe8fe; list-style:none; }
+.setup-nav > summary { cursor: pointer; list-style: none; }
 .setup-nav summary::-webkit-details-marker { display:none; }
-.setup-nav summary span { flex:1; }
-.setup-nav > a { padding-left:22px; min-height:36px; height:auto; }
+.setup-nav > a { min-height: 36px; padding-left: 46px; font-size: .84rem; }
 .collapsed .setup-nav:not([open]) summary span,.collapsed .setup-nav:not([open]) summary svg:last-child { display:none; }
 .collapsed .setup-nav > a { min-width:128px; }
 .drawer-open.collapsed .setup-nav summary span { display:inline; }

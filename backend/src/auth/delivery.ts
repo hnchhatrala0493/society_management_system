@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { HttpError } from '../http.js';
+import { devOtpInbox, type DevOtpInbox } from './dev-inbox.js';
 
 export type OtpProvider =
   | { mode: 'local'; send: (mobile: string, otp: string) => Promise<void> }
@@ -29,8 +30,16 @@ async function json(response: Response, timeoutError = unavailable): Promise<unk
   }
 }
 
-export function codeDelivery(config: Config): OtpProvider {
-  if (config.OTP_PROVIDER === 'mock') return { mode: 'local', send: async () => {} };
+/**
+ * The single provider factory for the Resident API and the Admin Portal (which imports it). OTP_PROVIDER switches
+ * between mock, fast2sms, msg91 and twilio-verify. `app` only labels entries in the dev inbox.
+ */
+export function codeDelivery(config: Config, app = 'Resident App', inbox: DevOtpInbox = devOtpInbox): OtpProvider {
+  if (config.OTP_PROVIDER === 'mock') {
+    // Sends nothing. With OTP_DEV_INBOX=1 (development/test only) the code goes to the loopback-only dev inbox.
+    const record = config.OTP_DEV_INBOX === '1' && config.NODE_ENV !== 'production';
+    return { mode: 'local', send: async (mobile, otp) => { if (record) inbox.record(mobile, otp, app, config.OTP_EXPIRY_SECONDS); } };
+  }
   if (config.OTP_PROVIDER === 'fast2sms') {
     return { mode: 'local', async send(mobile, otp) {
       if (!/^\+91[6-9]\d{9}$/.test(mobile)) {

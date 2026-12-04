@@ -6,6 +6,7 @@ import pino from 'pino';
 import swagger from 'swagger-ui-express';
 import { Challenges } from './auth/challenges.js';
 import { codeDelivery, type OtpProvider } from './auth/delivery.js';
+import { mountDevOtpInbox } from './auth/dev-inbox.js';
 import { authRoutes } from './auth/routes.js';
 import { AuthService } from './auth/service.js';
 import { ConfigurationError, isProduction, loadConfig, type Config } from './config.js';
@@ -53,7 +54,8 @@ function securityHeaders(res: Response, production: boolean, docs = false) {
   if (production) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 }
 
-const healthPaths = ['/', '/api/health', '/api/v1/health'];
+const healthPaths = ['/', '/health', '/api/health', '/api/v1/health'];
+const readyPaths = ['/ready', '/api/v1/ready'];
 const liveness: RequestHandler = (_, res) => {
   res.set('Cache-Control', 'no-store');
   respond(res, { status: 'ok' });
@@ -110,9 +112,10 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
     ...platform.definitions.map(route => ({ ...route, authenticated: true })),
   ]);
   app.get(healthPaths, liveness);
-  app.get('/api/v1/ready', async (_, res) => {
+  app.get(readyPaths, async (_, res) => {
+    res.set('Cache-Control', 'no-store');
     if (!await ready()) throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
-    respond(res, { status: 'ready' });
+    respond(res, { status: 'ready', dependencies: { mongodb: 'ok', redis: 'ok' } });
   });
   app.get('/api/openapi.json', (_, res) => res.json(spec));
   app.use('/api/docs', (_, res, next) => {
@@ -120,6 +123,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
     next();
   });
   app.use('/api/docs', swagger.serve, swagger.setup(spec, { swaggerOptions: { persistAuthorization: false } }));
+  if (config.OTP_DEV_INBOX === '1' && config.OTP_PROVIDER === 'mock' && config.NODE_ENV !== 'production') mountDevOtpInbox(app);
   app.use('/api/v1/auth', auth.router);
   if (config.GUARD_AUTH_TEST_PREVIEW === '1') app.use('/api/v1/guard', guardRoutes(service, challenges, ensureDataServices));
   app.use('/api/v1', publicApp.router);

@@ -55,7 +55,23 @@ export const GuardShift = model('GuardShift', new Schema({
   startsAt: { type: Date, required: true }, endsAt: { type: Date, required: true },
   status: { type: String, enum: ['SCHEDULED', 'CANCELLED', 'COMPLETED'], default: 'SCHEDULED', required: true },
   name: String,
+  // Added with independent guard assignments (all optional; older shifts stay valid).
+  assignmentId: { type: oid, ref: 'GuardAssignment' },
+  shiftType: { type: String, enum: ['MORNING', 'AFTERNOON', 'NIGHT', 'CUSTOM', 'OVERNIGHT'] },
+  replacementForGuardId: { type: oid, ref: 'SecurityGuard' }, replacesShiftId: { type: oid, ref: 'GuardShift' }, scheduleId: oid,
+  createdBy: { type: oid, ref: 'User' }, cancelledAt: Date, cancelledBy: { type: oid, ref: 'User' }, cancelReason: String,
 }, opts).index({ societyId: 1, guardId: 1, startsAt: -1 }).index({ societyId: 1, gateId: 1, endsAt: 1 }));
+
+/** Where a guard may work, independent of when (GuardShift). See guard-app/backend/src/models/shared.ts. */
+export const GuardAssignment = model('GuardAssignment', new Schema({
+  societyId, guardId: { type: oid, ref: 'SecurityGuard', required: true }, userId: { type: oid, ref: 'User' },
+  authorizedGateIds: { type: [{ type: oid, ref: 'Gate' }], required: true }, primaryGateId: { type: oid, ref: 'Gate' },
+  assignmentType: { type: String, enum: ['PERMANENT', 'TEMPORARY', 'REPLACEMENT'], required: true, default: 'PERMANENT' },
+  effectiveFrom: { type: Date, required: true }, effectiveUntil: Date,
+  status: { type: String, enum: ['ACTIVE', 'SUSPENDED', 'ENDED'], required: true, default: 'ACTIVE' },
+  assignedBy: { type: oid, ref: 'User' }, replacesGuardId: { type: oid, ref: 'SecurityGuard' },
+  source: { type: String, enum: ['ADMIN', 'MIGRATION', 'LEGACY_API'], default: 'ADMIN' }, notes: String,
+}, opts).index({ guardId: 1, status: 1, effectiveFrom: 1 }).index({ societyId: 1, status: 1 }));
 
 export const AuditLog = model('AuditLog', new Schema({
   societyId: { type: oid, ref: 'Society' }, actorId: { type: oid, ref: 'User', required: true },
@@ -98,7 +114,7 @@ export const VisitorPass = model('VisitorPass', new Schema({
   maxUses: Number, useCount: Number, lastUsedAt: Date, issuedBy: { type: oid, ref: 'User' },
 }, opts).index({ tokenDigest: 1 }, { unique: true }).index({ societyId: 1, invitationId: 1 }));
 
-export const platformModels = [AdminGrant, SocietySettings, Floor, Gate, SecurityGuard, GuardShift, AuditLog, Role, Avatar, VisitorInvitation, VisitorPass];
+export const platformModels = [AdminGrant, SocietySettings, Floor, Gate, SecurityGuard, GuardShift, GuardAssignment, AuditLog, Role, Avatar, VisitorInvitation, VisitorPass];
 
 export async function audit(entry: { societyId?: string | null; actorId: string; action: string; actorRole?: string;
   resourceType?: string; resourceId?: string; changedFields?: string[] }) {

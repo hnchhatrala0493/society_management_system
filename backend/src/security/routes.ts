@@ -6,7 +6,7 @@ import { allows, authorityFor, forbidden, requirePermission } from '../access/au
 import { conflict, cursorQuery, define, isDuplicate, notFound, page } from '../core/routes.js';
 import { guardContext, guardUnavailable, selectGuardAssignment } from '../guard/service.js';
 import { HttpError } from '../http.js';
-import { audit, Gate, GuardShift, SecurityGuard, VisitorInvitation } from '../platform/models.js';
+import { audit, Gate, GuardAssignment, GuardShift, SecurityGuard, VisitorInvitation } from '../platform/models.js';
 import { Delivery, Society, Visitor } from '../resident/models.js';
 import type { Identity } from '../resident/service.js';
 import { maskMobile } from '../residents/views.js';
@@ -153,7 +153,18 @@ export function securityRoutes() {
         if (await GuardShift.exists({ guardId: guard._id, status: 'SCHEDULED', startsAt: { $lt: endsAt }, endsAt: { $gt: startsAt } })) {
           throw conflict('SHIFT_OVERLAP', 'This guard already has a shift in that period');
         }
-        const row = await GuardShift.create({ societyId, guardId: guard._id, gateId: body.gateId, startsAt, endsAt, name: body.name, status: 'SCHEDULED' });
+        // Shifts must reference an assignment that authorizes the gate. A guard without any assignment yet
+        // (enrolled through this API) gets one for this gate, so existing clients keep working.
+        let assignmentId = (await GuardAssignment.findOne({ guardId: guard._id, societyId, status: 'ACTIVE', authorizedGateIds: body.gateId,
+          effectiveFrom: { $lte: startsAt }, $or: [{ effectiveUntil: null }, { effectiveUntil: { $exists: false } }, { effectiveUntil: { $gte: endsAt } }] }).select('_id').lean())?._id;
+        if (!assignmentId) {
+          if (await GuardAssignment.exists({ guardId: guard._id })) throw conflict('GATE_NOT_AUTHORIZED', 'This guard is not assigned to that gate for this period');
+          const created = await GuardAssignment.create({ societyId, guardId: guard._id, userId: guard.userId, authorizedGateIds: [body.gateId], primaryGateId: body.gateId,
+            assignmentType: 'PERMANENT', effectiveFrom: new Date(Math.min(startsAt.getTime(), Date.now())), status: 'ACTIVE', assignedBy: identity.claims.sub, source: 'LEGACY_API' });
+          assignmentId = created._id;
+        }
+        const row = await GuardShift.create({ societyId, guardId: guard._id, gateId: body.gateId, startsAt, endsAt, name: body.name, status: 'SCHEDULED',
+          assignmentId, shiftType: 'CUSTOM', createdBy: identity.claims.sub });
         await audit({ societyId, actorId: identity.claims.sub, action: 'guard.gate_assigned', resourceType: 'GuardShift', resourceId: String(row._id) });
         return { id: String(row._id), guardId: String(guard._id), gateId: body.gateId, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), status: row.status };
       } }),

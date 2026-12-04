@@ -1,6 +1,8 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiRequest, endSession, useSession } from '../services/api';
+import { AppState } from 'react-native';
+import { apiRequest, endSession, onShiftRequired, useSession } from '../services/api';
+import { countdown, OffDutyDashboard, useCountdown, type DutyStatus } from '../guard/off-duty';
 import { closeRealtime, refreshRealtimeRooms, useRealtime } from '../hooks/useRealtime';
 import type { Dashboard, Selection } from '../guard/model';
 import { GuardWorkspace } from '../guard/workspace';
@@ -15,6 +17,7 @@ function LiveGuard() {
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
+  const [duty, setDuty] = useState<{ status: DutyStatus; receivedAt: number }>();
   const pending = useRef<AbortController | null>(null);
 
   const load = useCallback(async (shiftId?: string) => {
@@ -28,12 +31,15 @@ function LiveGuard() {
         await apiRequest('/guard/select-assignment', { method: 'POST', body: JSON.stringify({ shiftId }), signal });
         refreshRealtimeRooms();
       }
-      const result = await apiRequest<Selection>('/guard/assignments', { signal });
-      const next = result.assignment ? await apiRequest<Dashboard>('/guard/dashboard', { signal }) : undefined;
+      // Server-authoritative duty status first: off duty shows the schedule, never the gate workspace.
+      const status = await apiRequest<DutyStatus>('/guard/duty-status', { signal });
+      const result = status.onDuty ? await apiRequest<Selection>('/guard/assignments', { signal }) : undefined;
+      const next = result?.assignment ? await apiRequest<Dashboard>('/guard/dashboard', { signal }) : undefined;
       if (signal.aborted) return;
+      setDuty({ status, receivedAt: Date.now() });
       setSelection(result);
       setDashboard(next);
-      setChoosing(!next);
+      setChoosing(status.onDuty && !next);
     } catch (cause) {
       if (signal.aborted) return;
       setDashboard(undefined);
@@ -57,10 +63,30 @@ function LiveGuard() {
     quiet.current = true;
     apiRequest<Dashboard>('/guard/dashboard').then(setDashboard).catch(() => {}).finally(() => { quiet.current = false; });
   }, [dashboard]);
-  useRealtime(['dashboard:updated', 'visitor:created', 'visitor:approval-updated', 'visitor:checked-in', 'visitor:checked-out', 'shift:updated'], refreshQuietly);
+  useRealtime(['dashboard:updated', 'visitor:created', 'visitor:approval-updated', 'visitor:checked-in', 'visitor:checked-out'], refreshQuietly);
+  useRealtime(['shift:updated'], useCallback(() => void load(), [load]));
+  // Ask the server again when it says the duty status changes (shift start or end), and when the app returns to the foreground.
+  const changeIn = duty?.status.secondsUntilChange;
+  useEffect(() => {
+    if (changeIn === null || changeIn === undefined) return;
+    const timer = setTimeout(() => void load(), Math.min(changeIn + 2, 6 * 3600) * 1000);
+    return () => clearTimeout(timer);
+  }, [changeIn, duty?.receivedAt, load]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void load(); });
+    return () => subscription.remove();
+  }, [load]);
+  const left = useCountdown(duty?.status.secondsUntilChange ?? null, duty?.receivedAt ?? 0);
+  // A gate action refused because the shift ended: reload so the off-duty screen replaces the workspace.
+  useEffect(() => onShiftRequired(() => void load()), [load]);
   const logout = () => { closeRealtime(); void endSession().catch(() => {}).finally(() => router.replace('/guard-login')); };
 
-  if (dashboard && !choosing) return <GuardWorkspace dashboard={dashboard} busy={busy} error={error}
+  if (duty && !duty.status.onDuty) return <OffDutyDashboard duty={duty.status} receivedAt={duty.receivedAt} busy={busy} error={error}
+    onRefresh={() => void load()} onLogout={logout} />;
+  const current = duty?.status.currentShift;
+  const dutyNote = current ? `On duty · ${current.gateName} · until ${new Date(current.endsAt).toLocaleTimeString([], { timeZone: current.timezone, hour: '2-digit', minute: '2-digit' })}`
+    + (left !== null ? ` (gate access ends in ${countdown(left)})` : '') : undefined;
+  if (dashboard && !choosing) return <GuardWorkspace dashboard={dashboard} busy={busy} error={error} dutyNote={dutyNote}
     canSelect={(selection?.assignments.length ?? 0) > 1} onSelect={() => setChoosing(true)} onRefresh={() => void load()} onChanged={refreshQuietly} onLogout={logout} />;
 
   return <GuardTheme theme={preferences.theme}><GuardHeader title={t('Select assignment')} back={dashboard ? () => setChoosing(false) : undefined} />
@@ -80,8 +106,6 @@ function LiveGuard() {
 
 export default function GuardScreen() {
   const session = useSession();
-  const { preview } = useLocalSearchParams<{ preview?: string }>();
-  if (__DEV__ && preview === '1') return <GuardWorkspace preview onLogout={() => router.replace('/guard-login')} />;
   if (session) return <LiveGuard key={session.sessionId} />;
   return <GuardTheme theme="system"><GuardHeader title="Guard workspace" /><GuardScroll>
     <GuardEmpty icon="shield-outline" title="Sign in to continue" copy="Use the mobile number linked to your guard assignment." />

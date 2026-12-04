@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { Env } from '../config/env';
 import { AppError } from '../utils/http';
+import { sendOtpSms, type Fast2SmsConfig } from './fast2sms.service';
+import { devOtpInbox, type DevOtpInbox } from './dev-inbox';
 
 export interface OtpProvider {
   readonly name: string;
@@ -21,23 +23,20 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
 }
 
 /** Mock provider: never sends anything. Rejected by configuration in production. */
+/**
+ * Mock provider: never sends an SMS. Refused in production by configuration. With OTP_DEV_INBOX=1 the code is
+ * recorded in the loopback-only development inbox (never in API responses or logs).
+ */
 export class MockOtpProvider implements OtpProvider {
   readonly name = 'mock';
-  async send() {}
+  constructor(private inbox?: DevOtpInbox, private ttlSeconds = 300) {}
+  async send(mobile: string, code: string) { this.inbox?.record(mobile, code, 'Guard App', this.ttlSeconds); }
 }
 
 export class Fast2SmsProvider implements OtpProvider {
   readonly name = 'fast2sms';
-  constructor(private apiKey: string, private expiryMinutes: number) {}
-  async send(mobile: string, code: string) {
-    if (!/^\+91[6-9]\d{9}$/.test(mobile)) throw new AppError(400, 'INVALID_MOBILE', 'SMS delivery requires an Indian mobile number');
-    const response = await post('https://www.fast2sms.com/dev/bulkV2', { Authorization: this.apiKey }, {
-      route: 'q', numbers: mobile.slice(3),
-      message: `${code} is your MyEgate Guard login code. Valid for ${this.expiryMinutes} minutes. Do not share it with anyone.`,
-    });
-    const payload = z.object({ return: z.boolean() }).safeParse(await response.json().catch(() => null));
-    if (!response.ok || !payload.success || !payload.data.return) throw unavailable();
-  }
+  constructor(private config: Fast2SmsConfig, private fetcher: typeof fetch = fetch) {}
+  send(mobile: string, code: string) { return sendOtpSms(this.config, mobile, code, this.fetcher); }
 }
 
 export class Msg91Provider implements OtpProvider {
@@ -53,7 +52,11 @@ export class Msg91Provider implements OtpProvider {
 }
 
 export function createOtpProvider(env: Env): OtpProvider {
-  if (env.OTP_PROVIDER === 'fast2sms') return new Fast2SmsProvider(env.OTP_PROVIDER_API_KEY!, env.OTP_EXPIRY_MINUTES);
+  if (env.OTP_PROVIDER === 'fast2sms') {
+    return new Fast2SmsProvider({ apiUrl: env.SMS_OTP_API_URL, apiKey: env.OTP_PROVIDER_API_KEY!, route: env.FAST2SMS_ROUTE,
+      senderId: env.FAST2SMS_SENDER_ID, messageId: env.FAST2SMS_MESSAGE_ID, expiryMinutes: env.OTP_EXPIRY_MINUTES, timeoutMs: env.SMS_TIMEOUT_MS });
+  }
   if (env.OTP_PROVIDER === 'msg91') return new Msg91Provider(env.OTP_PROVIDER_API_KEY!, env.OTP_PROVIDER_TEMPLATE_ID!);
-  return new MockOtpProvider();
+  if (env.NODE_ENV === 'production') throw new Error('The mock OTP provider is not allowed in production');
+  return new MockOtpProvider(env.OTP_DEV_INBOX ? devOtpInbox : undefined, env.OTP_EXPIRY_MINUTES * 60);
 }

@@ -17,7 +17,7 @@ Run frontend and backend lint, build and tests from their respective folders. Po
 
 ## If the portal cannot reach the API
 
-Open `http://localhost:5001/api/v1/health` to check the listener and `/api/v1/ready` to check its MongoDB and Redis connections. Vite on port 5173 serves the page separately from the API. If the listener is absent, run `npm run dev` from `web/backend/` and check the startup log for missing settings. Copy `.env.example` into that folder and supply the shared Redis URL, signing and hashing secrets, and the selected OTP provider configuration. Match the browser's exact origin in `CORS_ORIGINS`.
+Open `http://localhost:5001/api/v1/health` to check the listener and `/api/v1/ready` to check its MongoDB and Redis connections. If startup fails with `Unavailable dependencies: MongoDB`, the preceding `Portal MongoDB connection error` entries show the target (scheme and host only, never credentials), the driver's error name, code and sanitized message, and a fix hint. `npm run dev` loads `.env` and then `.env.development.local`, so a `MONGODB_URI` in the second file wins. Vite on port 5173 serves the page separately from the API. If the listener is absent, run `npm run dev` from `web/backend/` and check the startup log for missing settings. Copy `.env.example` into that folder and supply the shared Redis URL, signing and hashing secrets, and the selected OTP provider configuration. Match the browser's exact origin in `CORS_ORIGINS`.
 
 ## Provision access
 
@@ -110,15 +110,28 @@ Society setup, resident writes and approval actions, visitor and delivery lifecy
 
 See [current API and screen mapping](backend/docs/API_INTEGRATION.md) for live dashboard reporting, tenant selection and the data audit.
 
+### Local development against the shared database
+
+To work on the same data as the Resident API without sending SMS, keep `MONGODB_URI` in `web/backend/.env` (the Resident API's database) and put only these overrides in `web/backend/.env.development.local`:
+
+```dotenv
+OTP_PROVIDER=mock
+OTP_DEV_INBOX=1
+REDIS_URL=redis://127.0.0.1:6380
+ENABLE_DEV_LOGIN=false
+```
+
+Sign in with a real administrator's mobile number. The code appears only at `http://127.0.0.1:5001/__dev/otp-inbox` on this machine and still goes through normal verification. Developer sign-in below is refused against a non-loopback database. Ports: Resident API 5000, Admin API 5001, Guard API 5002.
+
 ### Developer sign-in
 
-Start MongoDB and Redis locally. Configure these settings in `web/backend/.env` along with the required signing secrets.
+This profile uses an isolated loopback database. Start it with `npm run dev:db` from `web/backend` (data persists in `.local-runtime/mongodb-dev`) and start Redis locally. Configure these settings in `web/backend/.env` along with the required signing secrets.
 
 ```dotenv
 NODE_ENV=development
 HOST=127.0.0.1
 MONGODB_URI=mongodb://127.0.0.1:27017/myegate_staging
-REDIS_URL=redis://127.0.0.1:6379
+REDIS_URL=redis://127.0.0.1:6380
 OTP_PROVIDER=mock
 CORS_ORIGINS=http://localhost:5173
 ENABLE_DEV_LOGIN=true

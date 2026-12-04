@@ -72,7 +72,7 @@ export class ShiftService {
 
   async start(ctx: GuardContext, shiftId?: string) {
     const targetId = shiftId ?? ctx.assignment.shiftId;
-    const { assignments } = await this.assignments.current(ctx.userId);
+    const { assignments } = await this.assignments.current(ctx.userId, new Date(), { grace: true });
     const assignment = assignments.find(row => row.id === targetId);
     if (!assignment) throw new AppError(409, 'SHIFT_NOT_ACTIVE', 'This shift cannot be started now');
     if (await GuardAttendance.exists({ guardId: assignment.guardId, open: true })) throw errors.conflict('SHIFT_ALREADY_ACTIVE', 'Another shift is already in progress');

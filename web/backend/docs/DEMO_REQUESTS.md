@@ -138,7 +138,7 @@ npm run seed:demo-leads -- --cleanup    # removes only the seeded leads
 The integration tests need disposable services:
 
 ```bash
-TEST_MONGODB_URI=mongodb://127.0.0.1:27017 TEST_REDIS_URL=redis://127.0.0.1:6379/15 npm test
+TEST_MONGODB_URI=mongodb://127.0.0.1:27017 TEST_REDIS_URL=redis://127.0.0.1:6380/15 npm test
 ```
 
 Each run creates its own randomly named database and drops it at the end. Never point these variables at shared or production services.

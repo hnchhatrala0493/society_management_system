@@ -38,5 +38,7 @@ export const settingDefaults = {
 export const SocietySettings = model('SocietySettings', new Schema({
   societyId, ...Object.fromEntries(Object.entries(settingDefaults).map(([key, value]) => [key, { type: Boolean, default: value }])),
   defaultLanguage: { type: String, default: 'en' }, timezone: { type: String, default: 'Asia/Kolkata' },
+  /** Guard policy: gate operations need an attendance check-in (Guard API ATTENDANCE_REQUIRED). Set from guard management. */
+  guardAttendanceRequired: Boolean,
 }, opts).index({ societyId: 1 }, { unique: true }));
 export const setupModels = [Floor, Gate, ParkingSlot, Amenity, EmergencyContact, SocietyCommittee, SocietyDocument, AuditLog, SocietySettings];
