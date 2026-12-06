@@ -7,7 +7,8 @@ import type { Config } from '../config.js';
 import { emit, flatResidentIds, notify, rooms } from '../core/events.js';
 import { conflict, cursorQuery, define, notFound, page, type Limiter } from '../core/routes.js';
 import { HttpError } from '../http.js';
-import { audit, VisitorInvitation, VisitorPass } from '../platform/models.js';
+import { audit, VisitorInvitation, VisitorInvitationPhoto, VisitorPass } from '../platform/models.js';
+import { sniffImage } from '../residents/onboarding.js';
 import { Visitor } from '../resident/models.js';
 import { categories, flatLabels, guardAssignment, invitationStatus, invitationView, mobile, newPassToken, openToken, passDigest,
   phrase, residentFlat, sealToken, settingsOf, vehicle, visitorView } from './common.js';
@@ -30,6 +31,12 @@ const tokenInput = z.strictObject({ token: z.string().trim().min(16).max(512) })
 const redeemInput = z.strictObject({ token: z.string().trim().min(16).max(512), clientRequestId: z.uuid(),
   visitorCount: z.number().int().min(1).max(20).optional(), vehicleNumber: vehicle.optional() });
 const passError = (code: string, message: string, status = 409) => new HttpError(status, code, message);
+const PHOTO_RETENTION = 7 * 24 * HOUR;
+const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const sendPhoto = (res: import('express').Response, photo: { mime: string; content: { buffer: Uint8Array } }) => {
+  res.set({ 'Content-Type': photo.mime, 'Cache-Control': 'private, no-store', 'Content-Disposition': 'inline' });
+  res.send(Buffer.from(photo.content.buffer));
+};
 
 function validateWindow(type: typeof types[number], from: Date, until: Date, now = new Date()) {
   if (from.getTime() < now.getTime() - 5 * 60_000) throw conflict('INVALID_WINDOW', 'The visit cannot start in the past');
@@ -85,7 +92,9 @@ async function passSummary(data: Awaited<ReturnType<typeof inspect>>) {
     invitedBy: parts.length > 1 ? parts[0] + ' ' + parts.at(-1)![0] + '.' : parts[0] ?? 'Resident',
     validFrom: data.invitation.validFrom.toISOString(),
     expiresAt: (data.pass.expiresAt < data.invitation.expiresAt ? data.pass.expiresAt : data.invitation.expiresAt).toISOString(),
-    usesRemaining: data.maxUses - data.used };
+    usesRemaining: data.maxUses - data.used,
+    // Optional guest photo the resident added; fetch with the guard's token from GET /visitors/pass/:passId/photo.
+    photoUrl: await VisitorInvitationPhoto.exists({ invitationId: data.invitation._id }) ? '/api/v1/visitors/pass/' + String(data.pass._id) + '/photo' : null };
 }
 
 export function invitationRoutes(config: Config, limit: Limiter) {
@@ -150,6 +159,7 @@ export function invitationRoutes(config: Config, limit: Limiter) {
           { $set: { status: 'REVOKED', revokedAt: now, revokedBy: identity.claims.sub } }, { returnDocument: 'after' }).lean();
         if (!updated) throw conflict('INVALID_STATUS', 'This invitation is already closed');
         await VisitorPass.updateMany({ invitationId: row._id, revokedAt: { $exists: false } }, { $set: { revokedAt: now } });
+        await VisitorInvitationPhoto.deleteOne({ invitationId: row._id });
         await audit({ societyId: scope.societyId, actorId: identity.claims.sub, action: 'visitor.invitation_cancelled', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
         return invitationView(updated, new Map([[scope.flatId, scope.flat]]));
       } }),
@@ -186,6 +196,52 @@ export function invitationRoutes(config: Config, limit: Limiter) {
         if (!result.modifiedCount) throw notFound('Active pass');
         await audit({ societyId: scope.societyId, actorId: identity.claims.sub, action: 'visitor.pass_revoked', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
         return { invitationId: String(row._id), revoked: result.modifiedCount };
+      } }),
+
+    define({ method: 'post', path: '/visitors/invitations/:id/photo', tag: 'Visitor passes', status: 201,
+      summary: 'Add or replace the guest photo of an open invitation (JPEG, PNG or WebP, up to 512 KB, raw image body)',
+      roles: 'RESIDENT_OWNER, RESIDENT_TENANT, FAMILY_MEMBER', upload: { types: photoTypes, limit: '512kb' },
+      run: async ({ identity, params, body }) => {
+        await limit('visitor-photo', identity.claims.sub, 30, 3600);
+        const scope = await residentFlat(identity, 'visitors:invite');
+        const row = await loadInvitation(params.id!, scope);
+        if (invitationStatus(row) !== 'INVITED') throw conflict('INVALID_STATUS', 'Photos can be added only to open invitations');
+        const content = body as unknown as Buffer;
+        const mime = sniffImage(content);
+        if (!mime) throw new HttpError(415, 'UNSUPPORTED_IMAGE', 'Upload a JPEG, PNG or WebP image');
+        await VisitorInvitationPhoto.updateOne({ invitationId: row._id }, { $set: { societyId: scope.societyId, mime, bytes: content.length, content,
+          uploadedBy: identity.claims.sub, deleteAfter: new Date(row.expiresAt.getTime() + PHOTO_RETENTION) } }, { upsert: true });
+        await audit({ societyId: scope.societyId, actorId: identity.claims.sub, action: 'visitor.photo_added', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
+        return { invitationId: String(row._id), hasPhoto: true, photoUrl: '/api/v1/visitors/invitations/' + String(row._id) + '/photo', bytes: content.length };
+      } }),
+
+    define({ method: 'get', path: '/visitors/invitations/:id/photo', tag: 'Visitor passes', summary: 'The guest photo of one of your flat\'s invitations (image)',
+      run: async ({ identity, params, res }) => {
+        const scope = await residentFlat(identity, 'visitors:read');
+        const row = await loadInvitation(params.id!, scope);
+        const photo = await VisitorInvitationPhoto.findOne({ invitationId: row._id }).select('+content mime').lean();
+        if (!photo) throw notFound('Photo');
+        sendPhoto(res, photo);
+      } }),
+
+    define({ method: 'delete', path: '/visitors/invitations/:id/photo', tag: 'Visitor passes', summary: 'Remove the guest photo of an invitation',
+      run: async ({ identity, params }) => {
+        const scope = await residentFlat(identity, 'visitors:invite');
+        const row = await loadInvitation(params.id!, scope);
+        const result = await VisitorInvitationPhoto.deleteOne({ invitationId: row._id });
+        if (result.deletedCount) await audit({ societyId: scope.societyId, actorId: identity.claims.sub, action: 'visitor.photo_removed', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
+        return { invitationId: String(row._id), hasPhoto: false };
+      } }),
+
+    define({ method: 'get', path: '/visitors/pass/:id/photo', tag: 'Visitor passes', summary: 'Guest photo of a pass, for the guard checking it (image)',
+      roles: 'SECURITY_GUARD on a current gate shift of the pass\'s society', run: async ({ identity, params, res }) => {
+        const assignment = await guardAssignment(identity);
+        await limit('pass-photo', identity.claims.sub, 120, 60);
+        const pass = await VisitorPass.findOne({ _id: objectId.parse(params.id), societyId: assignment.societyId, revokedAt: { $exists: false } }).select('invitationId').lean();
+        // Another society's pass, or a revoked one, answers like a missing photo.
+        const photo = pass && await VisitorInvitationPhoto.findOne({ invitationId: pass.invitationId, societyId: assignment.societyId }).select('+content mime').lean();
+        if (!photo) throw notFound('Photo');
+        sendPhoto(res, photo);
       } }),
 
     define({ method: 'post', path: '/visitors/pass/verify', tag: 'Visitor passes', summary: 'Check a scanned pass without using it',

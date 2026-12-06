@@ -3,7 +3,7 @@ import { HttpError, unauthorized } from '../http.js';
 import { Session, User } from '../auth/models.js';
 import { liveSession } from '../auth/repository.js';
 import type { AuthService } from '../auth/service.js';
-import { Block, Delivery, Flat, MaintenanceRequest, Notice, NoticeRead, Notification, roles, Society, SocietyMembership, Visitor } from './models.js';
+import { Block, Delivery, Flat, MaintenanceRequest, Notice, NoticeRead, Notification, openRequestStatuses, roles, Society, SocietyMembership, Visitor } from './models.js';
 
 export type Identity = Awaited<ReturnType<AuthService['authenticate']>>;
 const forbidden = () => new HttpError(403, 'MEMBERSHIP_REQUIRED', 'An approved membership is required');
@@ -55,7 +55,7 @@ export async function membershipContext(identity: { claims: Pick<Identity['claim
   const allowed = await memberships(identity.claims.sub);
   const active = allowed.find(row => row.id === identity.activeMembershipId) ??
     (!identity.activeMembershipId && allowed.length === 1 ? allowed[0] : undefined);
-  const pending = !allowed.length && Boolean(await SocietyMembership.exists({ userId: identity.claims.sub, status: 'PENDING' }));
+  const pending = !allowed.length && Boolean(await SocietyMembership.exists({ userId: identity.claims.sub, status: { $in: [...openRequestStatuses] } }));
   const nextAction = !profile(identity.user).profileCompleted ? 'COMPLETE_PROFILE' :
     active ? 'DASHBOARD' : allowed.length ? 'SELECT_MEMBERSHIP' : pending ? 'PENDING_APPROVAL' : 'SELECT_SOCIETY';
   return { allowed, active, nextAction, membershipStatus: active || allowed.length ? 'APPROVED' : pending ? 'PENDING' : 'NONE' };

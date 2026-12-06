@@ -51,7 +51,8 @@
         {
           "faceIDPermission": "Allow MyEgate to use Face ID to unlock your MPIN on this phone."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "visitpro"
   }

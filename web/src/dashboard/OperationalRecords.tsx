@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { errorMessage, queryClient, request } from '../api';
+import { errorMessage, request } from '../api';
 import { Button } from '../components/ui/button';
 import { localTime, roleLabel } from '../format';
 import type { Page } from '../setup/types';
 import type { Society } from '../types';
 import { CredentialAccess } from './CredentialAccess';
-import type { Approval } from './types';
 import '../setup/setup.css';
 
 type Resident = { _id: string; userId?: string; fullName?: string; flatNumber?: string; residentType: string; accountStatus?: string };
@@ -15,26 +14,6 @@ type Visitor = { _id: string; fullName?: string; purpose?: string; status: strin
 const residentColumns = ['Name', 'Flat', 'Resident Type', 'Account Status'];
 const residentValues = (row: Resident) => [row.fullName ?? '', row.flatNumber ?? '', roleLabel(row.residentType), row.accountStatus ?? ''];
 const csv = (value: string) => '"' + (/^[\s]*[=+@-]|^[\t\r\n]/.test(value) ? "'" : '') + value.replaceAll('"', '""') + '"';
-
-export function ResidentApprovals({ rows, society }: { rows: Approval[]; society: Society }) {
-  const mutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: 'APPROVED' | 'REJECTED' }) =>
-      request('/admin/residents/' + id + '/approval', { method: 'PATCH', data: { status } }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['society'] }); toast.success('Resident application updated.'); },
-    onError: error => toast.error(errorMessage(error)),
-  });
-  return <section className="panel setup-section">
-    <h2>Pending Resident Approvals</h2>
-    {rows.length ? <ul className="setup-records">{rows.map(row => <li key={row.id}>
-      <span><strong>{row.fullName ?? 'Profile incomplete'}</strong><small>{[row.flatNumber, roleLabel(row.residentType)].filter(Boolean).join(' / ')}</small></span>
-      {society.role === 'SOCIETY_ADMIN' && <div className="setup-actions">{(['APPROVED', 'REJECTED'] as const).filter(status =>
-        society.permissions.includes(status === 'APPROVED' ? 'residents:approve' : 'residents:reject')).map(status =>
-        <Button key={status} variant={status === 'APPROVED' ? 'primary' : 'outline'} disabled={mutation.isPending} onClick={() => {
-          if (window.confirm(status === 'APPROVED' ? 'Approve this resident application?' : 'Reject this resident application?')) mutation.mutate({ id: row.id, status });
-        }}>{status === 'APPROVED' ? 'Approve' : 'Reject'}</Button>)}</div>}
-    </li>)}</ul> : <p>No residents are waiting for approval.</p>}
-  </section>;
-}
 
 const records = {
   deliveries: { path: '/admin/deliveries', title: 'Delivery Register', columns: ['Carrier', 'Status', 'Received'],

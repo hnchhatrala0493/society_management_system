@@ -4524,6 +4524,562 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET resident-onboarding/countries",
+      "request": {
+        "method": "GET",
+        "description": "Countries with societies that accept registration\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/countries",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "countries"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident-onboarding/states",
+      "request": {
+        "method": "GET",
+        "description": "States of a country (ids look like IN:gujarat)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/states?countryId=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "states"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "text",
+              "disabled": false
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident-onboarding/cities",
+      "request": {
+        "method": "GET",
+        "description": "Cities of a state (ids look like IN:gujarat:ahmedabad)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/cities?stateId=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "cities"
+          ],
+          "query": [
+            {
+              "key": "stateId",
+              "value": "text",
+              "disabled": false
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident-onboarding/societies",
+      "request": {
+        "method": "GET",
+        "description": "Societies in a city that accept registration, optionally searched by name\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/societies?cityId=text&countryId=text&stateId=text&search=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "societies"
+          ],
+          "query": [
+            {
+              "key": "cityId",
+              "value": "text",
+              "disabled": false
+            },
+            {
+              "key": "countryId",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "stateId",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "text",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident-onboarding/requests",
+      "request": {
+        "method": "POST",
+        "description": "Submit a request to join a flat. The society, block and flat are checked against each other on the server\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\",\n  \"blockId\": \"{{blockId}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"residentType\": \"OWNER\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/requests",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "requests"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident-onboarding/my-request",
+      "request": {
+        "method": "GET",
+        "description": "My open request, or my latest one\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/my-request",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "my-request"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident-onboarding/requests/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One of my requests, by id or reference (MEG-XXXX-XXXX)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/requests/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "requests",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident-onboarding/requests/{id}/provide-information",
+      "request": {
+        "method": "POST",
+        "description": "Answer the society office when a request needs more information; the request returns to PENDING\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"response\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/requests/:id/provide-information",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "requests",
+            ":id",
+            "provide-information"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident-onboarding/requests/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "description": "Withdraw my open request (PENDING or NEEDS_INFORMATION)\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/requests/:id/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "requests",
+            ":id",
+            "cancel"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident-onboarding/profile-completion",
+      "request": {
+        "method": "GET",
+        "description": "Onboarding progress and the profile details still needed. Verified details are never asked again\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/profile-completion",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "profile-completion"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident-onboarding/complete-profile",
+      "request": {
+        "method": "POST",
+        "description": "Save the missing profile details; marks onboarding COMPLETED once a membership is approved\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Demo Resident\",\n  \"email\": \"resident@example.com\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident-onboarding/complete-profile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident-onboarding",
+            "complete-profile"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST visitors/invitations/{id}/photo",
+      "request": {
+        "method": "POST",
+        "description": "Add or replace the guest photo of an open invitation (JPEG, PNG or WebP, up to 512 KB, raw image body)\n\nRequires a live account session (Bearer access token). Roles: RESIDENT_OWNER, RESIDENT_TENANT, FAMILY_MEMBER.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "image/jpeg"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {}
+        },
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET visitors/invitations/{id}/photo",
+      "request": {
+        "method": "GET",
+        "description": "The guest photo of one of your flat's invitations (image)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE visitors/invitations/{id}/photo",
+      "request": {
+        "method": "DELETE",
+        "description": "Remove the guest photo of an invitation\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/invitations/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "invitations",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET visitors/pass/{id}/photo",
+      "request": {
+        "method": "GET",
+        "description": "Guest photo of a pass, for the guard checking it (image)\n\nRequires a live account session (Bearer access token). Roles: SECURITY_GUARD on a current gate shift of the pass's society.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/visitors/pass/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "visitors",
+            "pass",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
     }
   ]
 }

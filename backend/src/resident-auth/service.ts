@@ -176,7 +176,7 @@ export class ResidentAuthService {
     }
     if (usable.length) return usable.length === 1 ? usable[0] : undefined;
     const rows = await SocietyMembership.find({ userId }).select('status societyId moveOutDate').lean();
-    if (!rows.length || rows.some(row => row.status === 'PENDING')) return undefined;
+    if (!rows.length || rows.some(row => row.status === 'PENDING' || row.status === 'NEEDS_INFORMATION')) return undefined;
     const now = new Date();
     const current = rows.filter(row => row.status === 'APPROVED' && (!row.moveOutDate || row.moveOutDate > now));
     if (current.length) {

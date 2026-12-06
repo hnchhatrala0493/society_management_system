@@ -31,7 +31,7 @@
     "db:seed": "npm run build && node dist/web/backend/src/database-plan/cli.js seed",
     "db:indexes:check": "npm run build && node dist/web/backend/src/database-plan/cli.js indexes:check",
     "db:test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand tests/database-plan.test.cjs",
-    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/demo-requests.spec.cjs tests/admin-actions.spec.cjs tests/guard-management.spec.cjs tests/credential-admin.spec.cjs"
+    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/demo-requests.spec.cjs tests/admin-actions.spec.cjs tests/guard-management.spec.cjs tests/credential-admin.spec.cjs tests/resident-onboarding-admin.spec.cjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { publicRequest, startSession, type Tokens } from '../services/api';
+import { ApiError, publicRequest, startSession, type Tokens } from '../services/api';
 import { deviceInfo } from '../services/credentials';
 
 type Challenge = { challengeId: string; resendAfter: number; maskedMobileNumber: string };
@@ -11,6 +11,8 @@ export function useOtpLogin(onSignedIn: () => void) {
   const [error, setError] = useState('');
   const [availableAt, setAvailableAt] = useState(0);
   const [remaining, setRemaining] = useState(0);
+  /** The verified number already has a password: the code is used up, so the person should sign in instead. */
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const pending = useRef(false);
 
   useEffect(() => {
@@ -38,14 +40,27 @@ export function useOtpLogin(onSignedIn: () => void) {
     setRemaining(data.resendAfter);
   }
   return {
-    challenge, code, setCode, busy, remaining, error, setError,
-    send: (countryCode: string, mobileNumber: string) => run(() => issue('/auth/otp/send', { countryCode, mobileNumber })),
+    challenge, code, setCode, busy, remaining, error, setError, alreadyRegistered,
+    send: (countryCode: string, mobileNumber: string) => run(() => { setAlreadyRegistered(false); return issue('/auth/otp/send', { countryCode, mobileNumber }); }),
     resend: () => challenge && remaining === 0 && run(() => issue('/auth/otp/resend', { challengeId: challenge.challengeId })),
     verify: () => challenge && run(async () => {
-      const data = await publicRequest<(Tokens & { user?: { roles: string[] } }) | { nextAction: 'ACCOUNT_SUSPENDED' }>('/auth/otp/verify', {
-        method: 'POST', body: JSON.stringify({ challengeId: challenge.challengeId, otp: code,
-          device: await deviceInfo() }),
-      });
+      let data: (Tokens & { user?: { roles: string[] } }) | { nextAction: 'ACCOUNT_SUSPENDED' };
+      try {
+        data = await publicRequest('/auth/otp/verify', {
+          method: 'POST', body: JSON.stringify({ challengeId: challenge.challengeId, otp: code, device: await deviceInfo() }),
+        });
+      } catch (cause) {
+        // The server consumes a correct code before answering USE_CREDENTIALS, and a wrong or expired code cannot be
+        // retried forever: clear the code so a second tap never sends a used-up code ("invalid or expired").
+        setCode('');
+        if (cause instanceof ApiError && cause.code === 'USE_CREDENTIALS') {
+          setChallenge(undefined);
+          setAvailableAt(0);
+          setAlreadyRegistered(true);
+          throw new Error('This mobile number is already registered with a password. Sign in with your password, or use Forgot Password.');
+        }
+        throw cause;
+      }
       if (!('accessToken' in data)) { setError('This account is suspended. Contact your society office.'); return; }
       if (data.user?.roles.includes('SECURITY_GUARD')) {
         await publicRequest('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + data.accessToken } }).catch(() => {});
@@ -55,6 +70,6 @@ export function useOtpLogin(onSignedIn: () => void) {
       await startSession(data);
       onSignedIn();
     }),
-    reset: () => { setChallenge(undefined); setCode(''); setError(''); setAvailableAt(0); },
+    reset: () => { setChallenge(undefined); setCode(''); setError(''); setAvailableAt(0); setAlreadyRegistered(false); },
   };
 }

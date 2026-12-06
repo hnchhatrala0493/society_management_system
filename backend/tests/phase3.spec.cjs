@@ -190,6 +190,43 @@ describe('Phase 3: visitors, QR passes, gates, guards and dashboards', { skip: !
     await h.as(resident).post('/api/v1/visitors/invitations/' + invitation.id + '/pass').expect(409);
   });
 
+  test('guest photo: resident adds it, guard of the society sees it with the pass, cancel deletes it', async () => {
+    const { VisitorInvitationPhoto } = require('../dist/platform/models.js');
+    // Smallest valid PNG (1x1) and JPEG headers are enough for content sniffing; the body is never decoded.
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
+    const invitation = (await h.as(resident).post('/api/v1/visitors/invitations').send({ guestName: 'Nisha Rao', validUntil: iso(2 * HOUR) }).expect(201)).body.data;
+    const upload = (account, body, type = 'image/png') => h.api.post('/api/v1/visitors/invitations/' + invitation.id + '/photo')
+      .set('Authorization', 'Bearer ' + account.accessToken).set('Content-Type', type).send(body);
+
+    assert.equal((await upload(resident, Buffer.from('not an image at all'))).status, 415);
+    assert.equal((await upload(resident, png, 'text/plain')).status, 415);
+    await upload(neighbour, png).expect(404);
+    const added = (await upload(resident, png).expect(201)).body.data;
+    assert.equal(added.hasPhoto, true);
+    const stored = await VisitorInvitationPhoto.findOne({ invitationId: invitation.id }).lean();
+    assert.ok(stored.deleteAfter > new Date(Date.now() + 2 * HOUR), 'kept until a week after the invitation ends');
+
+    const own = await h.as(resident).get('/api/v1/visitors/invitations/' + invitation.id + '/photo').expect(200);
+    assert.equal(own.headers['content-type'], 'image/png');
+    assert.equal(own.headers['cache-control'], 'private, no-store');
+    await h.as(neighbour).get('/api/v1/visitors/invitations/' + invitation.id + '/photo').expect(404);
+
+    const pass = (await h.as(resident).post('/api/v1/visitors/invitations/' + invitation.id + '/pass').expect(201)).body.data;
+    const verified = (await h.as(guard).post('/api/v1/visitors/pass/verify').send({ token: pass.token }).expect(200)).body.data;
+    assert.equal(verified.photoUrl, '/api/v1/visitors/pass/' + pass.passId + '/photo');
+    assert.equal((await h.as(guard).get(verified.photoUrl).expect(200)).headers['content-type'], 'image/png');
+    await h.as(otherGuard).get(verified.photoUrl).expect(404);
+    await h.as(resident).get(verified.photoUrl).expect(403);
+
+    // Without a photo the summary says so; removing and cancelling delete it.
+    await h.as(resident).delete('/api/v1/visitors/invitations/' + invitation.id + '/photo').expect(200);
+    assert.equal((await h.as(guard).post('/api/v1/visitors/pass/verify').send({ token: pass.token }).expect(200)).body.data.photoUrl, null);
+    await upload(resident, png).expect(201);
+    await h.as(resident).post('/api/v1/visitors/invitations/' + invitation.id + '/cancel').expect(200);
+    assert.equal(await VisitorInvitationPhoto.countDocuments({ invitationId: invitation.id }), 0);
+    assert.equal((await upload(resident, png)).status, 409);
+  });
+
   test('concurrent redemption admits the visitor exactly once', async () => {
     const invitation = (await h.as(resident).post('/api/v1/visitors/invitations').send({ guestName: 'Race Guest', validUntil: iso(HOUR) }).expect(201)).body.data;
     const pass = (await h.as(resident).post('/api/v1/visitors/invitations/' + invitation.id + '/pass').expect(201)).body.data;

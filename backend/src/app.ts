@@ -23,6 +23,7 @@ import { accessRoutes } from './access/routes.js';
 import { mount } from './core/routes.js';
 import { residentAdminRoutes } from './residents/admin.js';
 import { onboardingRoutes } from './residents/onboarding.js';
+import { residentOnboardingRoutes } from './resident-onboarding/routes.js';
 import { societyRoutes } from './societies/routes.js';
 import { appRoutes, publicAppRoutes } from './app-info/routes.js';
 import { securityRoutes } from './security/routes.js';
@@ -108,7 +109,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   const residentAuth = residentAuthRoutes(new ResidentAuthService(config, service, credentials, challenges, redis), service, challenges, logger, ensureDataServices);
   const limit = challenges.limit.bind(challenges);
   const publicApp = publicAppRoutes(config);
-  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
+  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...residentOnboardingRoutes(limit), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
     ...invitationRoutes(config, limit), ...visitRoutes(config, limit), ...securityRoutes()],
     { auth: service, connect: ensureDataServices, limit });
   const spec = openApi([

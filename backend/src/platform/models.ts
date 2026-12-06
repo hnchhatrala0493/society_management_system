@@ -114,7 +114,19 @@ export const VisitorPass = model('VisitorPass', new Schema({
   maxUses: Number, useCount: Number, lastUsedAt: Date, issuedBy: { type: oid, ref: 'User' },
 }, opts).index({ tokenDigest: 1 }, { unique: true }).index({ societyId: 1, invitationId: 1 }));
 
-export const platformModels = [AdminGrant, SocietySettings, Floor, Gate, SecurityGuard, GuardShift, GuardAssignment, AuditLog, Role, Avatar, VisitorInvitation, VisitorPass];
+/**
+ * Optional guest face photo for an invitation, taken by the inviting resident so the gate can recognise the guest.
+ * Private: visible to the inviting flat and to guards checking that pass. No face recognition is done. Deleted when the
+ * invitation is cancelled, and automatically (TTL) 7 days after the invitation ends.
+ */
+export const VisitorInvitationPhoto = model('VisitorInvitationPhoto', new Schema({
+  societyId, invitationId: { type: oid, ref: 'VisitorInvitation', required: true, unique: true },
+  mime: { type: String, enum: ['image/jpeg', 'image/png', 'image/webp'], required: true },
+  bytes: { type: Number, required: true }, content: { type: Buffer, required: true, select: false },
+  uploadedBy: { type: oid, ref: 'User', required: true }, deleteAfter: { type: Date, required: true },
+}, opts).index({ deleteAfter: 1 }, { expireAfterSeconds: 0 }));
+
+export const platformModels = [AdminGrant, SocietySettings, Floor, Gate, SecurityGuard, GuardShift, GuardAssignment, AuditLog, Role, Avatar, VisitorInvitation, VisitorPass, VisitorInvitationPhoto];
 
 export async function audit(entry: { societyId?: string | null; actorId: string; action: string; actorRole?: string;
   resourceType?: string; resourceId?: string; changedFields?: string[] }) {

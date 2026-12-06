@@ -59,7 +59,10 @@ export const Flat = model('Flat', flat);
 
 export const residentTypes = ['OWNER', 'TENANT', 'FAMILY_MEMBER'] as const;
 export const roles = { OWNER: 'RESIDENT_OWNER', TENANT: 'RESIDENT_TENANT', FAMILY_MEMBER: 'FAMILY_MEMBER' } as const;
-export const membershipStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED', 'INACTIVE', 'CANCELLED'] as const;
+/** NEEDS_INFORMATION: a self-onboarding request the society office sent back to the resident; it is still open. */
+export const membershipStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED', 'INACTIVE', 'CANCELLED', 'NEEDS_INFORMATION'] as const;
+/** Statuses of a request that is still waiting on the resident or the society office. */
+export const openRequestStatuses = ['PENDING', 'NEEDS_INFORMATION'] as const;
 const membership = new Schema({
   userId, societyId, flatId,
   residentType: { type: String, enum: residentTypes, required: true },
@@ -72,8 +75,24 @@ const membership = new Schema({
     status: { type: String, enum: membershipStatuses, required: true }, at: { type: Date, required: true },
     by: { type: oid, ref: 'User', required: true }, reason: { type: String, maxlength: 500 },
   }, { _id: false, strict: 'throw' })], default: undefined },
+  // Self-onboarding (resident app registration). All optional: memberships created by other flows never carry them.
+  source: { type: String, enum: ['SELF_ONBOARDING'] },
+  /** The resident type the resident asked for; the society office confirms the type on approval and may change it. */
+  requestedResidentType: { type: String, enum: residentTypes },
+  /** Human-readable request number shown to the resident and the society office, e.g. MEG-7KQ4-X2PD. */
+  requestReference: String,
+  /** The resident's user id while a self-onboarding request is open; a unique index allows one open request per resident. */
+  onboardingOpenKey: { type: String, select: false },
+  requestedInformation: { type: String, maxlength: 1000 }, informationRequestedAt: Date,
+  informationResponse: { type: String, maxlength: 1000 }, informationProvidedAt: Date,
+  reviewedBy: { type: oid, ref: 'User' }, reviewedAt: Date,
+  onboardingCompletedAt: Date,
 }, options);
 membership.index({ userId: 1, societyId: 1, flatId: 1 }, { unique: true });
+membership.index({ requestReference: 1 }, { unique: true, partialFilterExpression: { requestReference: { $type: 'string' } } });
+membership.index({ onboardingOpenKey: 1 }, { unique: true, partialFilterExpression: { onboardingOpenKey: { $type: 'string' } } });
+membership.index({ societyId: 1, status: 1, requestedAt: -1 });
+membership.index({ flatId: 1, status: 1 });
 membership.index({ userId: 1, status: 1 });
 membership.index({ societyId: 1, status: 1, flatId: 1 });
 membership.index({ societyId: 1, approvedAt: 1 });

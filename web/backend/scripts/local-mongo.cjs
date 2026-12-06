@@ -17,7 +17,7 @@ async function main() {
     instance: { ip: '127.0.0.1', port, dbPath, storageEngine: 'wiredTiger' },
     binary: { version: process.env.LOCAL_MONGO_VERSION ?? '7.0.24' },
   });
-  console.log('Local MongoDB ready at mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:' + port + '/  (data: ' + dbPath + ')');
+  console.log('Local MongoDB ready at mongodb://127.0.0.1:' + port + '/  (data: ' + dbPath + ')');
   const stop = async () => { await server.stop({ doCleanup: false }); process.exit(0); };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

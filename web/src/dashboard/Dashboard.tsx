@@ -6,7 +6,8 @@ import { dayPart, initials, localTime, roleLabel } from '../format';
 import type { Bootstrap, Society } from '../types';
 import type { Activity as Item, Dashboard as DashboardData, Event, Notice, Approval } from './types';
 import { navigation } from './navigation';
-import { OperationalRecords, ResidentApprovals } from './OperationalRecords';
+import { OperationalRecords } from './OperationalRecords';
+import { ResidentRequests } from './ResidentRequests';
 import { QuickActions } from './QuickActions';
 import { availableActions } from './quick-actions';
 
@@ -167,7 +168,7 @@ export function Workspace({ data, society, sessionId, path }: { data: DashboardD
     </>}
     {path === '/visitors' && <><Chart data={data} society={society} sessionId={sessionId} /><RecordList title="Today's Visitors" visitor rows={data.recentVisitors ?? []} timezone={society.timezone} empty="No visitor records for today." />
         <OperationalRecords key={society.id} society={society} type="visitors" /></>}
-    {path === '/residents' && <>{data.occupancy && <Occupancy value={data.occupancy} />}<ResidentApprovals rows={data.approvals ?? []} society={society} />
+    {path === '/residents' && <>{data.occupancy && <Occupancy value={data.occupancy} />}<ResidentRequests key={'requests-' + society.id} society={society} />
         <OperationalRecords key={society.id} society={society} type="residents" /></>}
     {path === '/deliveries' && <OperationalRecords key={society.id} society={society} type="deliveries" />}
     {path === '/maintenance' && <OperationalRecords key={society.id} society={society} type="maintenance" />}

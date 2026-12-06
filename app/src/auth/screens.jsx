@@ -215,6 +215,10 @@ export function LoginScreen() {
       <Text style={[s.small, s.grow]}>First time here?</Text>
       <Link label="Activate account" onPress={() => router.push('/activate')} />
     </View>
+    <View style={[s.between, a.footer]}>
+      <Text style={[s.small, s.grow]}>New resident? Join your society.</Text>
+      <Link label="Register" onPress={() => router.push('/register')} />
+    </View>
     <View style={a.secureNote}><Icon name="lock-closed" size={13} tint={color.muted} /><Text style={s.small}>Your session is stored securely on this device.</Text></View>
     {!apiConfigured && <Button label="Continue with Demo" variant="outline" onPress={() => { setDemoSignedIn(true); done(); }} />}
   </Frame>;
@@ -268,6 +272,52 @@ export function ActivateScreen() {
         <Button label={action.busy ? 'Activating…' : 'Activate and sign in'} disabled={action.busy || !mobile.trim() || code.trim().length < 12 || password.length < MIN_PASSWORD || password !== confirmation}
           onPress={() => void activate()} />
       </>}
+    </View>
+  </Frame>;
+}
+
+// ====================================================================================================
+/**
+ * New resident registration, step 1: verify the mobile number by SMS. The verified number becomes an account with no
+ * society access; the resident then finds their society and flat and asks the society office to approve them.
+ */
+export function RegisterScreen() {
+  const [country, setCountry] = useState('+91');
+  const [countryOpen, setCountryOpen] = useState(false);
+  const [mobile, setMobile] = useState('');
+  const [touched, setTouched] = useState(false);
+  const otp = useOtpLogin(() => router.replace('/connect-society'));
+  const problem = mobileProblem(country, mobile);
+
+  return <Frame header={<Header title="Register as a resident" caption="Step 1 of 6 · Verify your mobile" />}>
+    <Hero title="Welcome home" subtitle="Verify your mobile number to find your society and send a request to join it." />
+    <View style={a.card}>
+      {!otp.challenge ? <>
+        <View>
+          <Field label="Mobile number" keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="10-digit mobile number"
+            value={mobile} onChangeText={value => { setMobile(value); if (otp.alreadyRegistered) otp.reset(); else otp.setError(''); }} onBlur={() => setTouched(true)}
+            prefix={<CountryCode value={country} open={countryOpen} onToggle={() => setCountryOpen(!countryOpen)} />} />
+          {countryOpen && <CountryList value={country} onSelect={code => { setCountry(code); setCountryOpen(false); }} />}
+          <FieldError text={touched ? problem : ''} />
+        </View>
+        <Text style={s.small}>We send a one-time SMS code. Standard SMS rates may apply. Your number is shared only with the society you choose.</Text>
+        <Alert text={otp.error} />
+        {otp.alreadyRegistered ? <>
+          <Button label="Sign in with password" icon="log-in-outline" onPress={() => router.replace('/login')} />
+          <Button label="Forgot password" variant="outline" onPress={() => router.replace('/forgot-password')} />
+        </> : <Button label={otp.busy ? 'Sending…' : 'Send OTP'} disabled={otp.busy || Boolean(problem)} onPress={() => { setTouched(true); if (!problem) void otp.send(country, mobile.trim()); }} />}
+      </> : <>
+        <Text style={s.body}>Enter the 6-digit code sent to {otp.challenge.maskedMobileNumber}.</Text>
+        <PinField label="6-digit SMS code" value={otp.code} onChangeText={otp.setCode} autoFocus />
+        <Alert text={otp.error} />
+        <Button label={otp.busy ? 'Verifying…' : 'Verify and continue'} disabled={otp.busy || !/^\d{6}$/.test(otp.code)} onPress={() => void otp.verify()} />
+        <Button label={otp.remaining ? `Resend in ${otp.remaining}s` : 'Resend code'} variant="outline" disabled={otp.busy || otp.remaining > 0} onPress={() => void otp.resend()} />
+        <Link label="Change mobile number" onPress={otp.reset} />
+      </>}
+    </View>
+    <View style={[s.between, a.footer]}>
+      <Text style={[s.small, s.grow]}>Already a resident?</Text>
+      <Link label="Sign in" onPress={() => router.replace('/login')} />
     </View>
   </Frame>;
 }

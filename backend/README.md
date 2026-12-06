@@ -18,6 +18,8 @@ Explicit `OTP_PROVIDER=mock` is limited to loopback-bound development and testin
 
 Residents sign in with mobile number + password or username + password at `/api/v1/resident/auth/login`. The same base path provides refresh, logout, `me`, set-password (activation after OTP), change-password, forgot-password by SMS OTP, reset-password and society switching. See [Resident App authentication](docs/RESIDENT_AUTH.md) for requests, responses, error codes, flows and the data model.
 
+New residents register with mobile + OTP, find their society by location, choose block and flat, and send a request that the society office approves, rejects or answers with a question (Admin Web → Residents → Resident Requests). See [New resident onboarding](docs/RESIDENT_ONBOARDING.md).
+
 ## Authentication contract
 
 All routes below except health and readiness are relative to `/api/v1/auth`.

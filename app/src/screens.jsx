@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import createQrCode from 'qrcode-generator';
-import { useMemo, useRef, useState } from 'react';
+import { QrCode } from './components/QrCode';
+import { useRef, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { ResidentProfileLinks } from './resident';
@@ -97,16 +97,6 @@ export function MyVisits() {
   </Frame>;
 }
 
-function QrCode({ value }) {
-  const matrix = useMemo(() => {
-    const qr = createQrCode(0, 'M');
-    qr.addData(value);
-    qr.make();
-    return Array.from({ length: qr.getModuleCount() }, (_, row) => Array.from({ length: qr.getModuleCount() }, (_, col) => qr.isDark(row, col)));
-  }, [value]);
-  const pixel = Math.floor(194 / matrix.length);
-  return <View accessibilityLabel="Visit pass QR code" accessible style={{ padding: pixel * 4, backgroundColor: '#fff' }}>{matrix.map((row, y) => <View key={y} style={{ flexDirection: 'row' }}>{row.map((dark, x) => <View key={x} style={{ width: pixel, height: pixel, backgroundColor: dark ? '#111' : '#fff' }} />)}</View>)}</View>;
-}
 
 export function VisitDetails() {
   const { id } = useLocalSearchParams();

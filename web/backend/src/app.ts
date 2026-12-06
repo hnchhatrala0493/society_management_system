@@ -24,6 +24,7 @@ import { guardManagementRoutes } from './guard-management';
 import { assignedSocieties, requireActiveSociety, requirePortal, requireSociety, selectedSociety, type Permission } from './access';
 import { adminActionRoutes } from './admin-actions';
 import { credentialAdminRoutes } from './credential-admin';
+import { residentOnboardingAdminRoutes } from './resident-onboarding-admin';
 import { dashboardRoutes } from './dashboard.routes';
 import { demoOpenApi, registerDemoRoutes } from './demo-requests';
 import { createMailer, type loadEmailConfig, type Mailer } from './demo-email';
@@ -322,7 +323,8 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     { mailer: config.mailer ?? createMailer(emailConfig, logger), settings: emailConfig.settings, logger });
   routes.push(...dashboardRoutes(operationalIdentity), searchRoute(operationalIdentity), ...setupRoutes(actorFor, context, invitationProvider),
     ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity), ...adminActionRoutes(operationalIdentity),
-    ...guardManagementRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS));
+    ...guardManagementRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS),
+    ...residentOnboardingAdminRoutes(operationalIdentity));
 
   for (const route of routes) app[route.method]('/api/v1' + route.path, async (req, res) => {
     if (route.method !== 'get' && (!config.CORS_ORIGINS.includes(req.get('origin') ?? '') || req.get('X-MyEgate-Portal') !== '1')) {
