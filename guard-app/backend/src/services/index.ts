@@ -1,6 +1,7 @@
 import type { Env } from '../config/env';
 import { AssignmentService } from './assignment.service';
 import { AuthService } from './auth.service';
+import { CredentialService } from './credential.service';
 import { DashboardService } from './dashboard.service';
 import { DeviceService } from './device.service';
 import { DirectoryService } from './directory.service';
@@ -27,6 +28,7 @@ export function createServices(env: Env, overrides: { otpProvider?: OtpProvider;
   const assignments = new AssignmentService(env);
   const devices = new DeviceService();
   const auth = new AuthService(env, tokens, overrides.otpProvider ?? createOtpProvider(env), limiter, assignments, devices, { code: overrides.otpCode });
+  const credentials = new CredentialService(env, auth, limiter);
   const visitors = new VisitorService(env);
   const parcels = new ParcelService(visitors);
   const society = new SocietyService(env);
@@ -37,7 +39,7 @@ export function createServices(env: Env, overrides: { otpProvider?: OtpProvider;
   const dashboard = new DashboardService(shifts);
   const passes = new PassService(visitors);
   return {
-    env, tokens, limiter, assignments, auth, devices, society, visitors, parcels, staff, vehicles, incidents, shifts, dashboard,
+    env, tokens, limiter, assignments, auth, credentials, devices, society, visitors, parcels, staff, vehicles, incidents, shifts, dashboard,
     passes, directory: new DirectoryService(), profile: new ProfileService(assignments, visitors),
     reports: new ReportService(dashboard, staff), storage: new StorageService(env), notifications: notificationService,
     sync: new SyncService({ visitors, parcels, staff, vehicles, incidents, society, passes }),

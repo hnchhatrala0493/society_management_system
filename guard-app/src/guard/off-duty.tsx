@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { apiRequest } from '../services/api';
@@ -105,6 +106,7 @@ export function OffDutyDashboard({ duty, receivedAt, busy, error, onRefresh, onL
         <GuardText muted>{t('Theme')}</GuardText>
         <View style={guardStyles.wrap}>{(['system', 'light', 'dark'] as const).map(theme => <GuardButton key={theme} label={t(theme[0]!.toUpperCase() + theme.slice(1))}
           secondary selected={preferences.theme === theme} onPress={() => save({ theme })} />)}</View>
+        <GuardButton label="Login & Security" icon="shield-checkmark-outline" secondary onPress={() => router.push('/guard-security')} />
       </GuardCard>
 
       <GuardButton label={t('Log out')} onPress={onLogout} secondary />

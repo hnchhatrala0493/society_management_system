@@ -1,21 +1,8 @@
-import Constants from 'expo-constants';
-import { randomUUID } from 'expo-crypto';
-import * as SecureStore from 'expo-secure-store';
 import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import { publicRequest, startSession, type Tokens } from '../services/api';
+import { deviceInfo } from '../services/credentials';
 
 type Challenge = { challengeId: string; resendAfter: number; maskedMobileNumber: string };
-const installationKey = 'myegate-installation';
-let webId: string | undefined;
-async function installationId() {
-  if (Platform.OS === 'web') return webId ??= randomUUID();
-  const existing = await SecureStore.getItemAsync(installationKey);
-  if (existing) return existing;
-  const id = randomUUID();
-  await SecureStore.setItemAsync(installationKey, id);
-  return id;
-}
 
 export function useOtpLogin(onSignedIn: () => void) {
   const [challenge, setChallenge] = useState<Challenge>();
@@ -57,7 +44,7 @@ export function useOtpLogin(onSignedIn: () => void) {
     verify: () => challenge && run(async () => {
       const data = await publicRequest<(Tokens & { user?: { roles: string[] } }) | { nextAction: 'ACCOUNT_SUSPENDED' }>('/auth/otp/verify', {
         method: 'POST', body: JSON.stringify({ challengeId: challenge.challengeId, otp: code,
-          device: { deviceId: await installationId(), platform: Platform.OS, appVersion: Constants.expoConfig?.version ?? '1.0.0' } }),
+          device: await deviceInfo() }),
       });
       if (!('accessToken' in data)) { setError('This account is suspended. Contact your society office.'); return; }
       if (data.user?.roles.includes('SECURITY_GUARD')) {

@@ -637,6 +637,16 @@
             "profile",
             "complete"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -664,6 +674,16 @@
             "profile",
             "avatar"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -681,6 +701,16 @@
           "path": [
             "profile",
             "avatar"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -704,6 +734,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -741,6 +781,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -767,6 +817,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -791,6 +851,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -820,6 +890,16 @@
             "residents",
             "join-request"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -838,6 +918,16 @@
             "residents",
             "join-requests",
             "me"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -874,6 +964,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -899,6 +999,16 @@
           ],
           "path": [
             "societies"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -934,6 +1044,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -956,6 +1076,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -991,6 +1121,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1014,6 +1154,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1050,6 +1200,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1073,6 +1233,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1100,6 +1270,16 @@
           ],
           "path": [
             "blocks"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -1130,6 +1310,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1152,6 +1342,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1187,6 +1387,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1209,6 +1419,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1237,6 +1457,16 @@
           "path": [
             "floors"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1259,6 +1489,16 @@
               "key": "blockId",
               "value": "{{blockId}}",
               "disabled": false
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1294,6 +1534,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1319,6 +1569,16 @@
           ],
           "path": [
             "flats"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -1364,6 +1624,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1397,6 +1667,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1420,6 +1700,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1457,6 +1747,16 @@
               "disabled": false
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1492,6 +1792,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1525,6 +1835,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1571,6 +1891,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1593,6 +1923,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1629,6 +1969,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1663,6 +2013,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1680,6 +2040,16 @@
           "path": [
             "roles"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1696,6 +2066,16 @@
           ],
           "path": [
             "permissions"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -1720,6 +2100,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1756,6 +2146,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1788,6 +2188,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1825,6 +2235,16 @@
             {
               "key": "roleId",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -1894,6 +2314,16 @@
             "app",
             "bootstrap"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1924,6 +2354,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -1941,6 +2381,16 @@
           "path": [
             "dashboard",
             "pending-actions"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -1968,6 +2418,16 @@
           "path": [
             "visitors",
             "invitations"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -2004,6 +2464,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2027,6 +2497,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2063,6 +2543,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2087,6 +2577,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2115,6 +2615,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2141,6 +2651,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2165,6 +2685,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2195,6 +2725,16 @@
             "pass",
             "verify"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2223,6 +2763,16 @@
             "pass",
             "redeem"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2250,6 +2800,16 @@
             "visitors",
             "entry-request"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2267,6 +2827,16 @@
           "path": [
             "visitors",
             "pending"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -2318,6 +2888,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2340,6 +2920,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2376,6 +2966,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2410,6 +3010,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2435,6 +3045,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2458,6 +3078,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2486,6 +3116,16 @@
           "path": [
             "gates"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2508,6 +3148,16 @@
               "key": "societyId",
               "value": "{{societyId}}",
               "disabled": false
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2543,6 +3193,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2568,6 +3228,16 @@
           ],
           "path": [
             "guards"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
           ]
         }
       }
@@ -2596,6 +3266,16 @@
               "key": "status",
               "value": "ACTIVE",
               "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2629,6 +3309,16 @@
             {
               "key": "id",
               "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2665,6 +3355,16 @@
               "value": ""
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2692,6 +3392,16 @@
             "security",
             "select-assignment"
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2715,6 +3425,16 @@
               "key": "societyId",
               "value": "{{societyId}}",
               "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2742,6 +3462,16 @@
               "disabled": true
             }
           ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
         }
       }
     },
@@ -2765,6 +3495,16 @@
               "key": "societyId",
               "value": "{{societyId}}",
               "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }
@@ -2820,6 +3560,966 @@
               "key": "inside",
               "value": "true",
               "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET auth/login/methods",
+      "request": {
+        "method": "GET",
+        "description": "auth/login/methods\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/login/methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login",
+            "methods"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/login/mobile",
+      "request": {
+        "method": "POST",
+        "description": "auth/login/mobile\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mobileNumber\": \"+910000000000\",\n  \"password\": \"<your password>\",\n  \"appType\": \"RESIDENT\",\n  \"device\": {\n    \"deviceId\": \"b5a1c7e2-0000-4000-8000-000000000001\",\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login/mobile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login",
+            "mobile"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/login/username",
+      "request": {
+        "method": "POST",
+        "description": "auth/login/username\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"resident.username\",\n  \"password\": \"<your password>\",\n  \"appType\": \"RESIDENT\",\n  \"device\": {\n    \"deviceId\": \"b5a1c7e2-0000-4000-8000-000000000001\",\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login/username",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login",
+            "username"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/login/mpin",
+      "request": {
+        "method": "POST",
+        "description": "auth/login/mpin\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mobileNumber\": \"+910000000000\",\n  \"mpin\": \"<6 digits>\",\n  \"deviceId\": \"b5a1c7e2-0000-4000-8000-000000000001\",\n  \"deviceSecret\": \"<from MPIN setup>\",\n  \"appType\": \"RESIDENT\",\n  \"device\": {\n    \"deviceId\": \"b5a1c7e2-0000-4000-8000-000000000001\",\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login/mpin",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login",
+            "mpin"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/activate",
+      "request": {
+        "method": "POST",
+        "description": "auth/activate\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mobileNumber\": \"text\",\n  \"code\": \"text\",\n  \"username\": \"text\",\n  \"password\": \"text\",\n  \"confirmation\": \"text\",\n  \"appType\": \"RESIDENT\",\n  \"device\": {\n    \"deviceId\": \"text\",\n    \"platform\": \"ios\",\n    \"appVersion\": \"text\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/activate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "activate"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/password/forgot",
+      "request": {
+        "method": "POST",
+        "description": "auth/password/forgot\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identifier\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password/forgot",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "password",
+            "forgot"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/password/reset",
+      "request": {
+        "method": "POST",
+        "description": "auth/password/reset\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identifier\": \"text\",\n  \"challengeId\": \"text\",\n  \"otp\": \"text\",\n  \"code\": \"text\",\n  \"password\": \"text\",\n  \"confirmation\": \"text\",\n  \"appType\": \"RESIDENT\",\n  \"device\": {\n    \"deviceId\": \"text\",\n    \"platform\": \"ios\",\n    \"appVersion\": \"text\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password/reset",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "password",
+            "reset"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET auth/credentials",
+      "request": {
+        "method": "GET",
+        "description": "auth/credentials\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/credentials",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "credentials"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/password/setup",
+      "request": {
+        "method": "POST",
+        "description": "auth/password/setup\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"text\",\n  \"password\": \"text\",\n  \"confirmation\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password/setup",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "password",
+            "setup"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/password/change",
+      "request": {
+        "method": "POST",
+        "description": "auth/password/change\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"text\",\n  \"password\": \"text\",\n  \"confirmation\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password/change",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "password",
+            "change"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/username",
+      "request": {
+        "method": "POST",
+        "description": "auth/username\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"text\",\n  \"currentPassword\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/username",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "username"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/mpin/setup",
+      "request": {
+        "method": "POST",
+        "description": "auth/mpin/setup\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mpin\": \"text\",\n  \"confirmation\": \"text\",\n  \"deviceName\": \"text\",\n  \"currentPassword\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/mpin/setup",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "mpin",
+            "setup"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/mpin/change",
+      "request": {
+        "method": "POST",
+        "description": "auth/mpin/change\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentMpin\": \"text\",\n  \"mpin\": \"text\",\n  \"confirmation\": \"text\",\n  \"deviceSecret\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/mpin/change",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "mpin",
+            "change"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST auth/mpin/reset",
+      "request": {
+        "method": "POST",
+        "description": "auth/mpin/reset\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"text\",\n  \"mpin\": \"text\",\n  \"confirmation\": \"text\",\n  \"deviceName\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/mpin/reset",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "mpin",
+            "reset"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE auth/mpin",
+      "request": {
+        "method": "DELETE",
+        "description": "auth/mpin\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/mpin",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "mpin"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET auth/devices",
+      "request": {
+        "method": "GET",
+        "description": "auth/devices\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "devices"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE auth/devices/{id}",
+      "request": {
+        "method": "DELETE",
+        "description": "auth/devices/:id\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/devices/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "devices",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/auth/login",
+      "request": {
+        "method": "POST",
+        "description": "Sign in with mobile number + password or username + password\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"loginType\": \"mobile\",\n  \"countryCode\": \"+91\",\n  \"mobileNumber\": \"9876543210\",\n  \"password\": \"<your password>\",\n  \"device\": {\n    \"deviceId\": \"b5a1c7e2-0000-4000-8000-000000000001\",\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "login"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  if (data.accessToken) pm.environment.set('accessToken', data.accessToken);",
+              "  if (data.refreshToken) pm.environment.set('refreshToken', data.refreshToken);",
+              "  if (data.sessionId) pm.environment.set('sessionId', data.sessionId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST resident/auth/refresh",
+      "request": {
+        "method": "POST",
+        "description": "Rotate the refresh token (single use; reuse ends the session)\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/refresh",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "refresh"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  if (data.accessToken) pm.environment.set('accessToken', data.accessToken);",
+              "  if (data.refreshToken) pm.environment.set('refreshToken', data.refreshToken);",
+              "  if (data.sessionId) pm.environment.set('sessionId', data.sessionId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST resident/auth/forgot-password",
+      "request": {
+        "method": "POST",
+        "description": "Start password recovery by SMS OTP\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"countryCode\": \"+91\",\n  \"mobileNumber\": \"9876543210\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/forgot-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "forgot-password"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  if (data.challengeId) pm.environment.set('challengeId', data.challengeId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST resident/auth/forgot-password/verify-otp",
+      "request": {
+        "method": "POST",
+        "description": "Verify the recovery OTP and receive a single-use reset token (10 minutes)\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"countryCode\": \"+91\",\n  \"mobileNumber\": \"9876543210\",\n  \"challengeId\": \"28881450-8a74-4537-b393-3b242689e6d4\",\n  \"otp\": \"<6 digits>\",\n  \"device\": {\n    \"deviceId\": \"b5a1c7e2-0000-4000-8000-000000000001\",\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/forgot-password/verify-otp",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "forgot-password",
+            "verify-otp"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json().data;",
+              "  if (data.resetToken) pm.environment.set('resetToken', data.resetToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST resident/auth/reset-password",
+      "request": {
+        "method": "POST",
+        "description": "Set a new password with the reset token; ends every session\n\nPublic authentication endpoint.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resetToken\": \"text\",\n  \"newPassword\": \"text\",\n  \"confirmPassword\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/reset-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "reset-password"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/auth/me",
+      "request": {
+        "method": "GET",
+        "description": "Current resident profile and society memberships\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "me"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/auth/set-password",
+      "request": {
+        "method": "POST",
+        "description": "Create the first password (and optional username) after OTP activation\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"text\",\n  \"password\": \"text\",\n  \"confirmPassword\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/set-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "set-password"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/auth/change-password",
+      "request": {
+        "method": "POST",
+        "description": "Change the password (current password required)\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"text\",\n  \"newPassword\": \"text\",\n  \"confirmPassword\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/change-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "change-password"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/auth/switch-society",
+      "request": {
+        "method": "POST",
+        "description": "Activate one of your approved memberships (membership is verified server-side)\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\",\n  \"membershipId\": \"{{membershipId}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/switch-society",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "switch-society"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/auth/logout",
+      "request": {
+        "method": "POST",
+        "description": "Revoke this session (or every session with allDevices)\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"allDevices\": false\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "logout"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
             }
           ]
         }

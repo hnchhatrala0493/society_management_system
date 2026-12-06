@@ -69,6 +69,32 @@ async function main() {
       });
     }
   }
+  // Every secured operation sends the saved access token; public ones send none. Repairs items that predate this rule.
+  const bearer = { type: 'bearer', bearer: [{ key: 'token', value: '{{accessToken}}', type: 'string' }] };
+  const secured = new Map(Object.entries(spec.paths).flatMap(([route, methods]) =>
+    Object.entries(methods).map(([method, operation]) => [method.toUpperCase() + ' ' + route, Boolean(operation.security?.length)])));
+  for (const item of collection.item) {
+    const isSecured = secured.get(key(item.request.method, item.request.url.path));
+    if (isSecured && item.request.auth?.type !== 'bearer') item.request.auth = bearer;
+    if (isSecured === false) item.request.auth = { type: 'noauth' };
+  }
+  // Requests that return credentials store them for the next request. Token values stay in the Postman environment.
+  const capture = {
+    'POST /resident/auth/login': ['accessToken', 'refreshToken', 'sessionId'],
+    'POST /resident/auth/refresh': ['accessToken', 'refreshToken', 'sessionId'],
+    'POST /resident/auth/forgot-password': ['challengeId'],
+    'POST /resident/auth/forgot-password/verify-otp': ['resetToken'],
+  };
+  for (const item of collection.item) {
+    const fields = capture[key(item.request.method, item.request.url.path)];
+    if (!fields || item.event?.some(event => event.listen === 'test')) continue;
+    item.event = [{ listen: 'test', script: { type: 'text/javascript', exec: [
+      'if (pm.response.code === 200) {',
+      '  const data = pm.response.json().data;',
+      ...fields.map(field => `  if (data.${field}) pm.environment.set('${field}', data.${field});`),
+      '}',
+    ] } }];
+  }
   collection.info.name = 'MyEgate Resident API';
   fs.writeFileSync(target, JSON.stringify(collection, null, 2) + '\n');
   console.log('Postman collection: ' + collection.item.length + ' requests');

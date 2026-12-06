@@ -8,13 +8,18 @@ import { AppError, errors } from '../utils/http';
 import { maskMobile, normalizeMobile } from '../utils/phone';
 import type { AssignmentService } from './assignment.service';
 import { audit } from './audit.service';
-import type { OtpProvider } from './otp-provider';
+import { smsDisabled, type OtpProvider } from './otp-provider';
 import type { RateLimiter } from './rate-limit.service';
 import type { Claims, TokenService } from './token.service';
 import type { DeviceService } from './device.service';
 import { filter as q } from '../utils/query';
 
 export type Device = { deviceId: string; platform: 'ios' | 'android' | 'web'; appVersion: string };
+export type SessionAuthMethod = 'OTP' | 'PASSWORD' | 'MPIN' | 'ACTIVATION' | 'RECOVERY';
+type GuardUser = NonNullable<Awaited<ReturnType<typeof findUserLean>>>;
+const findUserLean = (mobileNumber: string) => User.findOne({ mobileNumber }).lean();
+/** SMS OTP is for activation and recovery once a password exists (same rule as the Resident API). */
+const useCredentials = () => new AppError(409, 'USE_CREDENTIALS', 'This account signs in with a password or MPIN. Use Forgot Password if you cannot sign in.');
 const MAX_SENDS_PER_CHALLENGE = 5;
 /** One public answer for unknown numbers, residents, inactive or suspended guards and guards without an assignment. */
 const notAuthorized = () => new AppError(403, 'GUARD_NOT_AUTHORIZED',
@@ -99,6 +104,7 @@ export class AuthService {
   }
 
   async sendOtp(input: { mobileNumber: string }, ip: string) {
+    if (!this.env.AUTH_SMS_OTP_ENABLED) throw smsDisabled();
     await this.limiter.consume('otp-send-ip', ip, 20, 900);
     const { e164 } = normalizeMobile('+91', input.mobileNumber);
     await this.assertMayRequestOtp(e164);
@@ -152,8 +158,13 @@ export class AuthService {
    * Order: suspended account, not a guard, guard deactivated, society unavailable.
    */
   private async signInEligibility(mobileNumber: string) {
-    const user = await User.findOne({ mobileNumber }).lean();
+    const user = await findUserLean(mobileNumber);
     if (!user) throw errors.guardNotAuthorized();
+    return this.eligibilityFor(user);
+  }
+
+  /** The same checks for an account already identified by a proven credential (password, MPIN, activation code). */
+  async eligibilityFor(user: GuardUser) {
     if (user.status !== 'active') throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Contact your society office.');
     const records = await SecurityGuard.find({ userId: user._id }).select('status societyId').lean();
     if (!records.length) throw errors.guardNotAuthorized();
@@ -172,6 +183,14 @@ export class AuthService {
   }
 
   async verifyOtp(input: { challengeId: string; otp: string; mobileNumber?: string; device?: Device }, ip: string) {
+    const { mobileNumber, device } = await this.consumeOtp(input, ip);
+    const eligible = await this.signInEligibility(mobileNumber);
+    if (eligible.user.passwordConfigured) throw useCredentials();
+    return this.completeSignIn(eligible, device, 'OTP');
+  }
+
+  /** Verifies and consumes an OTP challenge (attempt-limited); returns the number it proved. Used by sign-in and recovery. */
+  async consumeOtp(input: { challengeId: string; otp: string; mobileNumber?: string; device?: Device }, ip: string) {
     // API clients without an app installation get a stable per-challenge device id (the app always sends its own).
     const device: Device = input.device ?? { deviceId: 'api-client-' + hmac(this.env.OTP_HMAC_SECRET, 'api-device', input.challengeId).slice(0, 24),
       platform: 'web', appVersion: '0.0.0' };
@@ -199,14 +218,19 @@ export class AuthService {
     }
     const consumed = await OtpChallenge.updateOne({ _id: input.challengeId, consumedAt: { $exists: false } }, { $set: { consumedAt: now } });
     if (!consumed.modifiedCount) throw invalidOtp();
+    return { mobileNumber: challenge.mobileNumber, device };
+  }
 
-    const eligible = await this.signInEligibility(challenge.mobileNumber);
+  /** Issues a guard session after a proven credential and eligibility; the response is the same for every sign-in method. */
+  async completeSignIn(eligible: Awaited<ReturnType<AuthService['eligibilityFor']>>, device: Device, method: SessionAuthMethod) {
+    const now = new Date();
     const userId = String(eligible.user._id);
     await this.devices.bindOnLogin(userId, device);
-    await User.updateOne({ _id: eligible.user._id, status: 'active' }, { $set: { lastLoginAt: now, mobileVerifiedAt: now } });
-    const session = await this.createSession(userId, eligible.user.authVersion, device);
+    await User.updateOne({ _id: eligible.user._id, status: 'active' },
+      { $set: { lastLoginAt: now, ...(method === 'OTP' || method === 'RECOVERY' ? { mobileVerifiedAt: now } : {}) } });
+    const session = await this.createSession(userId, eligible.user.authVersion, device, method);
     const resolved = await this.assignments.resolve(userId, session.sessionId);
-    await audit({ actorId: userId, societyId: resolved.assignment?.societyId, action: 'guard.auth.login', resourceType: 'session', resourceId: session.sessionId });
+    await audit({ actorId: userId, societyId: resolved.assignment?.societyId, action: method === 'OTP' ? 'guard.auth.login' : 'guard.auth.login.' + method.toLowerCase(), resourceType: 'session', resourceId: session.sessionId });
     // Everything below comes from the stored records: the guard record of the current assignment (else the first active one).
     const current = resolved.assignment;
     const duty = await this.assignments.dutyStatus(userId);
@@ -217,7 +241,7 @@ export class AuthService {
       ...session,
       guard: {
         id: String(record._id), userId, fullName: eligible.user.fullName ?? null, mobileNumber: maskMobile(eligible.user.mobileNumber),
-        employeeCode: record.employeeCode ?? null, role: 'SECURITY_GUARD', roles: ['SECURITY_GUARD'], status: record.status,
+        username: eligible.user.username ?? null, employeeCode: record.employeeCode ?? null, role: 'SECURITY_GUARD', roles: ['SECURITY_GUARD'], status: record.status,
         society: society ? { id: String(society._id), name: society.name } : null,
         // The current shift's gate; off duty, the next (else most recent) shift's gate.
         gate: current ? { id: current.gateId, name: current.gateName } : duty.gate,
@@ -227,15 +251,17 @@ export class AuthService {
       duty: { onDuty: duty.onDuty, dutyStatus: duty.dutyStatus, nextShift: duty.nextShift, secondsUntilChange: duty.secondsUntilChange, message: duty.message,
         allowedOperations: duty.allowedOperations, primaryGate: duty.primaryGate },
       nextAction: current ? 'DASHBOARD' : resolved.assignments.length ? 'SELECT_ASSIGNMENT' : 'NO_ACTIVE_SHIFT',
+      credentials: { passwordConfigured: Boolean(eligible.user.passwordConfigured), username: eligible.user.username ?? null,
+        enabledLoginMethods: eligible.user.enabledLoginMethods ?? [], setupRequired: !eligible.user.passwordConfigured },
     };
   }
 
-  async createSession(userId: string, authVersion: number, device: Device) {
+  async createSession(userId: string, authVersion: number, device: Device, authMethod: SessionAuthMethod = 'OTP') {
     const sid = new Types.ObjectId();
     const claims: Claims = { sub: userId, sid: String(sid), v: authVersion };
     const expiresAt = new Date(Date.now() + this.env.JWT_REFRESH_EXPIRY * 1000);
     const tokens = this.tokens.issue(claims, expiresAt);
-    await Session.create({ _id: sid, userId, authVersion, channel: 'guard', expiresAt, device,
+    await Session.create({ _id: sid, userId, authVersion, channel: 'guard', expiresAt, device, authMethod, authenticatedAt: new Date(),
       refreshHash: this.tokens.digest('refresh', tokens.refreshToken) });
     return tokens;
   }
@@ -275,7 +301,7 @@ export class AuthService {
     const claims = this.tokens.verify('access', token);
     const [user, session] = await Promise.all([
       User.findOne({ _id: claims.sub, authVersion: claims.v, status: 'active' }).lean(),
-      Session.findOne(this.liveSession(claims)).select('activeGuardShiftId device expiresAt createdAt').lean(),
+      Session.findOne(this.liveSession(claims)).select('activeGuardShiftId device expiresAt createdAt authMethod authenticatedAt').lean(),
     ]);
     if (!user || !session) throw errors.unauthorized();
     await this.devices.assertAuthorized(claims.sub, session.device.deviceId);

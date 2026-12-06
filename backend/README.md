@@ -14,6 +14,10 @@ For MSG91, use `OTP_PROVIDER=msg91` with an approved Flow template containing th
 
 Explicit `OTP_PROVIDER=mock` is limited to loopback-bound development and testing. It discards SMS by default. Tests inject an in-memory capture adapter. For manual local testing, set `OTP_DEV_INBOX=1`: each code then appears at `http://127.0.0.1:<PORT>/__dev/otp-inbox` (JSON at `/__dev/otp-inbox.json`), which answers loopback clients only. Codes never appear in API responses or logs, entries expire with the OTP, and configuration refuses the inbox in production or with a real provider. The Admin Portal backend imports the same provider factory (`src/auth/delivery.ts`) and inbox (`src/auth/dev-inbox.ts`) and labels its entries `Admin Web`. The full Compose API container binds to its container interface and requires MSG91 or Twilio. Use host-side `npm run dev` with the Compose data services for mock mode.
 
+## Resident App sign-in
+
+Residents sign in with mobile number + password or username + password at `/api/v1/resident/auth/login`. The same base path provides refresh, logout, `me`, set-password (activation after OTP), change-password, forgot-password by SMS OTP, reset-password and society switching. See [Resident App authentication](docs/RESIDENT_AUTH.md) for requests, responses, error codes, flows and the data model.
+
 ## Authentication contract
 
 All routes below except health and readiness are relative to `/api/v1/auth`.

@@ -51,7 +51,17 @@ export class Msg91Provider implements OtpProvider {
   }
 }
 
+export const smsDisabled = () => new AppError(503, 'SMS_OTP_DISABLED',
+  'SMS verification is turned off. Ask your society office for a one-time activation or reset code.');
+
+/** AUTH_SMS_OTP_ENABLED off: no SMS provider is created and nothing is ever sent. */
+export class DisabledOtpProvider implements OtpProvider {
+  readonly name = 'disabled';
+  async send(): Promise<void> { throw smsDisabled(); }
+}
+
 export function createOtpProvider(env: Env): OtpProvider {
+  if (!env.AUTH_SMS_OTP_ENABLED || !env.OTP_PROVIDER) return new DisabledOtpProvider();
   if (env.OTP_PROVIDER === 'fast2sms') {
     return new Fast2SmsProvider({ apiUrl: env.SMS_OTP_API_URL, apiKey: env.OTP_PROVIDER_API_KEY!, route: env.FAST2SMS_ROUTE,
       senderId: env.FAST2SMS_SENDER_ID, messageId: env.FAST2SMS_MESSAGE_ID, expiryMinutes: env.OTP_EXPIRY_MINUTES, timeoutMs: env.SMS_TIMEOUT_MS });

@@ -7,7 +7,11 @@ export type DevLoginConfig = { otp: string; mobiles: ReadonlySet<string> };
 
 export function loadPortalConfig(env: NodeJS.ProcessEnv) {
   try {
-    const config = loadConfig({ ...env, PORT: env.PORT ?? '5001', FAST2SMS_ROUTE: env.FAST2SMS_ROUTE ?? 'dlt' });
+    // Administrators sign in with SMS OTP (plus the portal's role checks); password- or MPIN-only admin sign-in is not offered.
+    if (env.AUTH_SMS_OTP_ENABLED !== undefined && env.AUTH_SMS_OTP_ENABLED !== 'true') {
+      throw new PortalConfigurationError('The Admin Portal requires AUTH_SMS_OTP_ENABLED=true: administrators sign in with SMS OTP');
+    }
+    const config = loadConfig({ ...env, PORT: env.PORT ?? '5001', FAST2SMS_ROUTE: env.FAST2SMS_ROUTE ?? 'dlt', AUTH_SMS_OTP_ENABLED: 'true' });
     if (config.OTP_PROVIDER === 'fast2sms' && config.FAST2SMS_ROUTE !== 'dlt') {
       throw new PortalConfigurationError('FAST2SMS_ROUTE must be dlt for Admin Portal OTP');
     }

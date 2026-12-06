@@ -8,6 +8,7 @@ import { languageOptions, translator, useGuardPreferences } from '../guard/prefe
 import { OtpBoxes } from '../guard/otp-input';
 import { GuardButton, GuardCard, GuardHeader, GuardHero, GuardLoading, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle, guardStyles, useGuardPalette, type IconName } from '../guard/ui';
 import { mobileError, useOtpLogin, validMobile } from '../hooks/useOtpLogin';
+import { GuardBrandHero, GuardCodeActivation, GuardSignInCard } from '../guard/credential-screens';
 import { apiConfigured, checkAppStatus, clearSessionNotice, useSessionNotice, type AppStatus } from '../services/api';
 
 const intro: { title: string; copy: string; icon: IconName }[] = [
@@ -22,7 +23,9 @@ export default function GuardLogin() {
   const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [phone, setPhone] = useState('');
   const [touched, setTouched] = useState(false);
-  const otp = useOtpLogin(() => { clearSessionNotice(); router.replace('/guard'); }, 'guard');
+  // SMS OTP is first-time activation (and recovery): after it, the guard creates a password (and optional MPIN).
+  const otp = useOtpLogin(() => { clearSessionNotice(); router.replace('/guard-setup'); }, 'guard');
+  const [mode, setMode] = useState<'signin' | 'sms' | 'code'>('signin');
   const sessionNotice = useSessionNotice();
   const [status, setStatus] = useState<AppStatus | null>(null);
   const version = Constants.expoConfig?.version ?? '1.0.0';
@@ -61,20 +64,22 @@ export default function GuardLogin() {
         <GuardButton label={step === 2 ? t('Get started') : t('Next')} onPress={() => step === 2 ? save({ onboarded: true }) : setStep(step + 1)} />
         <GuardButton label={t('Skip')} onPress={() => save({ onboarded: true })} secondary />
       </> : <>
-        <View style={{ alignItems: 'center', gap: 10, paddingTop: 8 }}>
+        {mode === 'signin' ? <GuardBrandHero /> : <View style={{ alignItems: 'center', gap: 10, paddingTop: 8 }}>
           <Image source={myEgateEmblem} style={{ width: 72, height: 72 }} accessibilityLabel="MyEgate Guard" />
           <GuardTitle>{otp.challenge ? t('Verify OTP') : t('Welcome Back')}</GuardTitle>
           <GuardText muted>{otp.challenge
             ? t('Enter the 6-digit code sent to') + ' ' + otp.challenge.maskedMobileNumber
-            : t('Sign in to continue to your guard account.')}</GuardText>
-        </View>
+            : 'First-time sign-in: verify your registered number with an SMS code.'}</GuardText>
+        </View>}
         {sessionNotice && <GuardNotice text={sessionNotice} error />}
         {status?.updateRequired && <GuardNotice text={`This version (${version}) is no longer supported. Update MyEgate Guard to ${status.latestVersion} to continue.`} error />}
         {status?.maintenanceMode && <GuardNotice text="MyEgate Guard is under maintenance. Please try again shortly." error />}
         {!status?.updateRequired && status?.updateAvailable && <GuardNotice text={`A newer version (${status.latestVersion}) is available.`} />}
         {!apiConfigured && <GuardNotice text="The Guard API URL is not configured. Set EXPO_PUBLIC_API_BASE_URL (for example http://192.168.1.20:5002/api)." error />}
-        {otp.error && <GuardNotice text={otp.error} error />}
-        <GuardCard>{otp.challenge ? <>
+        {mode === 'signin' && <GuardSignInCard blocked={blocked} onActivate={() => setMode('sms')} />}
+        {mode === 'code' && <GuardCodeActivation onBack={() => setMode('signin')} />}
+        {mode === 'sms' && otp.error && <GuardNotice text={otp.error} error />}
+        {mode === 'sms' && <GuardCard>{otp.challenge ? <>
           <OtpBoxes value={otp.code} autoFocus disabled={otp.busy} error={Boolean(otp.error)}
             onChange={value => { otp.setCode(value); if (otp.error) otp.setError(''); }} />
           <GuardButton label={otp.busy ? t('Verifying…') : t('Verify OTP')} onPress={() => void otp.verify()}
@@ -88,7 +93,10 @@ export default function GuardLogin() {
             onSubmit={() => { setTouched(true); if (validMobile(phone) && !blocked) void otp.send(phone); }} />
           <GuardButton label={otp.busy ? t('Checking…') : t('Continue')} onPress={() => { setTouched(true); void otp.send(phone); }}
             disabled={otp.busy || !validMobile(phone) || !apiConfigured || blocked} />
-        </>}{otp.busy && <GuardText muted>{otp.challenge ? 'Verifying your code…' : 'Checking your number and sending the code…'}</GuardText>}</GuardCard>
+        </>}{otp.busy && <GuardText muted>{otp.challenge ? 'Verifying your code…' : 'Checking your number and sending the code…'}</GuardText>}
+          {!otp.challenge && <GuardButton label="I have a code from my society admin" onPress={() => setMode('code')} secondary />}
+          <GuardButton label="Back to sign in" onPress={() => { otp.reset(); setMode('signin'); }} secondary />
+        </GuardCard>}
         <Text style={{ textAlign: 'center', color: '#526783', fontSize: 13, lineHeight: 19 }}>
           {t('By continuing, you agree to our')}{' '}
           <Text accessibilityRole="link" style={{ color: '#007A7D', fontWeight: '800' }} onPress={() => open(links.terms)}>{t('Terms & Conditions')}</Text>

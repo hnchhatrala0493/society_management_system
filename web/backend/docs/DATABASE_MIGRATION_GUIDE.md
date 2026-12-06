@@ -20,7 +20,7 @@ With confirmed dedicated services only, set the following in the test shell. The
 ```powershell
 $env:DB_PLAN_ENV = 'test'
 $env:DB_PLAN_NAME = 'myegate_db_test_fixture_01'
-$env:TEST_MONGODB_URI = 'mongodb://127.0.0.1:27018/'
+$env:TEST_MONGODB_URI = 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:27018/'
 $env:DB_PLAN_COLLECTIONS = 'wings,wingfloorplacements,referencecategories'
 npm.cmd --prefix web/backend run db:init:dry-run
 npm.cmd --prefix web/backend run db:migrate:status

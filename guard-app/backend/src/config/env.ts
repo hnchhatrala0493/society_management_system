@@ -29,7 +29,8 @@ const baseSchema = z.object({
   JWT_ACCESS_EXPIRY: duration('15m', 60, 3600),
   JWT_REFRESH_EXPIRY: duration('7d', 3600, 30 * 86400),
 
-  OTP_PROVIDER: z.enum(['mock', 'fast2sms', 'msg91']),
+  /** Required only when AUTH_SMS_OTP_ENABLED is on; with SMS off no provider is created and no SMS is sent. */
+  OTP_PROVIDER: z.enum(['mock', 'fast2sms', 'msg91']).optional(),
   OTP_PROVIDER_API_KEY: optionalText,
   OTP_PROVIDER_TEMPLATE_ID: optionalText,
   /** Fast2SMS endpoint, used exactly as configured (never rewritten). FAST2SMS_API_URL is accepted as an alias. */
@@ -45,6 +46,23 @@ const baseSchema = z.object({
   OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(15).max(300).default(30),
   OTP_SMS_HOURLY_LIMIT: z.coerce.number().int().min(1).max(50).default(5),
+
+  /**
+   * Sign-in methods (same names as the Resident API). Daily sign-in uses a password or a trusted-device MPIN; SMS OTP
+   * is for first-time activation and recovery. With SMS off, a Society Admin issues one-time activation/reset codes.
+   */
+  AUTH_MOBILE_PASSWORD_ENABLED: flag('1'),
+  AUTH_USERNAME_PASSWORD_ENABLED: flag('1'),
+  AUTH_MPIN_ENABLED: flag('0'),
+  AUTH_SMS_OTP_ENABLED: flag('1'),
+  MPIN_LENGTH: z.literal('6').default('6'),
+  MPIN_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(10).default(5),
+  MPIN_LOCK_DURATION_MINUTES: z.coerce.number().int().min(5).max(1440).default(15),
+  /** Server-side MPIN pepper (32+ characters, distinct from every other secret). Required when AUTH_MPIN_ENABLED is on. */
+  MPIN_PEPPER_SECRET: optionalText,
+  LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(20).default(10),
+  LOGIN_LOCK_DURATION_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  RECENT_AUTH_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
 
   CORS_ORIGINS: z.string().default('').transform(value => value.split(',').map(item => item.trim()).filter(Boolean))
     .pipe(z.array(z.url({ protocol: /^https?$/ }))),
@@ -110,11 +128,21 @@ const schema = baseSchema.superRefine((value, ctx) => {
   if (new Set([value.JWT_ACCESS_SECRET, value.JWT_REFRESH_SECRET, value.AUTH_HASH_SECRET, value.OTP_HMAC_SECRET]).size !== 4) {
     issue('OTP_HMAC_SECRET', 'JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, AUTH_HASH_SECRET and OTP_HMAC_SECRET must be different');
   }
-  if (value.OTP_PROVIDER === 'mock' && production) issue('OTP_PROVIDER', 'The mock OTP provider is only allowed outside production');
-  if (value.OTP_PROVIDER !== 'mock' && !value.OTP_PROVIDER_API_KEY) issue('OTP_PROVIDER_API_KEY', 'Required for the selected OTP provider');
-  if (value.OTP_DEV_INBOX && (production || value.OTP_PROVIDER !== 'mock')) issue('OTP_DEV_INBOX', 'The OTP test inbox requires the mock provider outside production');
-  if (value.OTP_PROVIDER === 'msg91' && !value.OTP_PROVIDER_TEMPLATE_ID) issue('OTP_PROVIDER_TEMPLATE_ID', 'Required for MSG91');
-  if (value.OTP_PROVIDER === 'fast2sms') {
+  // Provider settings are validated only when SMS OTP is on; with it off they are ignored and never used.
+  const provider = value.AUTH_SMS_OTP_ENABLED ? value.OTP_PROVIDER : undefined;
+  if (value.AUTH_SMS_OTP_ENABLED && !value.OTP_PROVIDER) issue('OTP_PROVIDER', 'Required when AUTH_SMS_OTP_ENABLED is on');
+  if (value.AUTH_MPIN_ENABLED) {
+    const pepper = value.MPIN_PEPPER_SECRET ?? '';
+    if (pepper.length < 32) issue('MPIN_PEPPER_SECRET', 'Required when AUTH_MPIN_ENABLED is on: use at least 32 characters');
+    else if ([value.JWT_ACCESS_SECRET, value.JWT_REFRESH_SECRET, value.AUTH_HASH_SECRET, value.OTP_HMAC_SECRET].includes(pepper)) {
+      issue('MPIN_PEPPER_SECRET', 'Must differ from the JWT, AUTH_HASH and OTP_HMAC secrets');
+    }
+  }
+  if (provider === 'mock' && production) issue('OTP_PROVIDER', 'The mock OTP provider is only allowed outside production');
+  if (provider && provider !== 'mock' && !value.OTP_PROVIDER_API_KEY) issue('OTP_PROVIDER_API_KEY', 'Required for the selected OTP provider');
+  if (value.OTP_DEV_INBOX && (production || provider !== 'mock')) issue('OTP_DEV_INBOX', 'The OTP test inbox requires the mock provider outside production');
+  if (provider === 'msg91' && !value.OTP_PROVIDER_TEMPLATE_ID) issue('OTP_PROVIDER_TEMPLATE_ID', 'Required for MSG91');
+  if (provider === 'fast2sms') {
     if (value.OTP_PROVIDER_API_KEY && !/^[!-~]+$/.test(value.OTP_PROVIDER_API_KEY)) issue('FAST2SMS_API_KEY', 'The Fast2SMS key contains spaces or invalid characters');
     let url: URL | undefined;
     try { url = new URL(value.SMS_OTP_API_URL); } catch { /* reported below */ }
@@ -165,8 +193,8 @@ export class ConfigurationError extends Error {
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const input: Record<string, string | undefined> = { ...source };
   if (source.VERCEL === '1') input.NODE_ENV = 'production';
-  input.JWT_ACCESS_EXPIRY ??= source.JWT_ACCESS_EXPIRES_IN;
-  input.JWT_REFRESH_EXPIRY ??= source.JWT_REFRESH_EXPIRES_IN;
+  input.JWT_ACCESS_EXPIRY ??= source.JWT_ACCESS_EXPIRES_IN ?? source.ACCESS_TOKEN_EXPIRY;
+  input.JWT_REFRESH_EXPIRY ??= source.JWT_REFRESH_EXPIRES_IN ?? source.REFRESH_TOKEN_EXPIRY;
   if (!input.OTP_EXPIRY_MINUTES && source.OTP_EXPIRY_SECONDS) input.OTP_EXPIRY_MINUTES = String(Math.ceil(Number(source.OTP_EXPIRY_SECONDS) / 60));
   if (!input.OTP_PROVIDER_API_KEY && source.OTP_PROVIDER === 'fast2sms') input.OTP_PROVIDER_API_KEY = source.FAST2SMS_API_KEY;
   input.SMS_OTP_API_URL ||= source.FAST2SMS_API_URL;

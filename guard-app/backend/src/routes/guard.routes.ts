@@ -11,6 +11,7 @@ import type { Services } from '../services';
 import { UPLOAD_PURPOSES } from '../services/storage.service';
 import { route, type AnyRoute } from '../types';
 import { orderRoutes, v1Routes } from './v1.routes';
+import { credentialRoutes } from './credential.routes';
 import * as authV from '../validators/auth.validators';
 import { idParams, pageQuery } from '../validators/common';
 import * as op from '../validators/operations.validators';
@@ -22,7 +23,7 @@ const P = idParams;
 
 /** Every Guard App endpoint, mounted under /api/v1/guard and (for existing app builds) /api/guard. */
 export function guardRoutes(s: Services): AnyRoute[] {
-  return orderRoutes([...originalRoutes(s), ...v1Routes(s)]);
+  return orderRoutes([...originalRoutes(s), ...credentialRoutes(s), ...v1Routes(s)]);
 }
 
 function originalRoutes(s: Services): AnyRoute[] {
@@ -35,7 +36,7 @@ function originalRoutes(s: Services): AnyRoute[] {
   const visitorPage = doc.page(doc.visitor);
 
   return [
-    // 4. Authentication (OTP only)
+    // 4. Authentication (OTP for activation/recovery; password and MPIN sign-in in credential.routes.ts)
     route({ method: 'post', path: '/auth/send-otp', tag: 'Authentication', access: 'public', rateLimit: 'none', body: authV.sendOtpBody, response: doc.challenge,
       summary: 'Send login OTP', description: 'Sends a 6-digit OTP to a mobile number registered as an active guard by a Society Admin. Rate limited per IP and per number.',
       handler: auth.sendOtp }),

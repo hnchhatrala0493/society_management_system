@@ -6,10 +6,11 @@ import { Button } from '../components/ui/button';
 import { localTime, roleLabel } from '../format';
 import type { Page } from '../setup/types';
 import type { Society } from '../types';
+import { CredentialAccess } from './CredentialAccess';
 import type { Approval } from './types';
 import '../setup/setup.css';
 
-type Resident = { _id: string; fullName?: string; flatNumber?: string; residentType: string; accountStatus?: string };
+type Resident = { _id: string; userId?: string; fullName?: string; flatNumber?: string; residentType: string; accountStatus?: string };
 type Visitor = { _id: string; fullName?: string; purpose?: string; status: string; expectedAt?: string };
 const residentColumns = ['Name', 'Flat', 'Resident Type', 'Account Status'];
 const residentValues = (row: Resident) => [row.fullName ?? '', row.flatNumber ?? '', roleLabel(row.residentType), row.accountStatus ?? ''];
@@ -50,22 +51,25 @@ type RecordType = 'residents' | 'visitors' | keyof typeof records;
 export function OperationalRecords({ society, type }: { society: Society; type: RecordType }) {
   const [page, setPage] = useState(1);
   const [residentType, setResidentType] = useState('');
+  const [access, setAccess] = useState<string | null>(null);
   const residentParams = { page, residentType: residentType || undefined };
   const residents = type === 'residents';
   const config = type === 'residents' || type === 'visitors' ? undefined : records[type];
+  // Login access (status, one-time codes, trusted phones) for residents and guards of this society.
+  const loginAccess = (residents && society.permissions.includes('residents:read')) || (type === 'guards' && society.permissions.includes('security:read'));
   const entries = useQuery({
     queryKey: ['society', society.id, type, page, residentType, society.permissionVersion],
     queryFn: async ({ signal }) => {
       if (residents) {
         const result = await request<Page<Resident>>('/admin/residents', { signal, params: residentParams });
-        return { ...result, items: result.items.map(row => ({ id: row._id, cells: residentValues(row) })) };
+        return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, cells: residentValues(row) })) };
       }
       if (config) {
-        const result = await request<Page<{ _id: string; status: string; createdAt?: string }>>(config.path, { signal, params: { page } });
-        return { ...result, items: result.items.map(row => ({ id: row._id, cells: config.values(row, society.timezone) })) };
+        const result = await request<Page<{ _id: string; userId?: string; status: string; createdAt?: string }>>(config.path, { signal, params: { page } });
+        return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, cells: config.values(row, society.timezone) })) };
       }
       const result = await request<Page<Visitor>>('/admin/visitors', { signal, params: { page } });
-      return { ...result, items: result.items.map(row => ({ id: row._id,
+      return { ...result, items: result.items.map(row => ({ id: row._id, userId: undefined as string | undefined,
         cells: [row.fullName ?? '', row.purpose ?? '', roleLabel(row.status), row.expectedAt ? localTime(row.expectedAt, society.timezone) : ''] })) };
     },
   });
@@ -98,13 +102,16 @@ export function OperationalRecords({ society, type }: { society: Society; type: 
     {entries.isPending ? <div className="skeleton skeleton-banner" role="status" aria-label="Loading records" /> :
       entries.isError ? <p role="alert">{errorMessage(entries.error)}</p> :
       entries.data.items.length ? <div className="setup-table"><table>
-        <thead><tr>{(residents ? residentColumns : config?.columns ?? ['Name', 'Purpose', 'Status', 'Expected']).map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-        <tbody>{entries.data.items.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={index}>{cell || '—'}</td>)}</tr>)}</tbody>
+        <thead><tr>{(residents ? residentColumns : config?.columns ?? ['Name', 'Purpose', 'Status', 'Expected']).map(label => <th scope="col" key={label}>{label}</th>)}
+          {loginAccess && <th scope="col">Login access</th>}</tr></thead>
+        <tbody>{entries.data.items.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={index}>{cell || '—'}</td>)}
+          {loginAccess && <td>{row.userId ? <Button variant="outline" onClick={() => setAccess(row.userId ?? null)}>Manage</Button> : '—'}</td>}</tr>)}</tbody>
       </table></div> : <p>No records found.</p>}
     {entries.data && entries.data.pagination.total > entries.data.pagination.limit && <div className="setup-actions">
       <Button variant="outline" disabled={page <= 1 || exportPage.isPending} onClick={() => setPage(page - 1)}>Previous</Button>
       <span>Page {page}</span><Button variant="outline" disabled={page * entries.data.pagination.limit >= entries.data.pagination.total || exportPage.isPending}
         onClick={() => setPage(page + 1)}>Next</Button>
     </div>}
+    {access && <CredentialAccess key={access} society={society} userId={access} onClose={() => setAccess(null)} />}
   </section>;
 }

@@ -1,9 +1,6 @@
-import Constants from 'expo-constants';
-import { randomUUID } from 'expo-crypto';
-import * as SecureStore from 'expo-secure-store';
 import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import { ApiError, publicRequest, startSession, type Tokens } from '../services/api';
+import { deviceInfo } from '../services/credentials';
 
 type Challenge = { challengeId: string; expiresIn: number; resendAfter: number; maskedMobileNumber: string };
 export type NextAction = 'DASHBOARD' | 'SELECT_ASSIGNMENT' | 'NO_ACTIVE_SHIFT';
@@ -45,6 +42,8 @@ const MESSAGES: Record<string, string> = {
   SMS_CONFIGURATION_ERROR: 'SMS service is not available right now. Contact your society office.',
   SERVICE_UNAVAILABLE: 'MyEgate is temporarily unavailable. Try again shortly.',
   MAINTENANCE_MODE: 'MyEgate Guard is under maintenance. Please try again shortly.',
+  USE_CREDENTIALS: 'This account already has a password. Sign in with your password or MPIN, or use Forgot password.',
+  SMS_OTP_DISABLED: 'SMS codes are turned off. Ask your society office for a one-time activation or reset code.',
 };
 export function loginErrorMessage(cause: unknown) {
   if (cause instanceof ApiError) {
@@ -52,17 +51,6 @@ export function loginErrorMessage(cause: unknown) {
   }
   return cause instanceof Error ? cause.message : 'Could not sign in. Try again.';
 }
-const installationKey = 'myegate-guard-installation';
-let webId: string | undefined;
-async function installationId() {
-  if (Platform.OS === 'web') return webId ??= randomUUID();
-  const existing = await SecureStore.getItemAsync(installationKey);
-  if (existing) return existing;
-  const id = randomUUID();
-  await SecureStore.setItemAsync(installationKey, id);
-  return id;
-}
-
 export function useOtpLogin(onSignedIn: (guard: boolean, next: NextAction) => void, _mode?: 'guard') {
   const [challenge, setChallenge] = useState<Challenge>();
   const [code, setCode] = useState('');
@@ -108,7 +96,7 @@ export function useOtpLogin(onSignedIn: (guard: boolean, next: NextAction) => vo
       // The Guard API only issues guard-channel sessions; non-guards are refused server-side.
       const data = await publicRequest<LoginResult>('/guard/auth/verify-otp', {
         method: 'POST', body: JSON.stringify({ challengeId: challenge.challengeId, otp: code, mobileNumber,
-          device: { deviceId: await installationId(), platform: Platform.OS, appVersion: Constants.expoConfig?.version ?? '1.0.0' } }),
+          device: await deviceInfo() }),
       });
       const guard = data.guard?.role === 'SECURITY_GUARD' || data.guard?.roles?.includes('SECURITY_GUARD') === true;
       if (!guard) {

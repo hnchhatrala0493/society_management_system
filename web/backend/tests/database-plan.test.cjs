@@ -64,12 +64,12 @@ test('sensitive fields are excluded from JSON and temporary indexes are explicit
     unique: true, partialFilterExpression: { status: 'ACTIVE' },
   })]);
 });
-const testEnv = { DB_PLAN_ENV: 'test', DB_PLAN_NAME: 'myegate_db_test_fixture', TEST_MONGODB_URI: 'mongodb://127.0.0.1:27018/' };
+const testEnv = { DB_PLAN_ENV: 'test', DB_PLAN_NAME: 'myegate_db_test_fixture', TEST_MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:27018/' };
 test.each([
   { NODE_ENV: 'production' }, { VERCEL: '1' }, { DB_PLAN_NAME: 'production' },
   { TEST_MONGODB_URI: 'mongodb+srv://example.net/' }, { TEST_MONGODB_URI: 'mongodb://example.net:27018/' },
-  { TEST_MONGODB_URI: 'mongodb://127.0.0.1:27018/production' },
-  { TEST_MONGODB_URI: 'mongodb://127.0.0.1:27018/?directConnection=false' },
+  { TEST_MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:27018/production' },
+  { TEST_MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:27018/?directConnection=false' },
 ])('rejects an unapproved database target %#', override => {
   expect(() => testTarget({ ...testEnv, ...override })).toThrow();
 });

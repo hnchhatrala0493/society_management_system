@@ -3,7 +3,8 @@ import mongoose, { type ConnectOptions } from 'mongoose';
 import type { Env } from './env';
 import type { Logger } from './logger';
 import { guardModels } from '../models/guard';
-import { BackgroundJob, GuardAssignment, GuardAttendance, GuardShift, Notification, Parcel, SecurityIncident, StaffAttendance, Visitor, VisitorPass } from '../models/shared';
+import { CredentialCode, DeviceCredential } from '../credentials/models';
+import { BackgroundJob, User, GuardAssignment, GuardAttendance, GuardShift, Notification, Parcel, SecurityIncident, StaffAttendance, Visitor, VisitorPass } from '../models/shared';
 
 mongoose.set('bufferCommands', false);
 mongoose.set('strictQuery', true);
@@ -31,10 +32,14 @@ const sharedIndexes: [mongoose.Model<never>, Record<string, 1 | -1>, mongoose.mo
   [Visitor as never, { societyId: 1, status: 1, checkedInAt: 1 }, { name: 'guard_inside' }],
   [VisitorPass as never, { tokenDigest: 1 }, { name: 'guard_pass_digest' }],
   [BackgroundJob as never, { kind: 1, status: 1, nextRunAt: 1 }, { name: 'guard_job_due' }],
+  // Same name and definition as the Resident API's index, so whichever service starts first creates it.
+  [User as never, { normalizedUsername: 1 }, { name: 'normalizedUsername_1', unique: true, partialFilterExpression: { normalizedUsername: { $type: 'string' } } }],
 ];
 
 export async function ensureIndexes(logger?: Logger) {
   await Promise.all(guardModels.map(model => model.createIndexes()));
+  // Credential collections are shared with the Resident API; the schemas (and so the indexes) are identical copies.
+  await Promise.all([DeviceCredential, CredentialCode].map(model => model.createIndexes()));
   for (const [model, keys, options] of sharedIndexes) {
     try {
       await model.collection.createIndex(keys, options);

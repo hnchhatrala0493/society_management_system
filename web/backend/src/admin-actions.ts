@@ -4,6 +4,7 @@ import { Types, type Model } from 'mongoose';
 import { z } from 'zod';
 import { User } from '../../../backend/src/auth/models';
 import { normalizeMobile, objectId, schemas } from '../../../backend/src/auth/schemas';
+import { normalizeUsername, usernameProblem } from '../../../backend/src/credentials/core';
 import { HttpError } from '../../../backend/src/http';
 import {
   Block, Delivery, Flat, MaintenanceRequest, Notice, Notification, roles as residentRoles, SocietyMembership, Visitor,
@@ -40,6 +41,8 @@ export const inputs = {
   resident: z.strictObject({
     fullName: phrase(100), countryCode: schemas.send.shape.countryCode, mobileNumber: schemas.send.shape.mobileNumber,
     email: z.email().max(254).optional(), flatId: objectId, residentType: z.enum(['OWNER', 'TENANT']), moveInDate: z.iso.date().optional(),
+    /** Optional sign-in username (never a password: the resident activates the account and sets their own). */
+    username: z.string().trim().min(1).max(64).optional(),
   }),
   visitor: z.strictObject({
     submissionId, flatId: objectId, gateId: objectId, fullName: phrase(80), purpose: phrase(120), category: z.enum(visitorCategories),
@@ -186,12 +189,24 @@ export function adminActionRoutes(identity: (req: Request) => Promise<Identity>)
           throw new HttpError(400, 'INVALID_DATE', 'Move-in date can be at most 90 days ahead');
         }
         const mobileNumber = normalizeMobile({ countryCode: input.countryCode, mobileNumber: input.mobileNumber });
+        const usernameIssue = input.username ? usernameProblem(input.username) : undefined;
+        if (usernameIssue) throw new HttpError(400, 'INVALID_USERNAME', usernameIssue);
         // An existing account keeps its own profile. The details entered here only seed a new account,
         // which still needs the resident's own OTP verification before it can sign in.
         const user = await User.findOneAndUpdate({ mobileNumber }, { $setOnInsert: {
           mobileNumber, countryCode: input.countryCode, fullName: input.fullName, ...(input.email && { email: input.email.toLowerCase() }),
         } }, { upsert: true, returnDocument: 'after', runValidators: true }).select('_id').lean();
         if (!user) throw new HttpError(503, 'NOT_READY', 'The resident account could not be prepared');
+        if (input.username) {
+          // Only an account without a username gets one here; an existing sign-in name is never changed silently.
+          try {
+            await User.updateOne({ _id: user._id, normalizedUsername: { $exists: false } },
+              { $set: { username: input.username, normalizedUsername: normalizeUsername(input.username) } });
+          } catch (error) {
+            if (duplicateKey(error)) throw new HttpError(409, 'USERNAME_TAKEN', 'This username is taken');
+            throw error;
+          }
+        }
         const approve = context.role === 'SOCIETY_ADMIN' && context.permissions.includes('residents:approve');
         const now = new Date();
         try {

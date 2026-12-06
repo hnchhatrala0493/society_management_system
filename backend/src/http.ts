@@ -20,7 +20,9 @@ export function errorResponse(error: unknown) {
     })) };
   }
   if (error instanceof HttpError) {
-    return { status: error.status, code: error.code, message: error.message, details: [] };
+    // A `field` property names the input the message is about (credential policy errors), never any value.
+    const field = 'field' in error && typeof error.field === 'string' ? error.field : undefined;
+    return { status: error.status, code: error.code, message: error.message, details: field ? [{ path: field, code: 'invalid' }] : [] };
   }
   if (typeof error === 'object' && error !== null && 'type' in error) {
     if (error.type === 'entity.too.large') return { status: 413, code: 'BODY_TOO_LARGE', message: 'Request body too large', details: [] };

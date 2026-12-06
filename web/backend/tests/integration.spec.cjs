@@ -288,7 +288,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
   test('developer login uses only seeded administrators, rotates sessions and maintains tenant boundaries', async () => {
     const [platform, admin, resident] = devAccounts;
     const dev = request(createApp({ ...config, NODE_ENV: 'development', HOST: '127.0.0.1',
-      MONGODB_URI: 'mongodb://127.0.0.1/myegate_staging', REDIS_URL: 'redis://127.0.0.1',
+      MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net/myegate_staging', REDIS_URL: 'redis://127.0.0.1',
       devLogin: { otp: '123456', mobiles: new Set([platform.mobileNumber, admin.mobileNumber]) },
     }, redis, provider, logger));
     const login = (mobileNumber, code = '123456') => browser(dev.post('/api/v1/auth/dev/login')).send({ mobileNumber, otp: code });

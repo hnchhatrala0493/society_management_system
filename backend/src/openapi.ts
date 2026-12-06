@@ -15,9 +15,12 @@ const error = z.toJSONSchema(z.object({
 const json = (schema: object, example?: object) => ({ 'application/json': { schema, ...(example ? { example } : {}) } });
 const statusResponse = (description: string, schema: object) => ({ description, content: json(schema) });
 const errorStatuses = Object.fromEntries(Object.entries({
-  400: 'VALIDATION_ERROR, INVALID_MOBILE or INVALID_OTP', 401: 'UNAUTHORIZED', 403: 'FORBIDDEN or MEMBERSHIP_REQUIRED', 404: 'NOT_FOUND or FLAT_NOT_FOUND',
-  409: 'Conflict: SELECT_MEMBERSHIP, INVALID_STATUS, INVALID_TRANSITION, ALREADY_REQUESTED, PROFILE_INCOMPLETE, ROLE_CONFLICT and others',
-  413: 'BODY_TOO_LARGE', 415: 'UNSUPPORTED_BODY', 429: 'RATE_LIMITED',
+  400: 'VALIDATION_ERROR, INVALID_MOBILE, INVALID_OTP, WEAK_CREDENTIAL, CONFIRMATION_MISMATCH or INVALID_RESET_TOKEN',
+  401: 'UNAUTHORIZED; Resident auth: INVALID_CREDENTIALS, SESSION_EXPIRED or INVALID_REFRESH_TOKEN',
+  403: 'FORBIDDEN or MEMBERSHIP_REQUIRED; Resident auth: ACCOUNT_INACTIVE, SOCIETY_INACTIVE, MEMBERSHIP_NOT_APPROVED or REAUTHENTICATION_REQUIRED',
+  404: 'NOT_FOUND or FLAT_NOT_FOUND',
+  409: 'Conflict: PASSWORD_NOT_SET, PASSWORD_ALREADY_SET, SELECT_MEMBERSHIP, INVALID_STATUS, INVALID_TRANSITION, ALREADY_REQUESTED, PROFILE_INCOMPLETE, ROLE_CONFLICT and others',
+  413: 'BODY_TOO_LARGE', 415: 'UNSUPPORTED_BODY', 429: 'RATE_LIMITED (RATE_LIMIT_EXCEEDED on /resident/auth)',
   500: 'INTERNAL_ERROR', 503: 'DELIVERY_UNAVAILABLE or NOT_READY',
 }).map(([status, label]) => [status, statusResponse(label, error)]));
 
@@ -48,7 +51,7 @@ export function openApi(routes: DocumentedRoute[]) {
     };
   }
   return {
-    openapi: '3.1.0', info: { title: 'MyEgate Resident API', version: '0.3.0', description: 'Smart Living. Secure Community. Passwordless mobile OTP authentication: send, verify, then use the Bearer access token. Refresh tokens rotate on every use.' } as { title: string; version: string; description?: string },
+    openapi: '3.1.0', info: { title: 'MyEgate Resident API', version: '0.3.0', description: 'Smart Living. Secure Community. Residents sign in with mobile number + password or username + password (/resident/auth/login). SMS OTP verifies the mobile number for account activation and password recovery. Use the Bearer access token; refresh tokens rotate on every use and a replayed refresh token ends the session.' } as { title: string; version: string; description?: string },
     servers: [{ url: '/api/v1' }], paths,
     components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
   };

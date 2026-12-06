@@ -46,7 +46,12 @@
         }
       ],
       "expo-image",
-      "expo-secure-store"
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Allow MyEgate to use Face ID to unlock your MPIN on this phone."
+        }
+      ]
     ],
     "scheme": "visitpro"
   }

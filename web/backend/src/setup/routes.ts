@@ -133,7 +133,7 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
           { $lookup: { from: Flat.collection.name, localField: 'flatId', foreignField: '_id',
             pipeline: [{ $match: { societyId } }, { $project: { flatNumber: 1 } }], as: 'flat' } },
           { $project: { residentType: 1, fullName: { $first: '$user.fullName' }, accountStatus: { $first: '$user.status' },
-            flatNumber: { $first: '$flat.flatNumber' } } }]),
+            flatNumber: { $first: '$flat.flatNumber' }, ...(mode === 'directory' && { userId: 1 }) } }]),
         SocietyMembership.countDocuments(filter),
       ]);
       return { items, pagination: { page, limit, total } };

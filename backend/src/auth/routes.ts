@@ -7,7 +7,7 @@ import { device, normalizeMobile, objectId, schemas } from './schemas.js';
 import type { AuthService } from './service.js';
 
 type Identity = Awaited<ReturnType<AuthService['authenticate']>>;
-type Route = {
+export type Route = {
   method: 'get' | 'post' | 'delete';
   path: string;
   body?: z.ZodType;
@@ -33,7 +33,7 @@ const sessionList = z.object({
 });
 const listQuery = z.strictObject({ before: objectId.optional() });
 
-export function authRoutes(auth: AuthService, challenges: Challenges, logger: Logger, connect: () => Promise<void>) {
+export function authRoutes(auth: AuthService, challenges: Challenges, logger: Logger, connect: () => Promise<void>, extra: Route[] = []) {
   const definitions: Route[] = [
     { method: 'post', path: '/otp/send', body: schemas.send, output: challengeOutput, message: 'OTP requested successfully',
       example: { countryCode: '+91', mobileNumber: '9876543210' },
@@ -61,12 +61,15 @@ export function authRoutes(auth: AuthService, challenges: Challenges, logger: Lo
       run: (req, identity) => auth.sessions(identity.claims, listQuery.parse(req.query).before) },
     { method: 'delete', path: '/sessions/:id', id: true, authenticated: true,
       run: (req, identity) => auth.logout({ ...identity.claims, sid: objectId.parse(req.params.id) }) },
+    ...extra,
   ];
+  // Credential guessing surfaces get a tighter per-IP budget than ordinary account calls.
+  const strict = new Set(['/otp/send', '/otp/resend', '/login/mobile', '/login/username', '/login/mpin', '/activate', '/password/forgot', '/password/reset']);
   const router = Router();
   for (const route of definitions) {
     router[route.method](route.path, async (req, res) => {
       await connect();
-      const max = route.path === '/otp/send' || route.path === '/otp/resend' ? 20 : 120;
+      const max = strict.has(route.path) ? 20 : 120;
       await challenges.limit('ip:' + route.path, req.ip ?? 'unknown', max, 900);
       if (route.body && !req.is('application/json')) {
         throw new HttpError(415, 'UNSUPPORTED_BODY', 'Content-Type must be application/json');

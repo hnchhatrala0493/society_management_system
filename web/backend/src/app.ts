@@ -23,6 +23,7 @@ import { openApi } from '../../../backend/src/openapi';
 import { guardManagementRoutes } from './guard-management';
 import { assignedSocieties, requireActiveSociety, requirePortal, requireSociety, selectedSociety, type Permission } from './access';
 import { adminActionRoutes } from './admin-actions';
+import { credentialAdminRoutes } from './credential-admin';
 import { dashboardRoutes } from './dashboard.routes';
 import { demoOpenApi, registerDemoRoutes } from './demo-requests';
 import { createMailer, type loadEmailConfig, type Mailer } from './demo-email';
@@ -200,7 +201,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
       if (!verified.matchedCount) throw unauthorized();
       await acceptInvitations(user.id);
       await requireWeb(user.id);
-      const { tokens, claims } = await auth.createSession(user, input.device, channel);
+      const { tokens, claims } = await auth.createSession(user, input.device, channel, 'OTP');
       try {
         const view = await account(await auth.authenticate('Bearer ' + tokens.accessToken, channel));
         const updated = await User.updateOne(filter, { $set: { lastLoginAt: new Date() } });
@@ -294,7 +295,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
       }
       const updated = await User.updateOne({ _id: user.id, status: 'active', authVersion: user.authVersion }, { $set: { lastLoginAt: new Date() } });
       if (!updated.matchedCount) throw denied();
-      const { tokens, claims } = await auth.createSession(user, { deviceId: randomUUID(), platform: 'web', appVersion: '1.0.0' }, channel);
+      const { tokens, claims } = await auth.createSession(user, { deviceId: randomUUID(), platform: 'web', appVersion: '1.0.0' }, channel, 'OTP');
       const current = await auth.authenticate('Bearer ' + tokens.accessToken, channel);
       const view = await account({ ...current, claims });
       logger.info({ actorId: user.id }, 'Developer portal login');
@@ -321,7 +322,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     { mailer: config.mailer ?? createMailer(emailConfig, logger), settings: emailConfig.settings, logger });
   routes.push(...dashboardRoutes(operationalIdentity), searchRoute(operationalIdentity), ...setupRoutes(actorFor, context, invitationProvider),
     ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity), ...adminActionRoutes(operationalIdentity),
-    ...guardManagementRoutes(operationalIdentity));
+    ...guardManagementRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS));
 
   for (const route of routes) app[route.method]('/api/v1' + route.path, async (req, res) => {
     if (route.method !== 'get' && (!config.CORS_ORIGINS.includes(req.get('origin') ?? '') || req.get('X-MyEgate-Portal') !== '1')) {

@@ -178,6 +178,7 @@ export function GuestInvitation() {
 
 export function ResidentProfileLinks() {
   return <>
+    <Row title="Login & Security" icon="shield-checkmark-outline" onPress={() => router.push('/security')} />
     <Row title="Family Members" icon="people-outline" onPress={() => router.push('/resident/family')} />
     <Row title="My Vehicles" icon="car-outline" onPress={() => router.push('/resident/vehicles')} />
     <Row title="Help & Support" icon="headset-outline" onPress={() => router.push('/resident/helpdesk')} />

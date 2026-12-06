@@ -8,6 +8,8 @@ export type OtpProvider =
   | { mode: 'managed'; start: (mobile: string) => Promise<string>; verify: (sid: string, otp: string) => Promise<boolean>; cancel: (sid: string) => Promise<void> };
 
 const unavailable = () => new HttpError(503, 'DELIVERY_UNAVAILABLE', 'Verification service unavailable');
+export const smsDisabled = () => new HttpError(503, 'SMS_OTP_DISABLED',
+  'SMS verification is turned off. Ask your society office for a one-time activation or reset code.');
 const timedOut = (error: unknown) => typeof error === 'object' && error !== null &&
   'name' in error && error.name === 'TimeoutError';
 const deliveryTimeout = () => new HttpError(503, 'DELIVERY_TIMEOUT', 'Verification service timed out. Try again later.');
@@ -35,6 +37,10 @@ async function json(response: Response, timeoutError = unavailable): Promise<unk
  * between mock, fast2sms, msg91 and twilio-verify. `app` only labels entries in the dev inbox.
  */
 export function codeDelivery(config: Config, app = 'Resident App', inbox: DevOtpInbox = devOtpInbox): OtpProvider {
+  if (config.AUTH_SMS_OTP_ENABLED !== 'true' || !config.OTP_PROVIDER) {
+    // SMS OTP disabled: no provider is initialized and nothing is ever sent.
+    return { mode: 'local', send: async () => { throw smsDisabled(); } };
+  }
   if (config.OTP_PROVIDER === 'mock') {
     // Sends nothing. With OTP_DEV_INBOX=1 (development/test only) the code goes to the loopback-only dev inbox.
     const record = config.OTP_DEV_INBOX === '1' && config.NODE_ENV !== 'production';

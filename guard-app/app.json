@@ -23,7 +23,7 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-secure-store",
+      ["expo-secure-store", { "faceIDPermission": "Allow MyEgate Guard to use Face ID to unlock your MPIN on this phone." }],
       ["expo-camera", {
         "cameraPermission": "Allow MyEgate Guard to scan a visitor pass when you open the camera.",
         "recordAudioAndroid": false

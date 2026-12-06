@@ -1,56 +1,19 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Link, router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import createQrCode from 'qrcode-generator';
 import { useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, RefreshControl, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { ResidentProfileLinks } from './resident';
-import { useOtpLogin } from './hooks/useOtpLogin';
-import { apiConfigured, useSession } from './services/api';
+import { useSession } from './services/api';
 import { ResidentProfile } from './components/dashboard/ResidentProfile';
 import { VisitArtwork } from './VisitArtwork';
 import { gradients } from './theme';
-import { Artwork, MyEgateBrand } from './onboarding/Artwork';
+import { Artwork } from './onboarding/Artwork';
 import { Details } from './registration';
 import { Badge, Button, Field, Frame, Glyph, Header, Icon, Row, color, s } from './ui';
 import { companies, dateKey, dateLabel, isActivePass, useVisits } from './visits';
-
-export function Login() {
-  const navigation = useNavigation();
-  const { setDemoSignedIn } = useVisits();
-  const [phone, setPhone] = useState('');
-  const [country, setCountry] = useState('+91');
-  const [showCountries, setShowCountries] = useState(false);
-  const otp = useOtpLogin(() => router.dismissTo('/home'));
-  const { error, setError } = otp;
-  function requestOtp() {
-    void otp.send(country, phone.trim());
-  }
-  function openDemo() {
-    setDemoSignedIn(true);
-    router.dismissTo('/home');
-  }
-
-  return <Frame header={<Header title="" back={navigation.canGoBack()} />} contentStyle={v.login}>
-    <LinearGradient colors={gradients.soft} style={v.loginHero}>
-      <MyEgateBrand compact />
-      <Text accessibilityRole="header" style={s.heading}>Welcome Back!</Text>
-      <Text style={s.body}>Enter your mobile number to receive a one-time code.</Text>
-    </LinearGradient>
-    {!otp.challenge && <Field label="Mobile Number" keyboardType="phone-pad" autoComplete="tel-national" placeholder="Enter Mobile Number.." value={phone} onChangeText={(value) => { setPhone(value); setError(''); }} prefix={<Pressable accessibilityRole="button" accessibilityLabel={`Country code ${country}`} accessibilityState={{ expanded: showCountries }} onPress={() => setShowCountries(!showCountries)} style={v.country}><Text style={s.link}>{country}</Text><Icon name="chevron-down" size={15} /></Pressable>} />}
-    {!otp.challenge && showCountries && <View style={s.card}>{[['India', '+91'], ['United Kingdom', '+44'], ['United States / Canada', '+1'], ['United Arab Emirates', '+971']].map(([label, code]) => <Row key={code} title={label} subtitle={code} selected={country === code} onPress={() => { setCountry(code); setShowCountries(false); setError(''); }} />)}</View>}
-    {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
-    {otp.challenge ? <>
-      <Text style={s.body}>Code sent to {otp.challenge.maskedMobileNumber}</Text>
-      <Field label="One-time code" keyboardType="number-pad" autoComplete="sms-otp" maxLength={6} value={otp.code} onChangeText={otp.setCode} />
-      <Button label={otp.busy ? 'Please wait' : 'Verify OTP'} disabled={otp.busy || !/^\d{6}$/.test(otp.code)} onPress={() => void otp.verify()} />
-      <Button label={otp.remaining ? 'Resend in ' + otp.remaining + 's' : 'Resend OTP'} variant="outline" disabled={otp.busy || otp.remaining > 0} onPress={() => void otp.resend()} />
-      <Button label="Change Mobile Number" variant="outline" disabled={otp.busy} onPress={otp.reset} />
-    </> : <Button label={otp.busy ? 'Sending' : 'Send OTP'} disabled={otp.busy || !phone.trim()} onPress={requestOtp} />}
-    {!apiConfigured && <Button label="Continue with Demo" variant="outline" onPress={openDemo} />}
-  </Frame>;
-}
 
 export function Home() {
   const { profile, visits, startDraft, readAlerts } = useVisits();

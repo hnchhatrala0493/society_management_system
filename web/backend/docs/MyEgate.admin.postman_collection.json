@@ -3621,6 +3621,166 @@
           "raw": "{\n  \"submissionId\": \"{{$guid}}\",\n  \"amenityId\": \"{{amenityId}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"userId\": \"{{residentUserId}}\",\n  \"date\": \"{{visitDate}}\",\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:00\"\n}"
         }
       }
+    },
+    {
+      "name": "GET /admin/users/:id/credentials",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/users/{{credentialUserId}}/credentials",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users",
+            "{{credentialUserId}}",
+            "credentials"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/users/:id/credential-codes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/users/{{credentialUserId}}/credential-codes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users",
+            "{{credentialUserId}}",
+            "credential-codes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"purpose\": \"ACTIVATION\",\n  \"app\": \"RESIDENT\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/users/:id/trusted-devices/revoke",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/users/{{credentialUserId}}/trusted-devices/revoke",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users",
+            "{{credentialUserId}}",
+            "trusted-devices",
+            "revoke"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/users/:id/username",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/users/{{credentialUserId}}/username",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users",
+            "{{credentialUserId}}",
+            "username"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"fictional.resident\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/users/:id/account-status",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/users/{{credentialUserId}}/account-status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users",
+            "{{credentialUserId}}",
+            "account-status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"active\"\n}"
+        }
+      }
     }
   ],
   "variable": [

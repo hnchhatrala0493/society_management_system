@@ -55,5 +55,11 @@ export async function purgeLegacySecrets() {
   }, { projection: { _id: 1 } })) {
     throw new Error('Verify a migrated account through OTP before removing legacy credentials');
   }
-  return (await User.collection.updateMany(legacy, { $unset: legacySecrets })).modifiedCount;
+  // Accounts that set a password under the credential sign-in feature keep their Argon2id hash and change date;
+  // only the pre-OTP fields are removed from them.
+  const preOtpOnly = { password: '', resetPasswordToken: '', resetPasswordExpires: '' };
+  const unconfigured = await User.collection.updateMany({ ...legacy, passwordConfigured: { $ne: true } }, { $unset: legacySecrets });
+  const configured = await User.collection.updateMany({ passwordConfigured: true,
+    $or: Object.keys(preOtpOnly).map(field => ({ [field]: { $exists: true } })) }, { $unset: preOtpOnly });
+  return unconfigured.modifiedCount + configured.modifiedCount;
 }

@@ -2,7 +2,7 @@ import { parsePhoneNumber } from 'libphonenumber-js/max';
 import type { z } from 'zod';
 import type { Config } from '../config.js';
 import { guardContext, guardUnavailable } from '../guard/service.js';
-import { unauthorized } from '../http.js';
+import { HttpError, unauthorized } from '../http.js';
 import type { Challenges } from './challenges.js';
 import { Session, User } from './models.js';
 import { findActiveUser, liveSession, liveSessions, revokeSession, sessionId } from './repository.js';
@@ -18,6 +18,8 @@ function accountView(user: { id: string; fullName?: string | null; mobileNumber:
     user: { id: user.id, fullName: user.fullName ?? null, mobileNumber: user.mobileNumber, roles: [] },
   };
 }
+
+export type SessionAuthMethod = 'OTP' | 'PASSWORD' | 'MPIN' | 'ACTIVATION' | 'RECOVERY';
 
 export class AuthService {
   constructor(private config: Config, private challenges: Challenges) {}
@@ -48,13 +50,17 @@ export class AuthService {
         if (!existing) throw unauthorized();
       }
       if (existing.status !== 'active') return { nextAction: 'ACCOUNT_SUSPENDED' as const };
+      // SMS OTP is for activation and recovery only: accounts with a password sign in with it (or a trusted-device MPIN).
+      if (existing.passwordConfigured && this.config.GUARD_AUTH_TEST_PREVIEW !== '1') {
+        throw new HttpError(409, 'USE_CREDENTIALS', 'This account signs in with a password or MPIN. Use Forgot Password if you cannot sign in.');
+      }
       const guard = this.config.GUARD_AUTH_TEST_PREVIEW === '1' ? await guardContext(existing.id) : undefined;
       const { membershipStatus, nextAction, active } = await membershipContext({ claims: { sub: existing.id }, user: existing });
       if (guard?.recognized && !guard.assignments.length && membershipStatus === 'NONE') throw guardUnavailable();
       const user = await User.findOneAndUpdate({ _id: existing._id, status: 'active', authVersion: existing.authVersion },
         { $set: { lastLoginAt: now, mobileVerifiedAt: now } }, { returnDocument: 'after' });
       if (!user) throw unauthorized();
-      const { tokens } = await this.createSession(user, input.device, 'mobile');
+      const { tokens } = await this.createSession(user, input.device, 'mobile', 'OTP');
       const view = accountView(user);
       return { ...tokens, isNewUser, ...view, membershipStatus, nextAction,
         user: { ...view.user, roles: guard?.assignments.length ? ['SECURITY_GUARD', ...(active ? [active.role] : [])] : active ? [active.role] : [] } };
@@ -64,7 +70,7 @@ export class AuthService {
       { returnDocument: 'after' });
     if (!user) return { nextAction: 'ACCOUNT_SUSPENDED' as const };
     await portal.authorize(user.id);
-    const { tokens } = await this.createSession(user, input.device, 'web-admin');
+    const { tokens } = await this.createSession(user, input.device, 'web-admin', 'OTP');
     return { ...tokens, isNewUser, ...accountView(user) };
   }
 
@@ -82,13 +88,13 @@ export class AuthService {
   }
 
   async createSession(user: { id: string; authVersion: number }, device: z.infer<typeof schemas.verify>['device'],
-    channel: 'mobile' | 'web-admin') {
+    channel: 'mobile' | 'web-admin', authMethod: SessionAuthMethod = 'OTP') {
     const sid = sessionId();
     const claims = { sub: user.id as string, sid: sid.toString(), v: user.authVersion };
     const expiresAt = new Date(Date.now() + this.config.JWT_REFRESH_EXPIRES_IN * 1000);
     const tokens = this.tokens(claims, expiresAt);
     await Session.create({
-      _id: sid, userId: claims.sub, authVersion: claims.v, expiresAt, device, channel,
+      _id: sid, userId: claims.sub, authVersion: claims.v, expiresAt, device, channel, authMethod, authenticatedAt: new Date(),
       refreshHash: digest(this.config, 'refresh', tokens.refreshToken),
     });
     return { tokens, claims };
@@ -114,9 +120,10 @@ export class AuthService {
     const token = /^Bearer ([\w.-]{20,2048})$/i.exec(header ?? '')?.[1];
     if (!token) throw unauthorized();
     const claims = verify(this.config, 'access', token);
-    const [user, session] = await Promise.all([findActiveUser(claims), Session.findOne(liveSession(claims)).select('activeMembershipId channel adminActiveSocietyId activeGuardShiftId').lean()]);
+    const [user, session] = await Promise.all([findActiveUser(claims), Session.findOne(liveSession(claims)).select('activeMembershipId channel adminActiveSocietyId activeGuardShiftId authMethod authenticatedAt device').lean()]);
     if (!user || !session || (session.channel ?? 'mobile') !== channel) throw unauthorized();
-    return { claims, user, activeGuardShiftId: session.activeGuardShiftId?.toString(), adminActiveSocietyId: session.adminActiveSocietyId?.toString(), activeMembershipId: session.activeMembershipId?.toString() };
+    return { claims, user, activeGuardShiftId: session.activeGuardShiftId?.toString(), adminActiveSocietyId: session.adminActiveSocietyId?.toString(), activeMembershipId: session.activeMembershipId?.toString(),
+      session: { authMethod: session.authMethod, authenticatedAt: session.authenticatedAt, device: session.device } };
   }
 
   async me(identity: Identity) {

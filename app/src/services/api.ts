@@ -8,6 +8,8 @@ export class ApiError extends Error {
 }
 export const apiConfigured = Boolean(process.env.EXPO_PUBLIC_API_URL);
 const base = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
+/** Release builds talk to the API over HTTPS only; plain HTTP (a LAN address) is allowed in development builds. */
+const insecure = Boolean(base) && !__DEV__ && !base!.startsWith('https://');
 const key = 'myegate-session';
 let session: Tokens | null = null;
 let revision = 0;
@@ -47,6 +49,7 @@ export async function startSession(value: Tokens) {
 
 export async function publicRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!base) throw new ApiError(0, 'MyEgate API is not configured.');
+  if (insecure) throw new ApiError(0, 'MyEgate requires a secure connection. This app build is misconfigured.', 'INSECURE_API_URL');
   const controller = new AbortController();
   const cancel = () => controller.abort();
   options.signal?.addEventListener('abort', cancel);
@@ -84,7 +87,7 @@ export async function publicRequest<T>(path: string, options: RequestInit = {}):
 
 function rotate(current: Tokens, generation: number) {
   if (!refresh) {
-    const work = publicRequest<Tokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
+    const work = publicRequest<Tokens>('/resident/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
       .then(async value => {
         if (generation !== revision) throw new ApiError(401, 'Session ended.');
         await store(value);
@@ -151,13 +154,13 @@ export async function endSession() {
   restore = undefined;
   if (current) {
     const logout = (value: Tokens) =>
-      publicRequest('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + value.accessToken } });
+      publicRequest('/resident/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + value.accessToken } });
     try {
       await pending?.catch(() => {});
       await logout(current);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        await publicRequest<Tokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
+        await publicRequest<Tokens>('/resident/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: current.refreshToken }) })
           .then(logout).catch(() => {});
       }
     }

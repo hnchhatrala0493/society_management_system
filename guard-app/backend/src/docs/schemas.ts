@@ -21,11 +21,23 @@ export const assignment = z.object({
 export const login = tokens.extend({
   guard: z.object({
     id: id.describe('SecurityGuard record id'), userId: id, fullName: nullableString, mobileNumber: z.string().describe('Masked'),
-    employeeCode: nullableString, role: z.literal('SECURITY_GUARD'), roles: z.array(z.string()), status: z.enum(['ACTIVE', 'INACTIVE']),
+    username: nullableString, employeeCode: nullableString, role: z.literal('SECURITY_GUARD'), roles: z.array(z.string()), status: z.enum(['ACTIVE', 'INACTIVE']),
     society: z.object({ id, name: z.string() }).nullable(), gate: z.object({ id, name: z.string() }).nullable().describe('Null until a shift is current'),
   }),
   assignment: assignment.nullable(), assignments: z.array(assignment), nextAction: z.enum(['DASHBOARD', 'SELECT_ASSIGNMENT', 'NO_ACTIVE_SHIFT']),
+  credentials: z.object({ passwordConfigured: z.boolean(), username: nullableString, enabledLoginMethods: z.array(z.enum(['MOBILE_PASSWORD', 'USERNAME_PASSWORD', 'MPIN'])),
+    setupRequired: z.boolean() }).describe('Sign-in methods set up on the account; never any secret'),
 });
+export const loginMethods = z.object({ mobilePassword: z.boolean(), usernamePassword: z.boolean(), mpin: z.boolean(), smsOtp: z.boolean(),
+  passwordMinLength: z.number(), mpinLength: z.number() });
+export const credentialStatus = z.object({ mobileNumber: z.string().describe('Number of the signed-in account itself'), passwordConfigured: z.boolean(), username: nullableString,
+  enabledLoginMethods: z.array(z.enum(['MOBILE_PASSWORD', 'USERNAME_PASSWORD', 'MPIN'])), setupRequired: z.boolean(), methods: loginMethods,
+  device: z.object({ trusted: z.boolean(), mpinEnabled: z.boolean(), mpinLocked: z.boolean() }) });
+export const trustedDevice = z.object({ deviceId: z.string(), deviceSecret: z.string().describe('Returned once; store only in the device keystore') });
+export const trustedDevices = z.object({ items: z.array(z.object({ id, deviceName: z.string(), platform: z.string(), mpinEnabled: z.boolean(), locked: z.boolean(),
+  registeredAt: date, lastUsedAt: date.nullable(), current: z.boolean() })) });
+export const recovery = z.union([z.object({ channel: z.literal('ADMIN_CODE'), message: z.string() }),
+  challenge.extend({ channel: z.literal('SMS'), maskedMobileNumber: nullableString })]);
 export const session = z.object({ sessionId: id, userId: id, device: z.object({ deviceId: z.string(), platform: z.string(), appVersion: z.string() }),
   expiresAt: date, assignment: assignment.nullable(), assignments: z.array(assignment), roles: z.array(z.string()) });
 

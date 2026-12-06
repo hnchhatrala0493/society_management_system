@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
@@ -253,7 +254,9 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
         {screen === 'Settings' && <GuardCard><GuardTitle>{t('Language')}</GuardTitle><View style={guardStyles.wrap}>
           {languageOptions.map(([language, name]) => <GuardButton key={language} label={name} secondary selected={language === preferences.language} onPress={() => save({ language })} />)}</View>
           <GuardTitle>{t('Theme')}</GuardTitle><View style={guardStyles.wrap}>{(['light', 'dark', 'system'] as const).map(theme =>
-            <GuardButton key={theme} label={theme} secondary selected={theme === preferences.theme} onPress={() => save({ theme })} />)}</View></GuardCard>}
+            <GuardButton key={theme} label={theme} secondary selected={theme === preferences.theme} onPress={() => save({ theme })} />)}</View>
+          {!preview && <><GuardTitle>Login & Security</GuardTitle>
+            <GuardButton label="Password, MPIN and devices" icon="shield-checkmark-outline" secondary onPress={() => router.push('/guard-security')} /></>}</GuardCard>}
         {screen === 'Help & Support' && <GuardEmpty title="Help & Support" copy="Contact your society office for assignment or device issues. Follow society-approved instructions in an emergency." />}
         {screen === 'About' && <GuardEmpty title="MyEgate Guard" copy={'Smart Security. Seamless Access. · Version ' + (Constants.expoConfig?.version ?? '1.0.0')} icon="shield-checkmark-outline" />}
         {screen === 'AI Guard Assistant' && <GuardEmpty title="AI Guard Assistant · Coming Soon" copy="Planned assistance includes translation and drafting notes. Access decisions remain with authorized people." icon="sparkles-outline" />}

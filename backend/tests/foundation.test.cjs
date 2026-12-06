@@ -18,7 +18,7 @@ test('the Vercel entry point is an Express app and production rejects the mock O
   expect(typeof vercelApp.listen).toBe('function');
   expect(() => loadConfig({
     VERCEL: '1', NODE_ENV: 'test', OTP_PROVIDER: 'mock',
-    MONGODB_URI: 'mongodb://127.0.0.1/myegate_test', REDIS_URL: 'redis://127.0.0.1',
+    MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net/myegate_test', REDIS_URL: 'redis://127.0.0.1',
     JWT_ACCESS_SECRET: 'a'.repeat(32), JWT_REFRESH_SECRET: 'r'.repeat(32),
     AUTH_HASH_SECRET: 'h'.repeat(32), OTP_HMAC_SECRET: 'o'.repeat(32),
   })).toThrow('Invalid environment settings: OTP_PROVIDER');
@@ -97,6 +97,12 @@ test('OpenAPI and Postman document the same operations and bearer requirements',
   expect(requests.sort()).toEqual(operations.sort());
   expect(paths['/auth/otp/send'].post.security).toEqual([]);
   expect(paths['/auth/sessions/{id}'].delete.security).toEqual([{ bearerAuth: [] }]);
+  // Each Postman request authenticates exactly as its operation requires (no secured request without a bearer token).
+  for (const item of postman.item) {
+    const route = '/' + item.request.url.path.join('/').replace(/\{\{(?:targetSessionId|flatId)\}\}/, '{id}').replace(/:(\w+)/g, '{$1}');
+    const secured = Boolean(paths[route]?.[item.request.method.toLowerCase()]?.security?.length);
+    expect([item.request.method + ' ' + route, item.request.auth?.type]).toEqual([item.request.method + ' ' + route, secured ? 'bearer' : 'noauth']);
+  }
   await request(app).get('/api/docs/').expect(200);
 });
 

@@ -1,1 +1,1 @@
-export { Login as default } from '../screens';
+export { LoginScreen as default } from '../auth/screens';

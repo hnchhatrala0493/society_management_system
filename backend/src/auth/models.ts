@@ -1,4 +1,5 @@
 import { model, Schema } from 'mongoose';
+import { LOGIN_METHODS } from '../credentials/core.js';
 
 const user = new Schema({
   mobileNumber: { type: String, required: true, unique: true, match: /^\+[1-9]\d{1,14}$/ },
@@ -12,7 +13,21 @@ const user = new Schema({
   lastLoginAt: Date,
   authVersion: { type: Number, required: true, default: 0 },
   status: { type: String, enum: ['active', 'suspended'], required: true, default: 'active' },
+  // Credentials (password / username / MPIN login). Hashes are never selected by default or returned by any API.
+  username: { type: String, trim: true, maxlength: 30 },
+  normalizedUsername: { type: String, lowercase: true, trim: true, maxlength: 30 },
+  passwordHash: { type: String, select: false },
+  // No defaults on credential fields: OTP-only accounts keep documents without any password-related keys.
+  passwordConfigured: Boolean,
+  passwordChangedAt: Date,
+  enabledLoginMethods: { type: [String], enum: LOGIN_METHODS, default: undefined },
+  failedLoginAttempts: { type: Number, min: 0 },
+  lockedUntil: Date,
+  /** Set by the credential migration for accounts that must activate password login before daily sign-in. */
+  credentialSetupRequired: Boolean,
 }, { timestamps: true, strict: 'throw' });
+// Existing OTP-only accounts have no username: the partial filter keeps uniqueness only among accounts that set one.
+user.index({ normalizedUsername: 1 }, { unique: true, partialFilterExpression: { normalizedUsername: { $type: 'string' } } });
 user.pre('validate', function () {
   if (this.profileCompleted && !this.fullName) this.invalidate('fullName', 'A completed profile requires a name');
 });
@@ -34,6 +49,9 @@ export const Session = model('Session', new Schema({
   adminActiveSocietyId: { type: Schema.Types.ObjectId, ref: 'Society' },
   activeGuardShiftId: { type: Schema.Types.ObjectId, ref: 'GuardShift' },
   activeMembershipId: { type: Schema.Types.ObjectId, ref: 'SocietyMembership' },
+  /** How the session was established, and when; sensitive changes require a recent strong method. */
+  authMethod: { type: String, enum: ['OTP', 'PASSWORD', 'MPIN', 'ACTIVATION', 'RECOVERY'] },
+  authenticatedAt: Date,
   revokedAt: Date,
 }, { timestamps: true, strict: 'throw' }));
 

@@ -5,7 +5,9 @@ The router lives in `app/src/app`. `VisitProvider` is the demo data source. Onbo
 | Route or form | Current behavior | Backend mapping and phase |
 | --- | --- | --- |
 | `/`, `/welcome`, root layout | Branded startup, walkthrough and retry, local completion flag | Health/readiness in 1. Config, version and session-aware bootstrap in 3. Wiring and device smoke tests in 5. |
-| `/login` | Phone input with country selector and local demo entry | OTP send, verify and resend, native secure storage, and session restore are wired. Approval is handled by the society office. |
+| `/login` | Mobile + Password and Username + Password tabs (country selector, default +91), MPIN on trusted phones, Forgot Password, Activate account | `POST /resident/auth/login`, `/resident/auth/refresh` and `/resident/auth/logout`. Tokens are kept in SecureStore. See [Resident App authentication](RESIDENT_AUTH.md). |
+| `/forgot-password` | Mobile number, then SMS code, then new password, then back to `/login` | `/resident/auth/forgot-password`, `/forgot-password/verify-otp` and `/reset-password`. An office code is the fallback. |
+| `/activate`, `/setup-credentials` | OTP verification of the registered number, then password and optional username | `/auth/otp/send`, `/auth/otp/verify`, then `/resident/auth/set-password` |
 | `/home` | Resident dashboard with verified resident, selected flat and notification badge | Dashboard, profile, unread count and membership switching are wired. |
 | `/invite` | Residential guest form with mode, type, contact, date, time, vehicle and note. Legacy code/scanner component is also present in source. | Visitor invitations and server-generated gate passes in 3. |
 | `/visitors`, `/my-visits`, resident visitors | Visitor list and status tabs | Tenant-scoped visitor list, status actions and pagination in 3. |

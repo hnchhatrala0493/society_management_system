@@ -9,12 +9,16 @@ import { codeDelivery, type OtpProvider } from './auth/delivery.js';
 import { mountDevOtpInbox } from './auth/dev-inbox.js';
 import { authRoutes } from './auth/routes.js';
 import { AuthService } from './auth/service.js';
+import { credentialRoutes } from './credentials/routes.js';
+import { CredentialService } from './credentials/service.js';
 import { ConfigurationError, isProduction, loadConfig, type Config } from './config.js';
 import { createDataServices } from './data-services.js';
 import { errorResponse, HttpError, respond } from './http.js';
 import { guardRoutes } from './guard/routes.js';
 import { openApi } from './openapi.js';
 import { residentRoutes } from './resident/routes.js';
+import { residentAuthRoutes } from './resident-auth/routes.js';
+import { ResidentAuthService } from './resident-auth/service.js';
 import { accessRoutes } from './access/routes.js';
 import { mount } from './core/routes.js';
 import { residentAdminRoutes } from './residents/admin.js';
@@ -98,8 +102,10 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
       throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
     }
   };
-  const auth = authRoutes(service, challenges, logger, ensureDataServices);
+  const credentials = new CredentialService(config, service, challenges, logger);
+  const auth = authRoutes(service, challenges, logger, ensureDataServices, credentialRoutes(credentials));
   const resident = residentRoutes(service, ensureDataServices);
+  const residentAuth = residentAuthRoutes(new ResidentAuthService(config, service, credentials, challenges, redis), service, challenges, logger, ensureDataServices);
   const limit = challenges.limit.bind(challenges);
   const publicApp = publicAppRoutes(config);
   const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
@@ -107,6 +113,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
     { auth: service, connect: ensureDataServices, limit });
   const spec = openApi([
     ...auth.definitions.map(route => ({ ...route, path: '/auth' + route.path, tag: 'Authentication' })),
+    ...residentAuth.definitions.map(route => ({ ...route, path: '/resident/auth' + route.path, tag: 'Resident Authentication' })),
     ...resident.definitions.map(route => ({ ...route, authenticated: true, tag: route.path.startsWith('/dashboard') ? 'Dashboard' : 'Residents' })),
     ...publicApp.definitions.map(route => ({ ...route, authenticated: false })),
     ...platform.definitions.map(route => ({ ...route, authenticated: true })),
@@ -125,6 +132,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   app.use('/api/docs', swagger.serve, swagger.setup(spec, { swaggerOptions: { persistAuthorization: false } }));
   if (config.OTP_DEV_INBOX === '1' && config.OTP_PROVIDER === 'mock' && config.NODE_ENV !== 'production') mountDevOtpInbox(app);
   app.use('/api/v1/auth', auth.router);
+  app.use('/api/v1/resident/auth', residentAuth.router);
   if (config.GUARD_AUTH_TEST_PREVIEW === '1') app.use('/api/v1/guard', guardRoutes(service, challenges, ensureDataServices));
   app.use('/api/v1', publicApp.router);
   app.use('/api/v1', resident.router);

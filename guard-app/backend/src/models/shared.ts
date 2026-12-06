@@ -11,6 +11,7 @@
  */
 import { model, Schema, type InferSchemaType } from 'mongoose';
 import { DELIVERY_CATEGORIES, INCIDENT_PRIORITIES, VISITOR_STATUS } from '../constants';
+import { LOGIN_METHODS } from '../credentials/core';
 
 const oid = Schema.Types.ObjectId;
 const ref = (name: string, required = false) => ({ type: oid, ref: name, required });
@@ -29,6 +30,16 @@ export const User = model('User', new Schema({
   lastLoginAt: Date,
   authVersion: { type: Number, required: true, default: 0 },
   status: { type: String, enum: ['active', 'suspended'], required: true, default: 'active' },
+  // Credential sign-in (owned by the Resident API: backend/src/auth/models.ts). No defaults, as there.
+  username: { type: String, trim: true, maxlength: 30 },
+  normalizedUsername: { type: String, lowercase: true, trim: true },
+  passwordHash: { type: String, select: false },
+  passwordConfigured: Boolean,
+  passwordChangedAt: Date,
+  enabledLoginMethods: { type: [{ type: String, enum: LOGIN_METHODS }], default: undefined },
+  failedLoginAttempts: { type: Number, min: 0 },
+  lockedUntil: Date,
+  credentialSetupRequired: Boolean,
 }, options('users')));
 
 /** Shared refresh-token store. Guard sessions use channel "guard". */
@@ -46,6 +57,8 @@ export const Session = model('Session', new Schema({
   adminActiveSocietyId: ref('Society'),
   activeGuardShiftId: ref('GuardShift'),
   activeMembershipId: ref('SocietyMembership'),
+  authMethod: { type: String, enum: ['OTP', 'PASSWORD', 'MPIN', 'ACTIVATION', 'RECOVERY'] },
+  authenticatedAt: Date,
   revokedAt: Date,
 }, options('sessions')));
 

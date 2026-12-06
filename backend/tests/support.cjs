@@ -7,6 +7,7 @@ const { createApp } = require('../dist/app.js');
 const { Session, User, Device } = require('../dist/auth/models.js');
 const { residentModels } = require('../dist/resident/models.js');
 const { platformModels } = require('../dist/platform/models.js');
+const { DeviceCredential, CredentialCode } = require('../dist/credentials/models.js');
 const { testConfig } = require('./environment.cjs');
 
 const enabled = Boolean(process.env.TEST_MONGODB_URI && process.env.TEST_REDIS_URL);
@@ -18,7 +19,7 @@ async function startHarness(overrides = {}) {
   await mongoose.connect(config.MONGODB_URI, { dbName: database, serverSelectionTimeoutMS: 4000, autoIndex: false });
   const redis = new Redis(config.REDIS_URL, { lazyConnect: true, connectTimeout: 4000, maxRetriesPerRequest: 1 });
   await redis.connect();
-  await Promise.all([User, Session, Device, ...residentModels, ...platformModels].map(model => model.createIndexes()));
+  await Promise.all([User, Session, Device, DeviceCredential, CredentialCode, ...residentModels, ...platformModels].map(model => model.createIndexes()));
   const codes = new Map();
   const app = createApp(config, redis, { mode: 'local', send: async (mobile, otp) => { codes.set(mobile, otp); } },
     async () => true, pino({ level: 'silent' }));
@@ -54,7 +55,7 @@ async function startHarness(overrides = {}) {
     if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
   }
-  return { api, app, config, redis, codes, login, person, as, close };
+  return { api, app, config, redis, codes, login, person, as, close, cooldown };
 }
 
 module.exports = { enabled, startHarness };

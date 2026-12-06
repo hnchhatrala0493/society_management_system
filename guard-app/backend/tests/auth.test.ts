@@ -38,7 +38,7 @@ describe('OTP authentication', () => {
       guard: { roles: ['SECURITY_GUARD'] }, assignment: { gateId: String(society.gate._id), societyId: society.societyId } });
     expect(verified.body.message).toBe('Login successful');
     expect(verified.body.data.guard).toEqual({ id: String(society.guard._id), userId: String(society.guardUser._id), fullName: society.guardUser.fullName,
-      mobileNumber: expect.stringMatching(/^\+91\*+\d{4}$/), employeeCode: null, role: 'SECURITY_GUARD', roles: ['SECURITY_GUARD'], status: 'ACTIVE',
+      mobileNumber: expect.stringMatching(/^\+91\*+\d{4}$/), username: null, employeeCode: null, role: 'SECURITY_GUARD', roles: ['SECURITY_GUARD'], status: 'ACTIVE',
       society: { id: society.societyId, name: society.society.name }, gate: { id: String(society.gate._id), name: 'Main Gate' } });
     const session = await Session.findById(verified.body.data.sessionId).lean();
     expect(session).toMatchObject({ channel: 'guard', activeGuardShiftId: society.shift!._id });
