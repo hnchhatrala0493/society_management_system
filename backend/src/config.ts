@@ -71,6 +71,10 @@ const schema = z.object({
   APP_MINIMUM_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/).default('1.0.0'),
   APP_LATEST_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/).default('1.0.0'),
   VISITOR_APPROVAL_MINUTES: z.coerce.number().int().min(2).max(60).default(15),
+  /** An invitation's QR admits the guest from this long before the expected arrival... */
+  VISITOR_EARLY_ARRIVAL_MINUTES: z.coerce.number().int().min(0).max(180).default(60),
+  /** ...until the expected departure, but at most this long after the expected arrival. */
+  VISITOR_PASS_HOURS: z.coerce.number().int().min(1).max(20).default(12),
 }).superRefine((value, ctx) => {
   const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
   if (new Set([value.JWT_ACCESS_SECRET, value.JWT_REFRESH_SECRET, value.AUTH_HASH_SECRET, value.OTP_HMAC_SECRET]).size !== 4) {

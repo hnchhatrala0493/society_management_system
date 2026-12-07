@@ -6,12 +6,12 @@ export const SESSION_CHANNEL = 'guard';
  * collection already holds and what the Resident API shows, so they stay the
  * persisted form. API clients may send either these or the codes below.
  */
-export const VISITOR_CATEGORIES = ['Guest', 'Delivery', 'Cab', 'Domestic Staff', 'Service Provider', 'Contractor', 'Staff', 'Event Guest', 'Other'] as const;
+export const VISITOR_CATEGORIES = ['Guest', 'Delivery', 'Cab', 'Domestic Staff', 'Service Provider', 'Contractor', 'Staff', 'Event Guest', 'Family', 'Friend', 'Maintenance', 'Other'] as const;
 export type VisitorCategory = (typeof VISITOR_CATEGORIES)[number];
 /** Machine codes (API v1). Each maps onto exactly one stored category. */
 export const VISITOR_CATEGORY_CODES = {
   GUEST: 'Guest', DELIVERY: 'Delivery', CAB: 'Cab', SERVICE_PROVIDER: 'Service Provider', DAILY_HELP: 'Domestic Staff',
-  CONTRACTOR: 'Contractor', STAFF: 'Staff', EVENT_GUEST: 'Event Guest', OTHER: 'Other',
+  CONTRACTOR: 'Contractor', STAFF: 'Staff', EVENT_GUEST: 'Event Guest', FAMILY: 'Family', FRIEND: 'Friend', MAINTENANCE: 'Maintenance', OTHER: 'Other',
 } as const satisfies Record<string, VisitorCategory>;
 export type VisitorCategoryCode = keyof typeof VISITOR_CATEGORY_CODES;
 export const categoryCode = (stored?: string | null): VisitorCategoryCode => {
@@ -62,6 +62,9 @@ export type VisitStatus = (typeof VISIT_STATUS)[number];
 export const LIFECYCLE_STATUS = ['PENDING', 'APPROVED', 'CHECKED_IN', 'CHECKED_OUT', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
 export type LifecycleStatus = (typeof LIFECYCLE_STATUS)[number];
 
+/** Pre check-out: the household announces an expected departure and a guard acknowledges it. It never completes the visit. */
+export const PRE_CHECKOUT_STATUS = ['NOT_REQUESTED', 'REQUESTED', 'CONFIRMED_BY_GUARD', 'CANCELLED'] as const;
+
 export const NOTIFICATION_TYPES = {
   visitorApproved: 'VISITOR_APPROVED',
   visitorRejected: 'VISITOR_REJECTED',
@@ -69,6 +72,13 @@ export const NOTIFICATION_TYPES = {
   visitorEscalated: 'VISITOR_APPROVAL_ESCALATED',
   /** Same type the Resident API uses for gate entry requests, so resident inboxes treat both alike. */
   visitorApprovalRequest: 'VISITOR_REQUESTED',
+  /** Resident notifications; the Resident API uses the same types. */
+  visitorArrived: 'VISITOR_ARRIVED',
+  visitorCheckedIn: 'VISITOR_CHECKED_IN',
+  visitorCheckedOut: 'VISITOR_CHECKED_OUT',
+  visitorCancelled: 'VISITOR_CANCELLED',
+  preCheckoutConfirmed: 'VISITOR_PRE_CHECKOUT_CONFIRMED',
+  invitationExpiring: 'VISITOR_INVITATION_EXPIRING',
   staffEntry: 'DAILY_HELP_ENTRY',
   staffExit: 'DAILY_HELP_EXIT',
   guestInvitation: 'GUEST_INVITATION',
@@ -76,6 +86,10 @@ export const NOTIFICATION_TYPES = {
   parcelArrived: 'PARCEL_ARRIVED',
   shiftReminder: 'SHIFT_REMINDER',
   societyAnnouncement: 'SOCIETY_ANNOUNCEMENT',
+  vehicleEntry: 'VEHICLE_ENTRY',
+  vehicleExit: 'VEHICLE_EXIT',
+  vehicleUnauthorized: 'VEHICLE_UNAUTHORIZED',
+  parkingViolation: 'PARKING_VIOLATION',
   supervisorMessage: 'SUPERVISOR_MESSAGE',
   incidentReported: 'SECURITY_INCIDENT',
 } as const;

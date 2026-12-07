@@ -100,15 +100,17 @@ export const VehicleVisit = model('VehicleVisit', new Schema({
   vehicleNumber: { type: String, required: true, uppercase: true, trim: true },
   vehicleType: { type: String, enum: VEHICLE_TYPES, required: true },
   flatId: ref('Flat'), residentVehicleId: ref('Vehicle'), visitorId: ref('Visitor'), driverName: String,
-  authorization: { type: String, enum: ['RESIDENT_VEHICLE', 'APPROVED_VISITOR'], required: true },
-  approvalStatus: { type: String, enum: ['APPROVED'], required: true },
+  authorization: { type: String, enum: ['RESIDENT_VEHICLE', 'APPROVED_VISITOR', 'OVERRIDE'], required: true },
+  approvalStatus: { type: String, enum: ['APPROVED', 'OVERRIDDEN'], required: true },
+  entryMethod: { type: String, enum: ['MANUAL', 'QR', 'RFID'] }, overrideReason: String,
   status: { type: String, enum: ['INSIDE', 'EXITED'], required: true },
   entryAt: { type: Date, required: true }, exitAt: Date, exitGateId: ref('Gate'), exitBy: ref('User'),
   clientRequestId: { type: String, required: true },
 }, options('vehiclevisits'))
   .index({ societyId: 1, clientRequestId: 1 }, { unique: true })
   .index({ societyId: 1, vehicleNumber: 1, status: 1 }, { unique: true, partialFilterExpression: { status: 'INSIDE' } })
-  .index({ societyId: 1, entryAt: -1 }));
+  .index({ societyId: 1, entryAt: -1 })
+  .index({ societyId: 1, residentVehicleId: 1, entryAt: -1 }));
 
 export const Upload = model('GuardUpload', new Schema({
   societyId: ref('Society', true), uploadedBy: ref('User', true),

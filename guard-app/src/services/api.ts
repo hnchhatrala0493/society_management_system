@@ -73,7 +73,7 @@ export async function publicRequest<T>(path: string, options: RequestInit = {}):
   const timeout = setTimeout(() => { timedOut = true; cancel(); }, REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(base + versioned(path), { ...options, signal: controller.signal,
-      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
+      headers: { ...(typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
     const result = await response.json().catch(error => {
       if (controller.signal.aborted) throw error;
       throw new ApiError(response.status, response.status === 503

@@ -15,6 +15,7 @@ let refreshInFlight: Promise<Session> | undefined;
 let generation = 0;
 
 export const httpStatus = (error: unknown) => axios.isAxiosError(error) ? error.response?.status : undefined;
+export const errorCode = (error: unknown): unknown => axios.isAxiosError(error) ? error.response?.data?.error?.code : undefined;
 export function errorMessage(error: unknown) {
   if (!axios.isAxiosError(error)) return 'Something went wrong. Try again.';
   const message = error.response?.data?.message;

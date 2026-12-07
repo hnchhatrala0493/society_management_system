@@ -12,9 +12,9 @@ type Route = {
   /** Credential-guessing and SMS surfaces get a tight per-IP budget. */
   strict?: boolean;
 } & (
-  | { authenticated: true; run: (req: Request, identity: Identity) => unknown }
-  | { authenticated?: false; run: (req: Request) => unknown }
-);
+    | { authenticated: true; run: (req: Request, identity: Identity) => unknown }
+    | { authenticated?: false; run: (req: Request) => unknown }
+  );
 
 const ip = (req: Request) => req.ip ?? 'unknown';
 const device = { deviceId: 'b5a1c7e2-0000-4000-8000-000000000001', platform: 'android', appVersion: '1.0.0' };
@@ -26,38 +26,62 @@ const device = { deviceId: 'b5a1c7e2-0000-4000-8000-000000000001', platform: 'an
  */
 export function residentAuthRoutes(service: ResidentAuthService, auth: AuthService, challenges: Challenges, logger: Logger, connect: () => Promise<void>) {
   const definitions: Route[] = [
-    { method: 'post', path: '/login', strict: true, body: schemas.login, output: outputs.login, message: 'Signed in successfully',
+    {
+      method: 'post', path: '/login', strict: true, body: schemas.login, output: outputs.login, message: 'Signed in successfully',
       summary: 'Sign in with mobile number + password or username + password',
       example: { loginType: 'mobile', countryCode: '+91', mobileNumber: '9876543210', password: '<your password>', device },
-      run: req => service.login(schemas.login.parse(req.body), ip(req)) },
-    { method: 'post', path: '/refresh', strict: true, body: schemas.refresh, output: outputs.tokens, message: 'Session refreshed',
+      run: req => service.login(schemas.login.parse(req.body), ip(req))
+    },
+    {
+      method: 'post', path: '/refresh', strict: true, body: schemas.refresh, output: outputs.tokens, message: 'Session refreshed',
       summary: 'Rotate the refresh token (single use; reuse ends the session)',
-      run: req => service.refresh(schemas.refresh.parse(req.body)) },
-    { method: 'post', path: '/forgot-password', strict: true, body: schemas.forgotPassword, output: outputs.forgot,
+      run: req => service.refresh(schemas.refresh.parse(req.body))
+    },
+    {
+      method: 'post', path: '/forgot-password', strict: true, body: schemas.forgotPassword, output: outputs.forgot,
       message: 'If the number is registered, a verification code has been sent', summary: 'Start password recovery by SMS OTP',
-      example: { countryCode: '+91', mobileNumber: '9876543210' },
-      run: req => service.forgotPassword(schemas.forgotPassword.parse(req.body), ip(req)) },
-    { method: 'post', path: '/forgot-password/verify-otp', strict: true, body: schemas.verifyOtp, output: outputs.verified, message: 'Code verified',
-      summary: 'Verify the recovery OTP and receive a single-use reset token (10 minutes)',
-      example: { countryCode: '+91', mobileNumber: '9876543210', challengeId: '28881450-8a74-4537-b393-3b242689e6d4', otp: '<6 digits>', device },
-      run: req => service.verifyOtp(schemas.verifyOtp.parse(req.body), ip(req)) },
-    { method: 'post', path: '/reset-password', strict: true, body: schemas.resetPassword, output: outputs.reset,
+      // example: { countryCode: '+91', mobileNumber: '9876543210' },
+      run: req => service.forgotPassword(schemas.forgotPassword.parse(req.body), ip(req))
+    },
+    {
+      method: 'post', path: '/forgot-password/verify-otp', strict: true, body: schemas.verifyOtp, output: outputs.verified, message: 'Code verified',
+      summary: 'Verify the recovery OTP and receive a single-use reset token (10 minutes)',      
+      run: req => service.verifyOtp(schemas.verifyOtp.parse(req.body), ip(req))
+    },
+    {
+      method: 'post', path: '/reset-password', strict: true, body: schemas.resetPassword, output: outputs.reset,
       message: 'Password reset. Sign in with your new password.', summary: 'Set a new password with the reset token; ends every session',
-      run: req => service.resetPassword(schemas.resetPassword.parse(req.body)) },
-    { method: 'get', path: '/me', authenticated: true, output: outputs.account, summary: 'Current resident profile and society memberships',
-      run: (_, identity) => service.me(identity) },
-    { method: 'post', path: '/set-password', authenticated: true, strict: true, body: schemas.setPassword, output: outputs.account, message: 'Password created',
+      run: req => service.resetPassword(schemas.resetPassword.parse(req.body))
+    },
+    {
+      method: 'get', path: '/me', authenticated: true, output: outputs.account, summary: 'Current resident profile and society memberships',
+      run: (_, identity) => service.me(identity)
+    },
+    {
+      method: 'post', path: '/set-password', authenticated: true, strict: true, body: schemas.setPassword, output: outputs.account, message: 'Password created',
       summary: 'Create the first password (and optional username) after OTP activation',
-      run: (req, identity) => service.setPassword(identity, schemas.setPassword.parse(req.body)) },
-    { method: 'post', path: '/change-password', authenticated: true, strict: true, body: schemas.changePassword, output: outputs.changed,
+      run: (req, identity) => service.setPassword(identity, schemas.setPassword.parse(req.body))
+    },
+    {
+      method: 'post', path: '/change-password', authenticated: true, strict: true, body: schemas.changePassword, output: outputs.changed,
       message: 'Password changed; other sessions ended', summary: 'Change the password (current password required)',
-      run: (req, identity) => service.changePassword(identity, schemas.changePassword.parse(req.body)) },
-    { method: 'post', path: '/switch-society', authenticated: true, body: schemas.switchSociety, output: outputs.account, message: 'Society selected',
+      run: (req, identity) => service.changePassword(identity, schemas.changePassword.parse(req.body))
+    },
+    {
+      method: 'get', path: '/my-societies', authenticated: true, output: outputs.mySocieties,
+      summary: 'My societies and flats, and which of them I can switch to',
+      run: (_, identity) => service.mySocieties(identity)
+    },
+    {
+      method: 'post', path: '/switch-society', authenticated: true, body: schemas.switchSociety, output: outputs.account, message: 'Society selected',
       summary: 'Activate one of your approved memberships (membership is verified server-side)',
-      run: (req, identity) => service.switchSociety(identity, schemas.switchSociety.parse(req.body)) },
-    { method: 'post', path: '/logout', authenticated: true, body: schemas.logout, output: outputs.loggedOut, message: 'Signed out',
+      run: (req, identity) => service.switchSociety(identity, schemas.switchSociety.parse(req.body))
+    },
+    {
+      method: 'post', path: '/logout', authenticated: true, body: schemas.logout, output: outputs.loggedOut, message: 'Signed out',
       summary: 'Revoke this session (or every session with allDevices)',
-      run: (req, identity) => service.logout(identity, schemas.logout.parse(req.body ?? {})) },
+      run: (req, identity) => service.logout(identity, schemas.logout.parse(req.body ?? {}))
+    },
   ];
 
   const router = Router();
@@ -79,8 +103,10 @@ export function residentAuthRoutes(service: ResidentAuthService, auth: AuthServi
       } catch (error) {
         const translated = translate(error);
         // Only codes are logged: never request bodies, passwords, OTPs or tokens.
-        logger.info({ event: 'resident.auth', operation: route.path, outcome: 'error',
-          code: translated instanceof HttpError ? translated.code : 'error', requestId: res.get('X-Request-Id') });
+        logger.info({
+          event: 'resident.auth', operation: route.path, outcome: 'error',
+          code: translated instanceof HttpError ? translated.code : 'error', requestId: res.get('X-Request-Id')
+        });
         throw translated;
       }
     });

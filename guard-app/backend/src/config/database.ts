@@ -11,7 +11,7 @@ mongoose.set('strictQuery', true);
 
 /**
  * Indexes the guard API needs on collections owned by other services. They are
- * additive, carry a `guard_` prefix and never change existing index options.
+ * additive and never change existing index options. The `guard_` prefix marks an index only this API needs.
  */
 const sharedIndexes: [mongoose.Model<never>, Record<string, 1 | -1>, mongoose.mongo.CreateIndexesOptions][] = [
   [Visitor as never, { societyId: 1, gateId: 1, status: 1, createdAt: -1 }, { name: 'guard_gate_status' }],
@@ -23,16 +23,16 @@ const sharedIndexes: [mongoose.Model<never>, Record<string, 1 | -1>, mongoose.mo
   [GuardAttendance as never, { guardId: 1 }, { name: 'guard_attendance_open', unique: true, partialFilterExpression: { open: true } }],
   [GuardAttendance as never, { societyId: 1, shiftId: 1 }, { name: 'guard_attendance_shift', unique: true }],
   [BackgroundJob as never, { idempotencyKey: 1 }, { name: 'guard_job_key', unique: true }],
-  [GuardAssignment as never, { guardId: 1, status: 1, effectiveFrom: 1 }, { name: 'guard_assignment_guard' }],
-  [GuardAssignment as never, { societyId: 1, status: 1 }, { name: 'guard_assignment_society' }],
+  // Indexes without the guard_ prefix have the Resident API's own name and definition, so whichever service starts first creates them.
+  [GuardAssignment as never, { guardId: 1, status: 1, effectiveFrom: 1 }, { name: 'guardId_1_status_1_effectiveFrom_1' }],
+  [GuardAssignment as never, { societyId: 1, status: 1 }, { name: 'societyId_1_status_1' }],
   [GuardShift as never, { guardId: 1, status: 1, startsAt: 1, endsAt: 1 }, { name: 'guard_shift_window' }],
   [SecurityIncident as never, { societyId: 1, clientRequestId: 1 }, { name: 'guard_incident_request', unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } }],
-  [Notification as never, { userId: 1, societyId: 1, createdAt: -1 }, { name: 'guard_inbox' }],
+  [Notification as never, { userId: 1, societyId: 1, createdAt: -1 }, { name: 'userId_1_societyId_1_createdAt_-1' }],
   [Visitor as never, { status: 1, expiryNotifiedAt: 1, approvalExpiresAt: 1 }, { name: 'guard_expiry_watch', partialFilterExpression: { status: 'PENDING' } }],
   [Visitor as never, { societyId: 1, status: 1, checkedInAt: 1 }, { name: 'guard_inside' }],
-  [VisitorPass as never, { tokenDigest: 1 }, { name: 'guard_pass_digest' }],
+  [VisitorPass as never, { tokenDigest: 1 }, { name: 'tokenDigest_1', unique: true }],
   [BackgroundJob as never, { kind: 1, status: 1, nextRunAt: 1 }, { name: 'guard_job_due' }],
-  // Same name and definition as the Resident API's index, so whichever service starts first creates it.
   [User as never, { normalizedUsername: 1 }, { name: 'normalizedUsername_1', unique: true, partialFilterExpression: { normalizedUsername: { $type: 'string' } } }],
 ];
 

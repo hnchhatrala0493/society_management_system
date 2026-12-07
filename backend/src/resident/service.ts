@@ -3,6 +3,7 @@ import { HttpError, unauthorized } from '../http.js';
 import { Session, User } from '../auth/models.js';
 import { liveSession } from '../auth/repository.js';
 import type { AuthService } from '../auth/service.js';
+import { noticesFor } from '../notices/visibility.js';
 import { Block, Delivery, Flat, MaintenanceRequest, Notice, NoticeRead, Notification, openRequestStatuses, roles, Society, SocietyMembership, Visitor } from './models.js';
 
 export type Identity = Awaited<ReturnType<AuthService['authenticate']>>;
@@ -83,22 +84,36 @@ export async function unreadCount(identity: Identity) {
   return { count: await Notification.countDocuments({ userId: identity.claims.sub, societyId: active.society.id, isRead: false }) };
 }
 
+const notificationScope = async (identity: Identity) => {
+  const { active } = await membershipContext(identity);
+  if (!active || !profile(identity.user).profileCompleted) throw forbidden();
+  return { userId: identity.claims.sub, societyId: active.society.id, 'data.app': { $ne: 'guard' } };
+};
+
+/** The caller's own notifications of the active society, newest first. */
+export async function listNotifications(identity: Identity, { page, limit }: { page: number; limit: number }) {
+  const scope = await notificationScope(identity);
+  const [rows, total] = await Promise.all([Notification.find(scope).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean<{ _id: unknown; title: string; message: string; type: string; isRead: boolean; createdAt: Date; data?: { resourceType?: string | null; resourceId?: string | null } }[]>(), Notification.countDocuments(scope)]);
+  return { items: rows.map(row => ({ id: String(row._id), title: row.title, message: row.message, type: row.type, read: row.isRead, createdAt: row.createdAt.toISOString(), resourceType: row.data?.resourceType ?? null, resourceId: row.data?.resourceId ?? null })),
+    pagination: { page, limit, total, hasMore: page * limit < total } };
+}
+
+export async function readNotifications(identity: Identity) {
+  const result = await Notification.updateMany({ ...await notificationScope(identity), isRead: false }, { $set: { isRead: true, readAt: new Date() } });
+  return { read: result.modifiedCount };
+}
+
 export async function residentDashboard(identity: Identity) {
   const { active, nextAction, allowed } = await membershipContext(identity);
   if (!active || nextAction !== 'DASHBOARD') return { nextAction, memberships: allowed };
   const scope = { societyId: active.society.id, flatId: active.flat.id };
-  const now = new Date();
   const society = await Society.findById(scope.societyId).select('moduleConfig').lean();
   const modules = society?.moduleConfig as Record<string, boolean> | undefined;
   const [pendingVisitorCount, pendingDeliveryCount, unreadNoticeCount, activeMaintenanceRequestCount, unreadNotificationCount] = await Promise.all([
     modules?.visitors === false ? 0 : Visitor.countDocuments({ ...scope, status: 'PENDING' }),
     modules?.deliveries === false ? 0 : Delivery.countDocuments({ ...scope, status: 'PENDING' }),
     modules?.notices === false ? 0 : Notice.aggregate<{ count: number }>([
-      { $match: { societyId: new Types.ObjectId(scope.societyId),
-        publishedAt: { $lte: now }, $and: [
-          { $or: [{ blockId: null }, { blockId: new Types.ObjectId(active.block.id) }] },
-          { $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] },
-        ] } },
+      { $match: noticesFor({ societyId: scope.societyId, blockId: active.block.id, residentType: active.residentType }) },
       { $lookup: { from: NoticeRead.collection.name, localField: '_id', foreignField: 'noticeId',
         pipeline: [{ $match: { societyId: new Types.ObjectId(scope.societyId), userId: identity.user._id } }, { $limit: 1 }], as: 'reads' } },
       { $match: { 'reads.0': { $exists: false } } }, { $count: 'count' },

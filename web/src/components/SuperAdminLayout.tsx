@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Activity, Building2, CalendarCheck, LayoutDashboard, Menu, Settings, ShieldCheck, Users, X } from 'lucide-react';
+import { Activity, Building2, CalendarCheck, CarFront, LayoutDashboard, MapPin, Menu, Settings, ShieldCheck, Users, X } from 'lucide-react';
 import { NavLink, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -14,6 +14,8 @@ import { Button } from './ui/button';
 import DemoRequests from './DemoRequests';
 import PlatformSettings from './PlatformSettings';
 import SocietyRoles from './SocietyRoles';
+import LocationMaster from './LocationMaster';
+import { PlatformVehicles } from '../dashboard/ParkingManagement';
 
 type PlatformDashboard = Listing & { administrators: number; months: { month: string; total: number; cumulative: number }[]; statuses: { _id: string; total: number }[] };
 
@@ -135,7 +137,7 @@ function activeSocietyLink(pathname: string, search: string) {
 }
 
 const navigation = [['dashboard', 'Dashboard', LayoutDashboard], ['societies', 'Society Management', Building2], ['demo-requests', 'Demo Requests', CalendarCheck], ['administrators', 'Society Administrators', Users], ['users', 'Platform Users', Users],
-  ['roles', 'Roles and Permissions', ShieldCheck], ['audit-logs', 'Audit Logs', Activity], ['platform-settings', 'Platform Settings', Settings]] as const;
+  ['roles', 'Roles and Permissions', ShieldCheck], ['audit-logs', 'Audit Logs', Activity], ['platform-settings', 'Platform Settings', Settings], ['locations', 'Location Master', MapPin], ['vehicles', 'Vehicle Search', CarFront]] as const;
 export default function SuperAdminLayout({ administrator, links, signOut }: { administrator: Bootstrap['administrator']; links?: Bootstrap['navigation']; signOut: () => void }) {
   const [drawer, setDrawer] = useState(false);
   const { pathname, search } = useLocation();
@@ -163,6 +165,8 @@ export default function SuperAdminLayout({ administrator, links, signOut }: { ad
         <Route path="/super-admin/users" element={<PlatformUsers />} />
         <Route path="/super-admin/roles" element={<SocietyRoles />} />
         <Route path="/super-admin/platform-settings" element={<PlatformSettings />} />
+        <Route path="/super-admin/locations" element={<LocationMaster />} />
+        <Route path="/super-admin/vehicles" element={<PlatformVehicles />} />
         <Route path="/super-admin/settings" element={<Navigate to="/super-admin/platform-settings" replace />} />
         <Route path="/super-admin/audit-logs" element={<AuditLogs />} />
         <Route path="/super-admin/societies/:id/admins" element={<Administrators />} />

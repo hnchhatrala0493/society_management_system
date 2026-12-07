@@ -7,6 +7,13 @@ import { describeMongoTarget, describeRedisTarget, diagnoseMongoError, diagnoseR
 import { assertMobileSchemaReady } from './mobile-migration.js';
 import { platformModels } from './platform/models.js';
 import { residentModels } from './resident/models.js';
+import { FamilyMember } from './family/models.js';
+import { ResidentMedia } from './media.js';
+import { vehicleModels } from './vehicles/models.js';
+import { amenityModels } from './amenities/models.js';
+import { billingModels } from './billing/models.js';
+import { eventModels } from './events/models.js';
+import { prepareSocietyServices } from './society-services/models.js';
 
 export function createDataServices(config: Config, logger: Logger) {
   mongoose.set('bufferCommands', false);
@@ -64,7 +71,8 @@ export function createDataServices(config: Config, logger: Logger) {
       }
       try {
         await assertMobileSchemaReady();
-        await Promise.all([User, Session, Device, ...residentModels, ...platformModels].map(model => model.createIndexes()));
+        await Promise.all([User, Session, Device, ...residentModels, ...platformModels, ...vehicleModels, ...billingModels, ...eventModels, ...amenityModels, FamilyMember, ResidentMedia].map(model => model.createIndexes()));
+        await prepareSocietyServices();
       } catch (error) {
         const migrationRequired = error instanceof Error && error.message === 'User data requires the mobile authentication migration';
         report('mongodb', migrationRequired ? 'mobile_schema_migration_required' : 'schema_initialization');

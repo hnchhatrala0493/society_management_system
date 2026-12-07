@@ -7,13 +7,13 @@ import type { Permission } from '../access/catalog.js';
 import type { Config } from '../config.js';
 import { guardContext, guardUnavailable } from '../guard/service.js';
 import { HttpError } from '../http.js';
-import { SocietySettings } from '../platform/models.js';
+import { GuardShift, SecurityGuard, SocietySettings } from '../platform/models.js';
 import { Block, Flat, Society } from '../resident/models.js';
 import { membershipContext, type Identity } from '../resident/service.js';
 import { formatFlat } from '../residents/views.js';
 
 export const phrase = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}<>]+$/u);
-export const categories = ['Guest', 'Delivery', 'Cab', 'Domestic staff', 'Service provider', 'Contractor', 'Vehicle', 'Other'] as const;
+export const categories = ['Guest', 'Family', 'Friend', 'Maintenance', 'Delivery', 'Cab', 'Domestic staff', 'Service provider', 'Contractor', 'Vehicle', 'Other'] as const;
 export const vehicle = z.string().trim().toUpperCase().regex(/^[A-Z0-9 -]{4,16}$/);
 export const mobile = z.string().trim().max(20).transform((value, ctx) => {
   const phone = parsePhoneNumberFromString(value, 'IN');
@@ -54,6 +54,14 @@ export async function guardAssignment(identity: Identity) {
   return context.assignment;
 }
 
+/** Account ids of guards on a current shift in the society, for gate-side notifications. */
+export async function onDutyGuardIds(societyId: string) {
+  const now = new Date();
+  const shifts = await GuardShift.find({ societyId, status: 'SCHEDULED', startsAt: { $lte: now }, endsAt: { $gt: now } }).select('guardId').lean();
+  const guards = await SecurityGuard.find({ _id: { $in: shifts.map(row => row.guardId) }, societyId, status: 'ACTIVE' }).select('userId').lean();
+  return [...new Set(guards.map(row => String(row.userId)))];
+}
+
 export async function flatLabels(ids: (string | Types.ObjectId)[]) {
   const flats = await Flat.find({ _id: { $in: [...new Set(ids.map(String))] } }).select('blockId flatNumber').lean();
   const blocks = await Block.find({ _id: { $in: flats.map(row => row.blockId) } }).select('blockCode').lean();
@@ -64,7 +72,13 @@ export async function flatLabels(ids: (string | Types.ObjectId)[]) {
 type VisitorRow = { _id: Types.ObjectId; societyId: Types.ObjectId; flatId: Types.ObjectId; status: string; createdAt: Date;
   fullName?: string | null; mobileNumber?: string | null; purpose?: string | null; category?: string | null; visitorType?: string | null;
   vehicleNumber?: string | null; visitorCount?: number | null; source?: string | null; approvalExpiresAt?: Date | null; decidedAt?: Date | null;
-  checkedInAt?: Date | null; checkedOutAt?: Date | null; gateId?: Types.ObjectId | null; invitationId?: Types.ObjectId | null };
+  checkedInAt?: Date | null; checkedOutAt?: Date | null; gateId?: Types.ObjectId | null; invitationId?: Types.ObjectId | null;
+  company?: string | null; expectedDepartureAt?: Date | null; preCheckoutStatus?: string | null; preCheckoutNote?: string | null;
+  preCheckoutRequestedAt?: Date | null; preCheckoutConfirmedAt?: Date | null };
+
+/** Minutes between server-recorded entry and exit; null until the guard records the exit. */
+export const durationMinutes = (row: { checkedInAt?: Date | null; checkedOutAt?: Date | null }) =>
+  row.checkedInAt && row.checkedOutAt ? Math.max(0, Math.round((row.checkedOutAt.getTime() - row.checkedInAt.getTime()) / 60_000)) : null;
 
 /** PENDING or APPROVED visits whose approval window has passed are reported as EXPIRED. */
 export function visitStatus(row: { status: string; approvalExpiresAt?: Date | null }, now = new Date()) {
@@ -79,7 +93,10 @@ export function visitorView(row: VisitorRow, labels: Map<string, string>) {
     visitorCount: row.visitorCount ?? 1, status: visitStatus(row), source: row.source ?? 'GATE', gateId: row.gateId ? String(row.gateId) : null,
     invitationId: row.invitationId ? String(row.invitationId) : null, createdAt: row.createdAt.toISOString(),
     approvalExpiresAt: row.approvalExpiresAt?.toISOString() ?? null, decidedAt: row.decidedAt?.toISOString() ?? null,
-    checkedInAt: row.checkedInAt?.toISOString() ?? null, checkedOutAt: row.checkedOutAt?.toISOString() ?? null,
+    checkedInAt: row.checkedInAt?.toISOString() ?? null, checkedOutAt: row.checkedOutAt?.toISOString() ?? null, durationMinutes: durationMinutes(row),
+    company: row.company ?? null,
+    preCheckout: { status: row.preCheckoutStatus ?? 'NOT_REQUESTED', expectedDepartureAt: row.expectedDepartureAt?.toISOString() ?? null,
+      note: row.preCheckoutNote ?? null, requestedAt: row.preCheckoutRequestedAt?.toISOString() ?? null, confirmedAt: row.preCheckoutConfirmedAt?.toISOString() ?? null },
   };
 }
 

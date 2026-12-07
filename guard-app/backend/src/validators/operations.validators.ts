@@ -20,8 +20,13 @@ export const parcelListQuery = z.strictObject({ ...page, ...dateRange, flatId: o
 export const vehicleCheckInBody = z.strictObject({
   clientRequestId, vehicleNumber, vehicleType: looseEnum(VEHICLE_TYPES), flatId: objectId.optional(),
   visitorId: objectId.optional(), driverName: text(80).optional(),
+  tagCode: text(80).optional(), overrideReason: text(300, 5).optional(),
 });
-export const vehicleListQuery = z.strictObject({ ...page, ...dateRange, search: text(16).optional() });
+export const vehicleTagBody = z.strictObject({ code: text(80, 4) });
+export const eventTokenBody = z.strictObject({ code: text(512, 4) });
+export const eventCheckInBody = z.strictObject({ code: text(512, 4), persons: z.number().int().min(1).max(100).optional(), clientRequestId });
+export const vehicleViolationBody = z.strictObject({ clientRequestId, vehicleNumber: vehicleNumber.optional(), location: text(120), description: multiline(1000), uploadId: objectId.optional() });
+export const vehicleListQuery = z.strictObject({ ...page, ...dateRange, search: text(16).optional(), kind: z.enum(['RESIDENT', 'VISITOR']).optional() });
 
 export const staffListQuery = z.strictObject({ ...page, category: looseEnum(STAFF_CATEGORIES).optional(), flatId: objectId.optional(),
   search: text(60).optional(), inside: z.enum(['true', 'false']).transform(value => value === 'true').optional() });

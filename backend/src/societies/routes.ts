@@ -202,7 +202,7 @@ export function societyRoutes() {
       run: async ({ identity, body }) => {
         const block = await loadBlock(body.blockId);
         await requirePermission(identity.claims.sub, String(block.societyId), 'structure:manage');
-        if (body.floorNumber > block.totalFloors) throw conflict('FLOOR_OUT_OF_RANGE', 'Floor number exceeds the block height');
+        if (block.totalFloors > 0 && body.floorNumber > block.totalFloors) throw conflict('FLOOR_OUT_OF_RANGE', 'Floor number exceeds the block height');
         try {
           const row = await Floor.create({ ...body, societyId: block.societyId });
           return floorView(row);
@@ -231,7 +231,7 @@ export function societyRoutes() {
         const block = await loadBlock(body.blockId);
         await requirePermission(identity.claims.sub, String(block.societyId), 'structure:manage');
         if (block.status !== 'ACTIVE') throw conflict('BLOCK_INACTIVE', 'Block is inactive');
-        if (body.floorNumber > block.totalFloors) throw conflict('FLOOR_OUT_OF_RANGE', 'Floor number exceeds the block height');
+        if (block.totalFloors > 0 && body.floorNumber > block.totalFloors) throw conflict('FLOOR_OUT_OF_RANGE', 'Floor number exceeds the block height');
         try {
           const row = await Flat.create({ ...body, societyId: block.societyId });
           await audit({ societyId: String(block.societyId), actorId: identity.claims.sub, action: 'flat.created', resourceType: 'Flat', resourceId: String(row._id) });

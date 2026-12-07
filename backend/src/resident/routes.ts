@@ -3,7 +3,8 @@ import { z } from 'zod';
 import type { AuthService } from '../auth/service.js';
 import { objectId } from '../auth/schemas.js';
 import { HttpError, respond } from '../http.js';
-import { chooseMembership, membershipContext, memberships, profile, unreadCount, updateProfile, type Identity } from './service.js';
+import { audit } from '../platform/models.js';
+import { chooseMembership, listNotifications, membershipContext, memberships, profile, readNotifications, unreadCount, updateProfile, type Identity } from './service.js';
 
 const text = z.string();
 const nullable = text.nullable();
@@ -16,6 +17,10 @@ const account = z.object({ id: objectId, fullName: nullable, mobileNumber: text,
 const nextAction = z.enum(['COMPLETE_PROFILE', 'DASHBOARD', 'SELECT_MEMBERSHIP', 'PENDING_APPROVAL', 'SELECT_SOCIETY']);
 const changes = z.strictObject({ fullName: z.string().trim().min(1).max(100).optional(), email: z.email().max(254).nullable().optional() })
   .refine(value => Object.keys(value).length > 0);
+const paging = z.strictObject({ page: z.coerce.number().int().min(1).max(1000).default(1), limit: z.coerce.number().int().min(1).max(50).default(20) });
+const notifications = z.object({ items: z.array(z.object({ id: objectId, title: text, message: text, type: text, read: z.boolean(), createdAt: text, resourceType: nullable, resourceId: nullable })),
+  pagination: z.object({ page: z.number(), limit: z.number(), total: z.number(), hasMore: z.boolean() }) });
+const nothing = z.strictObject({});
 
 type Route = {
   path: string; method: 'get' | 'post' | 'patch'; id?: boolean; body?: z.ZodType; output: z.ZodType;
@@ -33,10 +38,17 @@ export function residentRoutes(auth: AuthService, connect: () => Promise<void>) 
       } },
     { method: 'get', path: '/residents/me/memberships', output: z.array(membership), run: (_, identity) => memberships(identity.claims.sub) },
     { method: 'get', path: '/notifications/unread-count', output: z.object({ count: z.number() }), run: (_, identity) => unreadCount(identity) },
+    { method: 'get', path: '/notifications', output: notifications, run: (req, identity) => listNotifications(identity, paging.parse(req.query)) },
+    { method: 'post', path: '/notifications/read', body: nothing, output: z.object({ read: z.number() }), run: (req, identity) => { nothing.parse(req.body); return readNotifications(identity); } },
     ...(['societyId', 'membershipId'] as const).map(field => {
       const body = field === 'societyId' ? z.strictObject({ societyId: objectId }) : z.strictObject({ membershipId: objectId });
       return { method: 'post' as const, path: field === 'societyId' ? '/auth/switch-society' : '/auth/switch-membership', body, output: membership,
-        run: (req: Request, identity: Identity) => chooseMembership(identity, body.parse(req.body)) };
+        run: async (req: Request, identity: Identity) => {
+          const row = await chooseMembership(identity, body.parse(req.body));
+          if (identity.activeMembershipId !== row.id) await audit({ societyId: row.society.id, actorId: identity.claims.sub, actorRole: row.role,
+            action: 'resident.society_switched', resourceType: 'SocietyMembership', resourceId: row.id });
+          return row;
+        } };
     }),
   ];
   const router = Router();

@@ -1,3 +1,4 @@
+import { AvatarCell } from '../components/InitialAvatar';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { ClipboardCheck, Search, X } from 'lucide-react';
@@ -76,8 +77,8 @@ export function ResidentRequests({ society }: { society: Society }) {
       list.data.items.length ? <div className="setup-table"><table>
         <thead><tr>{['Applicant', 'Flat', 'Asked to join as', 'Submitted', 'Status', ''].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{list.data.items.map(row => <tr key={row.id}>
-          <td><strong>{row.applicant.fullName ?? 'Name not added yet'}</strong><small className="request-sub">{row.applicant.mobileNumber ?? '—'}
-            {row.reference ? ' · ' + row.reference : ''}</small></td>
+          <td><AvatarCell name={row.applicant.fullName}><strong>{row.applicant.fullName ?? 'Name not added yet'}</strong><small className="request-sub">{row.applicant.mobileNumber ?? '—'}
+            {row.reference ? ' · ' + row.reference : ''}</small></AvatarCell></td>
           <td>{row.flat?.formattedNumber ?? '—'}{row.flat && row.flat.status !== 'ACTIVE' && <small className="request-sub">Flat inactive</small>}</td>
           <td>{roleLabel(row.requestedResidentType)}</td>
           <td>{row.submittedAt ? localTime(row.submittedAt, society.timezone) : '—'}</td>

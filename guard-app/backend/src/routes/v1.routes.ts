@@ -78,6 +78,19 @@ export function v1Routes(s: Services): AnyRoute[] {
     // Visitors
     route({ method: 'get', path: '/visitors/search', tag: T.visitors, access: 'assignment', module: 'visitors', query: vv.visitorSearchQuery, response: visitorPage,
       summary: 'Search visitors society-wide by name, mobile, vehicle or company', handler: x.search }),
+    // Visitor management (Resident App invitations)
+    route({ method: 'post', path: '/visitors/qr/validate', tag: T.visitors, access: 'assignment', module: 'visitors', body: vv.qrValidateBody,
+      summary: 'Validate a scanned QR code or entry code', description: 'Refuses invalid, expired, cancelled, used and other-society codes and residents who left. Never consumes the code. '
+        + 'intent=CHECK_OUT finds the visitor who entered with it. 30 scans per minute per guard.', handler: visitors.validateQr }),
+    route({ method: 'post', path: '/visitors/check-in', tag: T.visitors, access: 'assignment', module: 'visitors', body: vv.invitationCheckInBody, response: doc.visitor, successStatus: 201,
+      summary: 'Check in an invited visitor', description: 'Only for a QR this guard validated at this gate within the last QR_VALIDATION_MINUTES. Entry time is the server time. Repeats return 409.', handler: visitors.admit }),
+    route({ method: 'post', path: '/visitors/manual-check-in', tag: T.visitors, access: 'assignment', module: 'visitors', body: vv.manualCheckInBody, successStatus: 201,
+      summary: 'Register a walk-in visitor', description: 'Asks the resident to approve when the society requires it (default); otherwise checks the visitor in at once. Idempotent on clientRequestId.', handler: visitors.manualCheckIn }),
+    route({ method: 'get', path: '/visitors/invitations/:id/photo', tag: T.visitors, access: 'assignment', module: 'visitors', params: P,
+      summary: 'Guest photo as a data URI', description: 'Only for the guard who validated the QR at this gate within QR_VALIDATION_MINUTES; otherwise 404.', handler: visitors.invitationPhoto }),
+    route({ method: 'get', path: '/visitors/expected', tag: T.visitors, access: 'assignment', module: 'visitors', query: op.expectedVisitorsQuery, summary: 'Invited visitors expected today who have not entered', handler: visitors.expected }),
+    route({ method: 'post', path: '/visitors/:id/pre-checkout/confirm', tag: T.visitors, access: 'assignment', module: 'visitors', params: P, response: doc.visitor,
+      summary: "Acknowledge a resident's pre check-out", description: 'The visitor stays inside until check-out.', handler: visitors.confirmPreCheckout }),
     route({ method: 'post', path: '/visitors/:id/resend-request', tag: T.approvals, access: 'assignment', module: 'visitors', params: P, response: doc.visitor,
       summary: 'Resend the approval request', description: '30 s cooldown, max 5 requests per visitor. Also renews an expired request.', handler: visitors.resendApproval }),
     route({ method: 'get', path: '/visitors/:id/status', tag: T.approvals, access: 'assignment', module: 'visitors', params: P, response: doc.approvalStatus,
@@ -119,11 +132,21 @@ export function v1Routes(s: Services): AnyRoute[] {
       summary: 'Daily help entry', description: 'Requires an active registration with an active, occupied flat. Residents are notified unless the society disabled it.', handler: staff.checkIn }),
     route({ method: 'post', path: '/daily-help/:id/check-out', tag: T.staff, access: 'assignment', module: 'dailyHelp', params: P, body: op.staffMovementBody, summary: 'Daily help exit', handler: staff.checkOut }),
 
+    // Events
+    route({ method: 'post', path: '/events/verify-token', tag: T.passes, access: 'assignment', body: op.eventTokenBody, summary: 'Check an event token',
+      description: 'Answers from the live event and RSVP of the guard’s society: valid, or the problem (EVENT_CANCELLED, RSVP_CANCELLED, TOKEN_ALREADY_USED, TOKEN_EXPIRED, TOKEN_INVALID, EVENT_NOT_OPEN). Visitor passes are refused with NOT_EVENT_TOKEN. Nothing is recorded.', handler: x.eventToken }),
+    route({ method: 'post', path: '/events/check-in', tag: T.passes, access: 'assignment', body: op.eventCheckInBody, summary: 'Admit people with an event token',
+      description: 'persons defaults to everybody not yet inside. A one-time token works once; otherwise until all registered people are inside. The same clientRequestId is recorded once.', handler: x.eventCheckIn }),
+
     // Vehicles
     route({ method: 'get', path: '/vehicles/search', tag: T.vehicles, access: 'assignment', query: v.vehicleSearchQuery, summary: 'Find registered and inside vehicles by number', handler: x.vehicleSearch }),
+    route({ method: 'post', path: '/vehicles/verify-tag', tag: T.vehicles, access: 'assignment', body: op.vehicleTagBody, summary: 'Check a scanned vehicle QR code or RFID number',
+      description: 'A code only identifies a vehicle. Every scan is answered from the live vehicle, approval and tag status; nothing is recorded until the guard confirms the entry.', handler: x.vehicleTag }),
+    route({ method: 'post', path: '/vehicles/violations', tag: T.vehicles, access: 'assignment', body: op.vehicleViolationBody, successStatus: 201, summary: 'Report a parking violation',
+      description: 'Optional photo evidence: upload it first (POST /uploads/incident-attachment) and pass its id as uploadId.', handler: x.vehicleViolation }),
     route({ method: 'get', path: '/vehicles/:id', tag: T.vehicles, access: 'assignment', params: P, summary: 'Vehicle visit or registered vehicle', handler: x.vehicle }),
     route({ method: 'post', path: '/vehicles/entry', tag: T.vehicles, access: 'assignment', body: op.vehicleCheckInBody, response: doc.vehicleVisit, successStatus: 201,
-      summary: 'Vehicle entry', description: 'Registered resident vehicle, or linked to a resident-approved visitor (delivery, cab, contractor).', handler: vehicles.checkIn }),
+      summary: 'Vehicle entry', description: 'Approved resident vehicle, or linked to a resident-approved visitor (delivery, cab, contractor). tagCode records a QR/RFID entry. overrideReason admits another vehicle when the society allows guard overrides; blocked vehicles never enter.', handler: vehicles.checkIn }),
     route({ method: 'post', path: '/vehicles/exit', tag: T.vehicles, access: 'assignment', body: v.vehicleExitBody, response: doc.vehicleVisit, summary: 'Vehicle exit by visit id or number', handler: x.vehicleExit }),
 
     // Shifts

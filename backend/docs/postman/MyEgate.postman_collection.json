@@ -5080,6 +5080,3428 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET locations/countries",
+      "request": {
+        "method": "GET",
+        "description": "Countries (search by name or ISO code; withSocieties=true lists only countries with listed societies)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/countries?q=text&status=active&withSocieties=true&page=1&limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "countries"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "active",
+              "disabled": true
+            },
+            {
+              "key": "withSocieties",
+              "value": "true",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "50",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET locations/states",
+      "request": {
+        "method": "GET",
+        "description": "States or provinces of a country\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/states?countryId={{countryId}}&q=text&status=active&withSocieties=true&page=1&limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "states"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}",
+              "disabled": false
+            },
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "active",
+              "disabled": true
+            },
+            {
+              "key": "withSocieties",
+              "value": "true",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "50",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET locations/cities",
+      "request": {
+        "method": "GET",
+        "description": "Cities of a state\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/cities?stateId={{stateId}}&q=text&status=active&withSocieties=true&page=1&limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "cities"
+          ],
+          "query": [
+            {
+              "key": "stateId",
+              "value": "{{stateId}}",
+              "disabled": false
+            },
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "active",
+              "disabled": true
+            },
+            {
+              "key": "withSocieties",
+              "value": "true",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "50",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET locations/postal-codes/search",
+      "request": {
+        "method": "GET",
+        "description": "Find postal codes by code (exact by default; exact=false for prefix). Codes are text: leading zeros count\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/postal-codes/search?code=text&countryId={{countryId}}&exact=true&status=active&page=1&limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "postal-codes",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "code",
+              "value": "text",
+              "disabled": false
+            },
+            {
+              "key": "countryId",
+              "value": "{{countryId}}",
+              "disabled": true
+            },
+            {
+              "key": "exact",
+              "value": "true",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "active",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "50",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET locations/postal-codes/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One postal code with its country, state and city\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/postal-codes/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "postal-codes",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET locations/postal-codes",
+      "request": {
+        "method": "GET",
+        "description": "Postal codes of a city\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/postal-codes?cityId={{cityId}}&q=text&status=active&page=1&limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "postal-codes"
+          ],
+          "query": [
+            {
+              "key": "cityId",
+              "value": "{{cityId}}",
+              "disabled": false
+            },
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "active",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "50",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET locations/search",
+      "request": {
+        "method": "GET",
+        "description": "Search countries, states, cities (by name) and postal codes (by code) at once\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/search?query=text&countryId={{countryId}}&limit=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "text",
+              "disabled": false
+            },
+            {
+              "key": "countryId",
+              "value": "{{countryId}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "10",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET locations/societies",
+      "request": {
+        "method": "GET",
+        "description": "Societies that accept registration, filtered by country, state, city, postal code and/or name. Public fields only\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/societies?countryId={{countryId}}&stateId={{stateId}}&cityId={{cityId}}&postalCodeId={{postalCodeId}}&postalCode=text&q=text&page=1&limit=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "societies"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}",
+              "disabled": true
+            },
+            {
+              "key": "stateId",
+              "value": "{{stateId}}",
+              "disabled": true
+            },
+            {
+              "key": "cityId",
+              "value": "{{cityId}}",
+              "disabled": true
+            },
+            {
+              "key": "postalCodeId",
+              "value": "{{postalCodeId}}",
+              "disabled": true
+            },
+            {
+              "key": "postalCode",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET service-categories",
+      "request": {
+        "method": "GET",
+        "description": "Active service categories in display order\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/service-categories",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "service-categories"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/society-services",
+      "request": {
+        "method": "GET",
+        "description": "Active service providers of the resident's society that cover the resident's block\n\nRequires a live account session (Bearer access token). Roles: approved resident.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/society-services?page=1&limit=20&categoryId={{categoryId}}&search=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "society-services"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "categoryId",
+              "value": "{{categoryId}}",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "text",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/auth/my-societies",
+      "request": {
+        "method": "GET",
+        "description": "My societies and flats, and which of them I can switch to\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/auth/my-societies",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "auth",
+            "my-societies"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET master/countries",
+      "request": {
+        "method": "GET",
+        "description": "Active countries (search by name or ISO code)\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/master/countries?search=text&q=text&page=1&limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "master",
+            "countries"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "50",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET master/states",
+      "request": {
+        "method": "GET",
+        "description": "Active states of a country\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/master/states?countryId={{countryId}}&search=text&q=text&page=1&limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "master",
+            "states"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}",
+              "disabled": false
+            },
+            {
+              "key": "search",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "50",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET master/cities",
+      "request": {
+        "method": "GET",
+        "description": "Active cities of a state\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/master/cities?stateId={{stateId}}&countryId={{countryId}}&search=text&q=text&page=1&limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "master",
+            "cities"
+          ],
+          "query": [
+            {
+              "key": "stateId",
+              "value": "{{stateId}}",
+              "disabled": false
+            },
+            {
+              "key": "countryId",
+              "value": "{{countryId}}",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "50",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/visitors/summary",
+      "request": {
+        "method": "GET",
+        "description": "Visitor counts for the resident dashboard\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "summary"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/visitors/invitations",
+      "request": {
+        "method": "POST",
+        "description": "Invite a visitor to your active flat. Single entry; returns the QR to share\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"visitorName\": \"text\",\n  \"mobileNumber\": \"text\",\n  \"visitorType\": \"GUEST\",\n  \"purpose\": \"text\",\n  \"expectedArrivalAt\": \"2026-12-31T10:00:00.000Z\",\n  \"expectedDepartureAt\": \"2026-12-31T10:00:00.000Z\",\n  \"visitorCount\": 1,\n  \"vehicleNumber\": \"text\",\n  \"company\": \"text\",\n  \"additionalInstructions\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/invitations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "invitations"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/visitors/invitations",
+      "request": {
+        "method": "GET",
+        "description": "Invitations of your active flat, newest first. status=UPCOMING lists those that can still be used\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/invitations?cursor=text&limit=20&from=2026-12-31T10:00:00.000Z&to=2026-12-31T10:00:00.000Z&visitorType=GUEST&status=APPROVED",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "invitations"
+          ],
+          "query": [
+            {
+              "key": "cursor",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "from",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "to",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "visitorType",
+              "value": "GUEST",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "APPROVED",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/visitors/invitations/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One invitation of your flat with its visits\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/invitations/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "invitations",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/visitors/invitations/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "description": "Cancel an unused invitation. Its QR stops working immediately\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/invitations/:id/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "invitations",
+            ":id",
+            "cancel"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/visitors/invitations/{id}/qr",
+      "request": {
+        "method": "GET",
+        "description": "The invitation's QR. It holds only a random token; no personal data\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/invitations/:id/qr",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "invitations",
+            ":id",
+            "qr"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/visitors/visits",
+      "request": {
+        "method": "GET",
+        "description": "Visits to your active flat, newest first. status=INSIDE or HISTORY for the dashboard tabs\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/visits?cursor=text&limit=20&from=2026-12-31T10:00:00.000Z&to=2026-12-31T10:00:00.000Z&visitorType=GUEST&status=PENDING",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "visits"
+          ],
+          "query": [
+            {
+              "key": "cursor",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "from",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "to",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "visitorType",
+              "value": "GUEST",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "PENDING",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/visitors/visits/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One visit to your flat\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/visits/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "visits",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/visitors/visits/{id}/pre-checkout",
+      "request": {
+        "method": "POST",
+        "description": "Tell the gate when a visitor inside will leave. The visit stays open until a guard records the exit\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"expectedDepartureAt\": \"2026-12-31T10:00:00.000Z\",\n  \"note\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/visits/:id/pre-checkout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "visits",
+            ":id",
+            "pre-checkout"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/visitors/visits/{id}/cancel-pre-checkout",
+      "request": {
+        "method": "POST",
+        "description": "Withdraw a pre check-out the gate has not confirmed yet\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the active flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/visits/:id/cancel-pre-checkout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "visits",
+            ":id",
+            "cancel-pre-checkout"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/notices",
+      "request": {
+        "method": "GET",
+        "description": "Published notices addressed to you in the active society, pinned first\n\nRequires a live account session (Bearer access token). Roles: approved resident with notices:read.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/notices?page=1&limit=20&category=General&priority=NORMAL&unread=true&search=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "notices"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "category",
+              "value": "General",
+              "disabled": true
+            },
+            {
+              "key": "priority",
+              "value": "NORMAL",
+              "disabled": true
+            },
+            {
+              "key": "unread",
+              "value": "true",
+              "disabled": true
+            },
+            {
+              "key": "search",
+              "value": "text",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/notices/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One notice\n\nRequires a live account session (Bearer access token). Roles: approved resident with notices:read.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/notices/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "notices",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/notices/{id}/read",
+      "request": {
+        "method": "POST",
+        "description": "Mark a notice as read (repeating it changes nothing)\n\nRequires a live account session (Bearer access token). Roles: approved resident with notices:read.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/notices/:id/read",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "notices",
+            ":id",
+            "read"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/notices/{id}/attachments/{attachmentId}",
+      "request": {
+        "method": "GET",
+        "description": "Download a notice attachment (image or PDF)\n\nRequires a live account session (Bearer access token). Roles: approved resident with notices:read.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/notices/:id/attachments/:attachmentId",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "notices",
+            ":id",
+            "attachments",
+            ":attachmentId"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            },
+            {
+              "key": "attachmentId",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/family-members",
+      "request": {
+        "method": "GET",
+        "description": "Family members of your active flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/family-members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "family-members"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/family-members",
+      "request": {
+        "method": "POST",
+        "description": "Add a family member\n\nRequires a live account session (Bearer access token). Roles: primary member of the flat (family:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Demo Resident\",\n  \"relationship\": \"SPOUSE\",\n  \"mobileNumber\": \"text\",\n  \"email\": \"resident@example.com\",\n  \"dateOfBirth\": \"text\",\n  \"gender\": \"MALE\",\n  \"isEmergencyContact\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/family-members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "family-members"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/family-members/permissions",
+      "request": {
+        "method": "GET",
+        "description": "Whether you may manage family members and vehicles of the active flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/family-members/permissions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "family-members",
+            "permissions"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/family-members/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One family member\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/family-members/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "family-members",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH resident/family-members/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit a family member (null clears an optional field)\n\nRequires a live account session (Bearer access token). Roles: primary member of the flat (family:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Demo Resident\",\n  \"relationship\": \"SPOUSE\",\n  \"mobileNumber\": \"text\",\n  \"email\": \"resident@example.com\",\n  \"dateOfBirth\": \"text\",\n  \"gender\": \"MALE\",\n  \"isEmergencyContact\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/family-members/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "family-members",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE resident/family-members/{id}",
+      "request": {
+        "method": "DELETE",
+        "description": "Remove a family member from the flat. The record is deactivated; any account the person has is untouched\n\nRequires a live account session (Bearer access token). Roles: primary member of the flat (family:manage).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/family-members/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "family-members",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/family-members/{id}/photo",
+      "request": {
+        "method": "POST",
+        "description": "Add or replace the photo (JPEG, PNG or WebP, up to 512 KB, raw image body)\n\nRequires a live account session (Bearer access token). Roles: primary member of the flat (family:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "image/jpeg"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {}
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/family-members/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "family-members",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/family-members/{id}/photo",
+      "request": {
+        "method": "GET",
+        "description": "Photo of a family member\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/family-members/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "family-members",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/vehicles",
+      "request": {
+        "method": "GET",
+        "description": "Vehicles of your active flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles?status=ACTIVE",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "ACTIVE",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/vehicles",
+      "request": {
+        "method": "POST",
+        "description": "Register a vehicle; it waits for the society office to approve it\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicleType\": \"TWO_WHEELER\",\n  \"registrationNumber\": \"text\",\n  \"isElectric\": true,\n  \"brand\": \"text\",\n  \"model\": \"text\",\n  \"colour\": \"text\",\n  \"ownershipType\": \"OWNED\",\n  \"familyMemberId\": \"{{familyMemberId}}\",\n  \"parkingPreference\": \"text\",\n  \"notes\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/vehicles/search",
+      "request": {
+        "method": "GET",
+        "description": "Which flat a vehicle belongs to. Needs the whole number; never returns a name or contact\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/search?number=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "number",
+              "value": "text",
+              "disabled": false
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/vehicles/history",
+      "request": {
+        "method": "GET",
+        "description": "Gate entries and exits of your flat’s vehicles\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/history?page=1&limit=20&from=2026-12-31T10:00:00.000Z&to=2026-12-31T10:00:00.000Z&vehicleId={{vehicleId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            "history"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "from",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "to",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": true
+            },
+            {
+              "key": "vehicleId",
+              "value": "{{vehicleId}}",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/vehicles/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One vehicle with its parking slot and approval status\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH resident/vehicles/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit a vehicle. Changing its number or type asks for approval again\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicleType\": \"TWO_WHEELER\",\n  \"registrationNumber\": \"text\",\n  \"isElectric\": true,\n  \"brand\": \"text\",\n  \"model\": \"text\",\n  \"colour\": \"text\",\n  \"ownershipType\": \"OWNED\",\n  \"familyMemberId\": \"{{familyMemberId}}\",\n  \"parkingPreference\": \"text\",\n  \"notes\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE resident/vehicles/{id}",
+      "request": {
+        "method": "DELETE",
+        "description": "Remove a vehicle (soft delete); frees its parking slot and tags\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/vehicles/{id}/deactivate",
+      "request": {
+        "method": "POST",
+        "description": "Switch a vehicle off\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id/deactivate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id",
+            "deactivate"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/vehicles/{id}/activate",
+      "request": {
+        "method": "POST",
+        "description": "Switch a vehicle on again\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id/activate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id",
+            "activate"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/vehicles/{id}/photo",
+      "request": {
+        "method": "POST",
+        "description": "Add or replace the photo (JPEG, PNG or WebP, up to 512 KB, raw image body)\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "image/jpeg"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {}
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/vehicles/{id}/photo",
+      "request": {
+        "method": "GET",
+        "description": "Photo of a vehicle of your flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/vehicles/{id}/tags",
+      "request": {
+        "method": "GET",
+        "description": "QR and RFID tags of a vehicle\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id/tags",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id",
+            "tags"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/vehicles/{id}/qr",
+      "request": {
+        "method": "POST",
+        "description": "Generate a vehicle QR code; an earlier one stops working\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicles/:id/qr",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicles",
+            ":id",
+            "qr"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/vehicle-tags/{id}/lost",
+      "request": {
+        "method": "POST",
+        "description": "Report a tag as lost; it stops working at once\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/vehicle-tags/:id/lost",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "vehicle-tags",
+            ":id",
+            "lost"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/parking-violations",
+      "request": {
+        "method": "GET",
+        "description": "Violations you reported and reports about your flat’s vehicles\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/parking-violations?page=1&limit=20&status=OPEN",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "parking-violations"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "OPEN",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/parking-violations",
+      "request": {
+        "method": "POST",
+        "description": "Report a parking violation\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicleNumber\": \"text\",\n  \"location\": \"text\",\n  \"description\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/parking-violations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "parking-violations"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/parking-violations/{id}/photo",
+      "request": {
+        "method": "POST",
+        "description": "Add photo evidence (JPEG, PNG or WebP, up to 512 KB, raw image body)\n\nRequires a live account session (Bearer access token). Roles: the resident who reported it.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "image/jpeg"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {}
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/parking-violations/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "parking-violations",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/parking-violations/{id}/photo",
+      "request": {
+        "method": "GET",
+        "description": "Photo evidence of a violation you can see\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/parking-violations/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "parking-violations",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/ev/stations",
+      "request": {
+        "method": "GET",
+        "description": "Charging stations and their booked periods\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/ev/stations?from=2026-12-31T10:00:00.000Z&to=2026-12-31T10:00:00.000Z",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "ev",
+            "stations"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": false
+            },
+            {
+              "key": "to",
+              "value": "2026-12-31T10:00:00.000Z",
+              "disabled": false
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/ev/bookings",
+      "request": {
+        "method": "GET",
+        "description": "Charging bookings of your flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/ev/bookings?page=1&limit=20&status=BOOKED",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "ev",
+            "bookings"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "BOOKED",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/ev/bookings",
+      "request": {
+        "method": "POST",
+        "description": "Book a charger\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stationId\": \"{{stationId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"startsAt\": \"2026-12-31T10:00:00.000Z\",\n  \"endsAt\": \"2026-12-31T10:00:00.000Z\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/ev/bookings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "ev",
+            "bookings"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/ev/bookings/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "description": "Cancel a booking\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/ev/bookings/:id/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "ev",
+            "bookings",
+            ":id",
+            "cancel"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/ev/bookings/{id}/start",
+      "request": {
+        "method": "POST",
+        "description": "Start charging\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/ev/bookings/:id/start",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "ev",
+            "bookings",
+            ":id",
+            "start"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/ev/bookings/{id}/stop",
+      "request": {
+        "method": "POST",
+        "description": "Finish charging\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (vehicles:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/ev/bookings/:id/stop",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "ev",
+            "bookings",
+            ":id",
+            "stop"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/parking-violations/flats",
+      "request": {
+        "method": "GET",
+        "description": "Find the flat a report is about, by number with or without its block. All flats of your active society\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/parking-violations/flats?q=text&limit=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "parking-violations",
+            "flats"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "text",
+              "disabled": false
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/maintenance",
+      "request": {
+        "method": "GET",
+        "description": "Maintenance plan of your society, the bill of this period and what is pending\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/maintenance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "maintenance"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/maintenance/invoices",
+      "request": {
+        "method": "GET",
+        "description": "Maintenance bills of your active flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/maintenance/invoices?page=1&limit=20&view=HISTORY",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "maintenance",
+            "invoices"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "view",
+              "value": "HISTORY",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/maintenance/invoices/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One maintenance bill with its payments\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/maintenance/invoices/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "maintenance",
+            "invoices",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/maintenance/invoices/{id}/receipts/{paymentId}",
+      "request": {
+        "method": "GET",
+        "description": "Receipt of a recorded payment (PDF)\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/maintenance/invoices/:id/receipts/:paymentId",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "maintenance",
+            "invoices",
+            ":id",
+            "receipts",
+            ":paymentId"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            },
+            {
+              "key": "paymentId",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/events",
+      "request": {
+        "method": "GET",
+        "description": "Upcoming, ongoing or past events with your flat’s RSVP\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/events?page=1&limit=20&phase=UPCOMING",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "events"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "phase",
+              "value": "UPCOMING",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/events/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One event with your flat’s RSVP and token\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/events/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "events",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/events/{id}/image",
+      "request": {
+        "method": "GET",
+        "description": "Event image\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/events/:id/image",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "events",
+            ":id",
+            "image"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/events/{id}/rsvp",
+      "request": {
+        "method": "POST",
+        "description": "Register your flat; creates the entry token\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"adults\": 0,\n  \"children\": 0,\n  \"guests\": 0,\n  \"guestNames\": [],\n  \"notes\": \"\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/events/:id/rsvp",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "events",
+            ":id",
+            "rsvp"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH resident/events/{id}/rsvp",
+      "request": {
+        "method": "PATCH",
+        "description": "Change the RSVP before its deadline; the token stays the same\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"adults\": 0,\n  \"children\": 0,\n  \"guests\": 0,\n  \"guestNames\": [],\n  \"notes\": \"\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/events/:id/rsvp",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "events",
+            ":id",
+            "rsvp"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/events/{id}/rsvp/cancel",
+      "request": {
+        "method": "POST",
+        "description": "Cancel the RSVP before its deadline\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/events/:id/rsvp/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "events",
+            ":id",
+            "rsvp",
+            "cancel"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/amenities",
+      "request": {
+        "method": "GET",
+        "description": "Active amenities with charges and rules\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/amenities",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "amenities"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/amenities/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One amenity\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/amenities/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "amenities",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/amenities/{id}/image",
+      "request": {
+        "method": "GET",
+        "description": "Amenity image\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/amenities/:id/image",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "amenities",
+            ":id",
+            "image"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/amenities/{id}/slots",
+      "request": {
+        "method": "GET",
+        "description": "Slots of one day and whether they are free. Never tells who booked them\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/amenities/:id/slots?date=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "amenities",
+            ":id",
+            "slots"
+          ],
+          "query": [
+            {
+              "key": "date",
+              "value": "text",
+              "disabled": false
+            }
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/amenities/{id}/bookings",
+      "request": {
+        "method": "POST",
+        "description": "Book a slot for your active flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"date\": \"text\",\n  \"startTime\": \"text\",\n  \"persons\": 1,\n  \"purpose\": \"text\",\n  \"notes\": \"\",\n  \"acceptTerms\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/amenities/:id/bookings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "amenities",
+            ":id",
+            "bookings"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/amenity-bookings",
+      "request": {
+        "method": "GET",
+        "description": "Amenity bookings of your active flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/amenity-bookings?page=1&limit=20&status=PENDING",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "amenity-bookings"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "PENDING",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/amenity-bookings/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One booking\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/amenity-bookings/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "amenity-bookings",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/amenity-bookings/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "description": "Cancel a booking within the cancellation policy\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/amenity-bookings/:id/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "amenity-bookings",
+            ":id",
+            "cancel"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET notifications",
+      "request": {
+        "method": "GET",
+        "description": "notifications\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/notifications",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "notifications"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST notifications/read",
+      "request": {
+        "method": "POST",
+        "description": "notifications/read\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/notifications/read",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "notifications",
+            "read"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -8,6 +8,7 @@ import { Society } from '../../../../backend/src/resident/models';
 import { AdminGrant, forbidden } from '../access';
 import { AuditLog, SocietySettings } from './models';
 import { administratorInput, registration } from './schemas';
+import { plainAddress, rejectDuplicate, resolveAddress } from './location';
 import type { Actor } from './service';
 import { platformSettings } from '../settings-service';
 
@@ -53,7 +54,7 @@ export function registrationFields(data: Registration) {
       city: address.city, district: address.district, state: address.state, country: address.country, postalCode: address.postalCode },
     location: { latitude: address.latitude, longitude: address.longitude }, timezone: address.timezone,
     contact, logo: branding?.logo, cover: branding?.cover, coverImage: branding?.cover,
-    setup: { basic, address, branding, contact },
+    setup: { basic, address: plainAddress(address), branding, contact },
   };
 }
 
@@ -68,13 +69,18 @@ export async function registerSociety(actor: Actor, data: Registration, provider
   const { values: policy } = await platformSettings.get('registration');
   if (policy.enabled === false) throw new HttpError(503, 'SOCIETY_REGISTRATION_PAUSED', 'New society registration is temporarily unavailable');
   if (policy.requireActivation && data.status === 'ACTIVE') data = { ...data, status: 'INACTIVE' };
+  const located = await resolveAddress(data.address);
+  data = { ...data, address: located.address };
+  if (!data.allowDuplicate) {
+    await rejectDuplicate({ name: data.basic.name, registrationNumber: data.basic.registrationNumber, ...data.address, ...located.set }, { reveal: true });
+  }
   const suffix = randomBytes(8).toString('hex');
   const code = 'MYE-' + suffix.toUpperCase();
   const slug = (data.basic.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'society') + '-' + suffix;
   const id = new mongoose.Types.ObjectId();
   const topology = await mongoose.connection.db!.admin().command({ hello: 1 });
   async function persist(session?: ClientSession) {
-    await new Society({ _id: id, ...registrationFields(data), societyCode: code, slug, status: data.status,
+    await new Society({ _id: id, ...registrationFields(data), ...located.set, societyCode: code, slug, status: data.status,
       createdBy: actor.id, updatedBy: actor.id }).save({ session });
     await new SocietySettings({ societyId: id, timezone: data.address.timezone }).save({ session });
     const assigned = data.administrator && await assignAdministrator(actor, String(id), data.administrator, session);

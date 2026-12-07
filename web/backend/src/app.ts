@@ -25,6 +25,12 @@ import { assignedSocieties, requireActiveSociety, requirePortal, requireSociety,
 import { adminActionRoutes } from './admin-actions';
 import { credentialAdminRoutes } from './credential-admin';
 import { residentOnboardingAdminRoutes } from './resident-onboarding-admin';
+import { societyServiceAdminRoutes } from './society-services-admin';
+import { noticeAdminRoutes } from './notices-admin';
+import { communityAdminRoutes } from './community-admin';
+import { vehicleAdminRoutes, vehiclePlatformRoutes } from './vehicles-admin';
+import { visitorReportRoutes } from './visitor-reports';
+import { locationAdminRoutes, locationChoiceRoutes } from './location-admin';
 import { dashboardRoutes } from './dashboard.routes';
 import { demoOpenApi, registerDemoRoutes } from './demo-requests';
 import { createMailer, type loadEmailConfig, type Mailer } from './demo-email';
@@ -57,6 +63,8 @@ const platformNavigation = ([
   ['roles', 'Roles and Permissions', 'ShieldCheck', 'administrators:manage'],
   ['audit-logs', 'Audit Logs', 'Activity', 'audit:read'],
   ['platform-settings', 'Platform Settings', 'Settings', 'platform:settings'],
+  ['locations', 'Location Master', 'MapPin', 'locations:manage'],
+  ['vehicles', 'Vehicle Search', 'CarFront', 'vehicles:search'],
   ['reports', 'Reports and Analytics', 'Activity', 'platform:report'],
   ['profile', 'My Profile', 'Users', 'platform:profile'],
 ] as const).map(([path, label, icon, permission]) => ({ path: '/super-admin/' + path, label, icon, permission, group: 'Platform' }));
@@ -68,7 +76,7 @@ const sessionList = z.object({ items: z.array(z.object({ id: objectId, device: z
   deviceId: z.string(), platform: z.string(), appVersion: z.string(),
 }), current: z.boolean(), createdAt: z.iso.datetime(), expiresAt: z.iso.datetime() })), nextCursor: objectId.nullable() });
 type Route = {
-  path: string; method: 'get' | 'post' | 'patch' | 'delete'; body?: z.ZodType; output: z.ZodType;
+  path: string; method: 'get' | 'post' | 'put' | 'patch' | 'delete'; body?: z.ZodType; output: z.ZodType;
   authenticated?: boolean; id?: boolean; query?: z.ZodType; cookieAuth?: boolean; queryParameters?: unknown[]; permission?: string;
   run: (request: Request, response: Response) => unknown;
 };
@@ -132,7 +140,11 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   const documentBody = express.json({ limit: '3mb' });
   app.use(async (req, res, next) => {
     const brandingUpload = req.path === '/api/v1/platform-settings/branding/upload';
-    if (req.method !== 'POST' || (!brandingUpload && !/^\/api\/v1\/admin\/societies\/[a-f0-9]{24}\/documents$/.test(req.path))) {
+    const noticeAttachment = /^\/api\/v1\/admin\/notices\/[a-f0-9]{24}\/attachments$/.test(req.path);
+    const locationImport = req.path === '/api/v1/super-admin/locations/imports';
+    const imageUpload = /^\/api\/v1\/admin\/(events|amenity-settings)\/[a-f0-9]{24}\/image$/.exec(req.path);
+    const billingSettings = req.path === '/api/v1/admin/billing/settings'; // may list every flat of the society
+    if (req.method !== 'POST' || (!imageUpload && !billingSettings && !brandingUpload && !locationImport && !noticeAttachment && !/^\/api\/v1\/admin\/societies\/[a-f0-9]{24}\/documents$/.test(req.path))) {
       return normalBody(req, res, next);
     }
     if (!config.CORS_ORIGINS.includes(req.get('origin') ?? '') || req.get('X-MyEgate-Portal') !== '1') {
@@ -140,7 +152,14 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     }
     const { claims, adminActiveSocietyId } = await identity(req);
     const platformAccess = await isPlatform(claims.sub);
-    if (brandingUpload) {
+    if (locationImport) {
+      if (!platformAccess) throw new HttpError(403, 'ADMIN_ACCESS_REQUIRED', 'Location imports require Super Admin access');
+    } else if (noticeAttachment) {
+      // The larger body is read only for somebody who may change notices.
+      await requireActiveSociety(claims.sub, adminActiveSocietyId, 'notices:update');
+    } else if (imageUpload || billingSettings) {
+      await requireActiveSociety(claims.sub, adminActiveSocietyId, billingSettings ? 'billing:manage' : imageUpload![1] === 'events' ? 'events:manage' : 'amenities:manage');
+    } else if (brandingUpload) {
       if (!platformAccess) throw new HttpError(403, 'PLATFORM_SETTINGS_FORBIDDEN', 'Platform branding requires Super Admin access');
     } else {
       await requireSetup({ id: claims.sub, platform: platformAccess, activeId: adminActiveSocietyId }, req.path.split('/')[5]!);
@@ -324,7 +343,9 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   routes.push(...dashboardRoutes(operationalIdentity), searchRoute(operationalIdentity), ...setupRoutes(actorFor, context, invitationProvider),
     ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity), ...adminActionRoutes(operationalIdentity),
     ...guardManagementRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS),
-    ...residentOnboardingAdminRoutes(operationalIdentity));
+    ...residentOnboardingAdminRoutes(operationalIdentity), ...locationAdminRoutes(actorFor), ...locationChoiceRoutes(actorFor),
+    ...societyServiceAdminRoutes(operationalIdentity), ...visitorReportRoutes(operationalIdentity),
+    ...noticeAdminRoutes(operationalIdentity), ...vehicleAdminRoutes(operationalIdentity), ...communityAdminRoutes(operationalIdentity), ...vehiclePlatformRoutes(actorFor));
 
   for (const route of routes) app[route.method]('/api/v1' + route.path, async (req, res) => {
     if (route.method !== 'get' && (!config.CORS_ORIGINS.includes(req.get('origin') ?? '') || req.get('X-MyEgate-Portal') !== '1')) {
@@ -339,7 +360,8 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
         throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
       }
     }
-    respond(res, await route.run(req, res));
+    const data = await route.run(req, res);
+    if (!res.headersSent) respond(res, data); // streamed responses (CSV export) have already been sent
   });
 
   const specPath = (path: string) => path.replace(/:(recordId|resource|userId)/g, (match) => '{' + match.slice(1) + '}');

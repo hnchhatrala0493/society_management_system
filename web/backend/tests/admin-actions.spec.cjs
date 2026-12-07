@@ -205,15 +205,17 @@ describe('Administrator quick actions', { skip: !(process.env.TEST_MONGODB_URI &
     assert.equal((await MaintenanceRequest.findById(request.id).lean()).status, 'OPEN');
     await post('facility', '/admin/maintenance/requests', { submissionId: randomUUID(), flatId: flat.id, title: 'X', category: 'Roof', priority: 'HIGH' }).expect(400);
 
-    const notice = (await post('committee', '/admin/notices', { submissionId: randomUUID(), title: 'Water supply update', category: 'Maintenance',
+    // Committee members publish notices only when their role grants it.
+    await post('committee', '/admin/notices', { submissionId: randomUUID(), title: 'T', category: 'General', body: 'B' }).expect(403);
+    const notice = (await post('admin', '/admin/notices', { submissionId: randomUUID(), title: 'Water supply update', category: 'Maintenance',
       body: 'Water supply will pause from 10:00 to 12:00.\nPlease store water.', expiresOn: shiftDay(today(), 7) }).expect(200)).body.data;
     assert.equal(notice.status, 'PUBLISHED');
     const stored = await Notice.findById(notice.id).lean();
     assert.match(stored.body, /store water/);
     const recent = (await get('admin', '/admin/dashboard/recent-notices').expect(200)).body.data;
     assert.ok(recent.some(row => row.id === notice.id));
-    await post('committee', '/admin/notices', { submissionId: randomUUID(), title: 'Old', category: 'General', body: 'B', expiresOn: today() }).expect(400);
-    await post('committee', '/admin/notices', { submissionId: randomUUID(), title: 'Bad', category: 'General', body: 'nul\u0000byte' }).expect(400);
+    await post('admin', '/admin/notices', { submissionId: randomUUID(), title: 'Old', category: 'General', body: 'B', expiresOn: today() }).expect(400);
+    await post('admin', '/admin/notices', { submissionId: randomUUID(), title: 'Bad', category: 'General', body: 'nul\u0000byte' }).expect(400);
   });
 
   test('amenity bookings require an approved resident and reject overlaps', async () => {

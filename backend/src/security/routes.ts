@@ -37,7 +37,8 @@ async function securityScope(identity: Identity, societyId?: string) {
   return { societyId: context.assignment.societyId, gateId: context.assignment.gateId as string | undefined };
 }
 
-async function dayBounds(societyId: string) {
+/** The society's current local day. */
+export async function dayBounds(societyId: string) {
   const timezone = (await Society.findById(societyId).select('timezone').lean())?.timezone ?? 'Asia/Kolkata';
   const now = new Date();
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',

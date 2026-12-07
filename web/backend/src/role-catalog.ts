@@ -18,11 +18,23 @@ export const permissionCatalog = [
   { code: 'visitors:create', module: 'Visitor records', category: 'Visitor management', action: 'Create', description: 'Issue a pre-approved visitor pass for a flat at a selected gate.' },
   { code: 'deliveries:create', module: 'Deliveries', category: 'Visitor management', action: 'Create', description: 'Log a delivery awaiting collection and notify the flat.' },
   { code: 'maintenance:create', module: 'Maintenance requests', category: 'Community management', action: 'Create', description: 'Raise a maintenance request on behalf of a flat.' },
-  { code: 'notices:create', module: 'Society notices', category: 'Community management', action: 'Publish', description: 'Publish a notice to residents of the society or of one block.' },
+  { code: 'notices:create', module: 'Society notices', category: 'Community management', action: 'Create', description: 'Write notices and save them as drafts. Publishing needs the publish permission too.' },
+  { code: 'notices:update', module: 'Society notices', category: 'Community management', action: 'Edit', description: 'Edit, pin and attach files to notices.' },
+  { code: 'notices:publish', module: 'Society notices', category: 'Community management', action: 'Approve', description: 'Publish, schedule and unpublish notices.' },
+  { code: 'notices:archive', module: 'Society notices', category: 'Community management', action: 'Archive', description: 'Archive notices.' },
+  { code: 'parking:approve', module: 'Vehicles and parking', category: 'Community management', action: 'Approve', description: 'Approve, reject, block and unblock resident vehicles.' },
+  { code: 'parking:manage', module: 'Vehicles and parking', category: 'Community management', action: 'Manage', description: 'Manage parking slots, allocation, vehicle tags, violations, EV charging and the vehicle policy.' },
   { code: 'amenities:book', module: 'Amenities', category: 'Community management', action: 'Book', description: 'Book an amenity on behalf of an approved resident.' },
+  { code: 'services:read', module: 'Service directory', category: 'Society administration', action: 'View', description: 'View the society service directory (plumbers, electricians and other providers).' },
+  { code: 'services:manage', module: 'Service directory', category: 'Society administration', action: 'Manage', description: 'Add, edit, activate and archive service providers. This requires Society Admin access.' },
+  { code: 'billing:read', module: 'Maintenance billing', category: 'Community management', action: 'View', description: 'View maintenance billing settings, invoices and payments.' },
+  { code: 'billing:manage', module: 'Maintenance billing', category: 'Community management', action: 'Manage', description: 'Change billing settings, issue and cancel invoices and record received payments.' },
+  { code: 'events:manage', module: 'Events', category: 'Community management', action: 'Manage', description: 'Create, publish and cancel events, and manage RSVPs and attendance.' },
+  { code: 'amenities:manage', module: 'Amenities', category: 'Community management', action: 'Manage', description: 'Configure amenities and approve, reject and cancel bookings.' },
 ] as const;
 /** Permissions added after the first registry release. The registry seed grants them once to unchanged role baselines. */
-export const addedPermissions = ['residents:create', 'visitors:create', 'deliveries:create', 'maintenance:create', 'notices:create', 'amenities:book', 'security:manage'] as const;
+export const addedPermissions = ['residents:create', 'visitors:create', 'deliveries:create', 'maintenance:create', 'notices:create', 'amenities:book', 'security:manage', 'services:read', 'services:manage',
+  'notices:update', 'notices:publish', 'notices:archive', 'parking:approve', 'parking:manage', 'billing:read', 'billing:manage', 'events:manage', 'amenities:manage'] as const;
 export type Permission = typeof permissionCatalog[number]['code'];
 export const permissions = permissionCatalog.map(item => item.code);
 export const societyRoles = ['SOCIETY_ADMIN', 'SOCIETY_MANAGER', 'COMMITTEE_MEMBER', 'ACCOUNTANT', 'SECURITY_SUPERVISOR', 'MAINTENANCE_MANAGER'] as const;
@@ -30,11 +42,20 @@ export type SocietyRole = typeof societyRoles[number];
 export const roles = ['SUPER_ADMIN', ...societyRoles] as const;
 export const rolePermissions: Record<typeof roles[number], readonly Permission[]> = {
   SUPER_ADMIN: permissions, SOCIETY_ADMIN: permissions,
-  SOCIETY_MANAGER: permissions.filter(permission => permission !== 'residents:approve' && permission !== 'residents:reject'),
-  COMMITTEE_MEMBER: ['dashboard:read', 'notices:read', 'events:read', 'notices:create'], ACCOUNTANT: ['dashboard:read'],
+  SOCIETY_MANAGER: permissions.filter(permission => !['residents:approve', 'residents:reject', 'services:manage', 'billing:manage'].includes(permission)),
+  // Managing notices is granted to committee members one role at a time (Roles and Permissions), never to all of them.
+  COMMITTEE_MEMBER: ['dashboard:read', 'notices:read', 'events:read'], ACCOUNTANT: ['dashboard:read'],
   SECURITY_SUPERVISOR: ['dashboard:read', 'visitors:read', 'deliveries:read', 'parking:read', 'security:read', 'security:manage', 'visitors:create', 'deliveries:create'],
   MAINTENANCE_MANAGER: ['dashboard:read', 'maintenance:read', 'maintenance:create'],
 };
+/** Permissions a role does not have by default but may be given: to the whole role, or only to a custom role based on it (for example Secretary). */
+export const grantablePermissions: Partial<Record<SocietyRole, readonly Permission[]>> = {
+  COMMITTEE_MEMBER: ['notices:create', 'notices:update', 'notices:publish', 'notices:archive', 'events:manage'],
+  // Billing is the Society Admin's unless it is given to an accountant or manager on purpose.
+  SOCIETY_MANAGER: ['billing:manage'], ACCOUNTANT: ['billing:read', 'billing:manage'],
+};
+/** The most a role can ever hold. */
+export const roleCeiling = (base: SocietyRole): readonly Permission[] => [...rolePermissions[base], ...grantablePermissions[base] ?? []];
 export const templateNames: Record<SocietyRole, string> = {
   SOCIETY_ADMIN: 'Society Admin', SOCIETY_MANAGER: 'Society Manager', COMMITTEE_MEMBER: 'Committee Member',
   ACCOUNTANT: 'Accountant', SECURITY_SUPERVISOR: 'Security Supervisor', MAINTENANCE_MANAGER: 'Facility Manager',

@@ -47,7 +47,8 @@ export async function startSession(value: Tokens) {
   if (generation === revision) publish(saved);
 }
 
-export async function publicRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+/** Every JSON answer is unwrapped from its envelope; `read` takes a successful answer as it is (a file). */
+export async function publicRequest<T>(path: string, options: RequestInit = {}, read?: (response: Response) => Promise<T>): Promise<T> {
   if (!base) throw new ApiError(0, 'MyEgate API is not configured.');
   if (insecure) throw new ApiError(0, 'MyEgate requires a secure connection. This app build is misconfigured.', 'INSECURE_API_URL');
   const controller = new AbortController();
@@ -59,6 +60,7 @@ export async function publicRequest<T>(path: string, options: RequestInit = {}):
   try {
     const response = await fetch(base + path, { ...options, signal: controller.signal,
       headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
+    if (read && response.ok) return await read(response);
     const result = await response.json().catch(error => {
       if (controller.signal.aborted) throw error;
       throw new ApiError(response.status, response.status === 503
@@ -103,11 +105,11 @@ function rotate(current: Tokens, generation: number) {
   return refresh;
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}) {
+export async function apiRequest<T>(path: string, options: RequestInit = {}, read?: (response: Response) => Promise<T>) {
   const current = session;
   if (!current) throw new ApiError(401, 'Sign in to continue.');
   const generation = revision;
-  const request = (value: Tokens) => publicRequest<T>(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + value.accessToken } });
+  const request = (value: Tokens) => publicRequest<T>(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + value.accessToken } }, read);
   try { return await request(current); }
   catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || options.signal?.aborted || generation !== revision || !session) throw error;

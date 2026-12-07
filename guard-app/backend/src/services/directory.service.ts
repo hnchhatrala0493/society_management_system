@@ -76,7 +76,7 @@ export class DirectoryService {
     const [block, residents, vehicles, staff] = await Promise.all([
       Block.findOne({ _id: flat.blockId, societyId }).lean(),
       this.residentsByFlat(societyId, [flat._id]),
-      Vehicle.find({ societyId, flatId: flat._id, status: 'ACTIVE' }).select('registrationNumber').lean(),
+      Vehicle.find(q({ societyId, flatId: flat._id, status: 'ACTIVE', approvalStatus: { $in: [null, 'APPROVED'] } })).select('registrationNumber').lean(),
       DomesticStaff.countDocuments({ societyId, flatIds: flat._id, status: 'ACTIVE' }),
     ]);
     const list = residents.get(String(flat._id)) ?? [];

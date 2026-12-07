@@ -31,6 +31,9 @@ export function gateType(gate: { name: string; direction: string; gateType?: str
 /** Fields the server requires per category (mirrors validators/visitor.validators.ts). */
 const CATEGORY_RULES: Record<VisitorCategoryCode, { label: string; required: string[]; optional: string[]; module?: string }> = {
   GUEST: { label: 'Guest', required: ['name', 'flatId', 'purpose'], optional: ['mobileNumber', 'visitorCount', 'vehicleNumber', 'photoKey'] },
+  FAMILY: { label: 'Family', required: ['name', 'flatId', 'purpose'], optional: ['mobileNumber', 'visitorCount', 'vehicleNumber', 'photoKey'] },
+  FRIEND: { label: 'Friend', required: ['name', 'flatId', 'purpose'], optional: ['mobileNumber', 'visitorCount', 'vehicleNumber', 'photoKey'] },
+  MAINTENANCE: { label: 'Maintenance', required: ['name', 'flatId', 'purpose'], optional: ['mobileNumber', 'visitorCount', 'vehicleNumber', 'photoKey'] },
   DELIVERY: { label: 'Delivery', required: ['name', 'flatId', 'purpose', 'company', 'deliveryCategory'], optional: ['mobileNumber', 'vehicleNumber', 'photoKey'] },
   CAB: { label: 'Cab / taxi', required: ['name', 'flatId', 'purpose', 'vehicleNumber'], optional: ['company', 'mobileNumber'] },
   SERVICE_PROVIDER: { label: 'Service provider', required: ['name', 'flatId', 'purpose', 'mobileNumber'], optional: ['serviceType', 'company', 'photoKey'] },

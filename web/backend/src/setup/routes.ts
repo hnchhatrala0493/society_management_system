@@ -18,18 +18,20 @@ const residentQuery = paged.extend({ residentType: z.enum(residentTypes).optiona
 const resourceModels = { blocks: Block, floors: Floor, flats: Flat, gates: Gate, parking: ParkingSlot, amenities: Amenity, emergency: EmergencyContact };
 const resourceKey = z.enum(['blocks', 'floors', 'flats', 'gates', 'parking', 'amenities', 'emergency']);
 const inputs = {
-  blocks: z.strictObject({ blockName: z.string().trim().min(1).max(160), blockCode: schemas.blockCode, totalFloors: z.number().int().min(0).max(100) }),
+  blocks: z.strictObject({ blockName: z.string().trim().min(1).max(160), blockCode: schemas.blockCode,
+    // 0 means the number of floors is not recorded.
+    totalFloors: z.number().int().min(0).max(100).default(0), status: schemas.recordStatus.optional() }),
   floors: schemas.floorInput, flats: schemas.unitInput, gates: schemas.gateInput, parking: schemas.parkingInput,
   amenities: schemas.named, emergency: schemas.emergencyContact,
 };
 const editInputs = {
-  blocks: inputs.blocks.pick({ blockName: true }).partial(),
+  blocks: inputs.blocks.pick({ blockName: true, status: true }).partial(),
   floors: schemas.floorInput.pick({ label: true }).partial(),
-  flats: schemas.unitInput.pick({ flatType: true }).partial(),
+  flats: schemas.unitInput.pick({ flatType: true, status: true }).partial(),
   gates: schemas.gateInput.partial(), parking: schemas.parkingInput.partial(),
   amenities: schemas.named.partial(), emergency: schemas.emergencyContact.partial(),
 };
-const packageInput = z.strictObject({ version: z.number().int().nonnegative(), data: schemas.setup });
+const packageInput = z.strictObject({ version: z.number().int().nonnegative(), data: schemas.setup, allowDuplicate: z.boolean().optional() });
 const summary = z.object({ blocks: z.number(), flats: z.number(), occupied: z.number(), vacant: z.number(), residents: z.number(), owners: z.number(), tenants: z.number(), administrators: z.number() });
 const row = z.object({ id: objectId, name: z.string(), code: z.string(), status: z.string(), city: z.string().nullable(),
   address: z.string().nullable(), timezone: z.string().nullable(), type: z.string().nullable(), logo: z.string().nullable(),
@@ -64,6 +66,28 @@ function lockedSettings(moduleConfig: unknown): FeatureSetting[] {
 function settingsResponse(saved: object | null, society: Awaited<ReturnType<typeof own>>, locks: FeatureSetting[]) {
   return { ...settingDefaults, defaultLanguage: 'en', timezone: society.timezone ?? 'Asia/Kolkata',
     ...saved, societyId: society.id, ...Object.fromEntries(locks.map(key => [key, false])), lockedFeatures: locks };
+}
+
+const recordInUse = () => new HttpError(409, 'RECORD_IN_USE', 'This record has associated infrastructure or resident memberships');
+/** Whether a record still has flats, floors or residents and so cannot be deactivated. */
+async function inUse(key: keyof typeof resourceModels, societyId: string, record: Record<string, unknown>) {
+  const recordId = String(record._id);
+  return Boolean(key === 'blocks' ? await Flat.exists({ societyId, blockId: recordId }) || await Floor.exists({ societyId, blockId: recordId })
+    : key === 'floors' ? await Flat.exists({ societyId, blockId: String(record.blockId), floorNumber: Number(record.floorNumber) })
+      : key === 'flats' ? await SocietyMembership.exists({ societyId, flatId: recordId, status: { $in: ['APPROVED', 'PENDING', 'NEEDS_INFORMATION'] } }) : false);
+}
+/** Each flat's block and how many current owners and tenants it has. Counts only: names stay in the resident list. */
+async function flatDetails(societyId: string, items: Array<Record<string, unknown>>) {
+  const [blocks, people] = await Promise.all([
+    Block.find({ societyId, _id: { $in: items.map(item => String(item.blockId)) } }).select('blockName').lean(),
+    SocietyMembership.find({ societyId, flatId: { $in: items.map(item => String(item._id)) }, status: 'APPROVED',
+      $or: [{ moveOutDate: null }, { moveOutDate: { $gt: new Date() } }] }).select('flatId residentType').lean(),
+  ]);
+  const names = new Map(blocks.map(block => [String(block._id), block.blockName]));
+  return items.map(item => {
+    const count = (type: string) => people.filter(person => String(person.flatId) === String(item._id) && person.residentType === type).length;
+    return { ...item, blockName: names.get(String(item.blockId)), owners: count('OWNER'), tenants: count('TENANT') };
+  });
 }
 
 type Entry = { method: 'get' | 'post' | 'patch' | 'delete'; path: string; body?: z.ZodType; output: z.ZodType;
@@ -152,10 +176,10 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
         data: setup.readSetup(record), contact: record.contact, slug: record.slug, summary: metrics.get(record.id) };
     } },
     { method: 'patch', path: '/admin/societies/:id', body: packageInput, output: z.object({ version: z.number() }),
-      run: (req, actor) => { const input = packageInput.parse(req.body); return setup.saveSetup(actor, idFrom(req), input.version, input.data); } },
+      run: (req, actor) => { const input = packageInput.parse(req.body); return setup.saveSetup(actor, idFrom(req), input.version, input.data, input.allowDuplicate); } },
     { method: 'get', path: '/admin/societies/:id/settings', output: anyObject, run: async (req, actor) => setup.readSetup(await own(actor, req)) },
     { method: 'patch', path: '/admin/societies/:id/settings', body: packageInput, output: z.object({ version: z.number() }),
-      run: (req, actor) => { const input = packageInput.parse(req.body); return setup.saveSetup(actor, idFrom(req), input.version, input.data); } },
+      run: (req, actor) => { const input = packageInput.parse(req.body); return setup.saveSetup(actor, idFrom(req), input.version, input.data, input.allowDuplicate); } },
     { method: 'get', path: '/admin/societies/:id/summary', output: summary, run: async (req, actor) => {
       const record = await own(actor, req);
       return (await setup.summaries([record._id])).get(record.id);
@@ -212,7 +236,7 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
       const { page, limit } = paged.parse(req.query);
       const key = resourceKey.parse(req.params.resource), model = resourceModel(key), filter = { societyId: idFrom(req) };
       const [items, total] = await Promise.all([model.find(filter).sort({ createdAt: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(), model.countDocuments(filter)]);
-      return { items, pagination: { page, limit, total } };
+      return { items: key === 'flats' ? await flatDetails(idFrom(req), items) : items, pagination: { page, limit, total } };
     } },
     { method: 'post', path: '/admin/societies/:id/records/:resource', body: z.union(Object.values(inputs)), output: z.object({ id: objectId }), run: async (req, actor) => {
       const id = await writeable(actor, req), resource = resourceKey.parse(req.params.resource);
@@ -232,6 +256,13 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
       const id = await writeable(actor, req), key = resourceKey.parse(req.params.resource), recordId = docFrom(req);
       const fields = editInputs[key].parse(req.body);
       if (!Object.keys(fields).length) throw new HttpError(400, 'EMPTY_EDIT', 'Choose a field to edit');
+      if ('status' in fields) {
+        const record = await resourceModel(key).findOne({ societyId: id, _id: recordId }).lean();
+        if (record && fields.status === 'INACTIVE' && record.status !== 'INACTIVE' && await inUse(key, id, record)) throw recordInUse();
+        if (record && fields.status === 'ACTIVE' && key === 'flats' && !await Block.exists({ _id: String(record.blockId), societyId: id, status: 'ACTIVE' })) {
+          throw new HttpError(409, 'BLOCK_INACTIVE', 'Activate the block before its flats');
+        }
+      }
       const result = await resourceModel(key).updateOne({ societyId: id, _id: recordId }, { $set: fields }, { runValidators: true });
       if (!result.matchedCount) throw new HttpError(404, 'RECORD_NOT_FOUND', 'Record unavailable');
       await setup.audit(actor, id, key + '.updated', recordId);
@@ -241,10 +272,7 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
       const model = resourceModel(key);
       const record = await model.findOne({ societyId: id, _id: recordId }).lean();
       if (!record) throw new HttpError(404, 'RECORD_NOT_FOUND', 'Record unavailable');
-      const protectedRecord = key === 'blocks' ? await Flat.exists({ societyId: id, blockId: recordId }) || await Floor.exists({ societyId: id, blockId: recordId })
-        : key === 'floors' ? await Flat.exists({ societyId: id, blockId: String(record.blockId), floorNumber: Number(record.floorNumber) })
-          : key === 'flats' ? await SocietyMembership.exists({ societyId: id, flatId: recordId, status: { $in: ['APPROVED', 'PENDING'] } }) : false;
-      if (protectedRecord) throw new HttpError(409, 'RECORD_IN_USE', 'This record has associated infrastructure or resident memberships');
+      if (await inUse(key, id, record)) throw recordInUse();
       await model.updateOne({ societyId: id, _id: recordId }, { $set: { status: 'INACTIVE' } }, { runValidators: true });
       await setup.audit(actor, id, key + '.deactivated', recordId);
     } },

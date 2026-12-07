@@ -1,0 +1,23 @@
+/* Location Master Management (components/LocationMaster.tsx). Builds on the setup and request styles. */
+.location-master .setup-summary { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.location-tabs { flex-wrap: wrap; }
+.location-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.location-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.location-toolbar .request-search { flex: 1 1 240px; }
+.location-status { width: 140px; }
+.location-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.location-actions .button, .location-row-actions .button { display: inline-flex; align-items: center; gap: 6px; }
+.location-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px;
+  padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #f8fafd; }
+.location-select-row { display: grid; grid-template-columns: minmax(90px, 0.8fr) minmax(0, 1.4fr); gap: 6px; }
+.location-check { align-self: center; background: white; border-color: var(--border); }
+.location-row-actions { white-space: nowrap; display: flex; gap: 6px; justify-content: flex-end; }
+.postal-code { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.location-counts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.location-errors { max-height: 320px; overflow: auto; }
+.location-drawer code, .location-master code { font-size: .8rem; background: #f1f4f9; padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+.link-button { border: 0; padding: 0; background: none; color: var(--primary); font: inherit; text-decoration: underline; cursor: pointer; }
+@media (max-width: 720px) {
+  .location-actions { margin-left: 0; width: 100%; }
+  .location-select-row { grid-template-columns: 1fr; }
+}

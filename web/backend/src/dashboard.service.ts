@@ -2,6 +2,7 @@ import { Types, type PipelineStage } from 'mongoose';
 import { User } from '../../../backend/src/auth/models';
 import { Block, Delivery, Flat, MaintenanceRequest, Notice, Notification, SocietyMembership, Visitor } from '../../../backend/src/resident/models';
 import type { Permission, requireSociety } from './access';
+import { liveNotices, publishedStatus } from '../../../backend/src/notices/visibility';
 import { AmenityBooking, CommunityEvent, SecurityGuard, Vehicle } from './dashboard.models';
 
 export type Context = Awaited<ReturnType<typeof requireSociety>>;
@@ -76,7 +77,7 @@ export async function summary(context: Context, reportRange?: Range) {
     when(context, 'maintenance:read', () => MaintenanceRequest.countDocuments({ societyId, status: { $in: activeMaintenance } }).exec()),
     when(context, 'amenities:read', () => reportRange ? countBookings(context, reportRange) :
       AmenityBooking.countDocuments({ societyId, status: { $in: ['PENDING', 'APPROVED'] }, startsAt: { $gte: now } }).exec()),
-    when(context, 'parking:read', () => Vehicle.countDocuments({ societyId, status: 'ACTIVE' }).exec()),
+    when(context, 'parking:read', () => Vehicle.countDocuments({ societyId, status: 'ACTIVE', approvalStatus: { $in: [null, 'APPROVED'] } } as never).exec()),
   ]);
   return { totalResidents: residentRows ? residentRows[0]?.count ?? 0 : null,
     visitorsToday: (reportRange ? activity?.items[1]?.checkedIn : activity?.items[1]?.total) ?? null,
@@ -129,8 +130,7 @@ export async function maintenanceSummary(context: Context) {
 }
 
 export async function recentNotices(context: Context) {
-  const now = new Date();
-  const rows = await Notice.find({ societyId: context.id, publishedAt: { $lte: now }, $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] })
+  const rows = await Notice.find(liveNotices(context.id))
     .sort({ publishedAt: -1, _id: -1 }).limit(8).select('title category publishedAt').lean();
   return rows.map(row => ({ id: row._id.toString(), title: row.title ?? null, category: row.category ?? null, publishedAt: row.publishedAt, status: 'PUBLISHED' }));
 }
@@ -297,7 +297,7 @@ export async function recordedActivities(context: Context) {
   ] as const;
   const groups = await Promise.all(sources.filter(source => enabled(context, source.permission)).map(source =>
     source.model.aggregate<RecordedActivity>([
-      { $match: { societyId: oid(context.id), [source.field]: { $type: 'date', $lte: new Date() } } },
+      { $match: { societyId: oid(context.id), [source.field]: { $type: 'date', $lte: new Date() }, ...(source.type === 'notice:published' && { status: publishedStatus }) } },
       { $sort: { [source.field]: -1, _id: -1 } }, { $limit: 10 },
       { $project: { _id: 0, resourceId: { $toString: '$_id' }, timestamp: '$' + source.field, type: { $literal: source.type },
         actorId: 'actor' in source ? { $toString: source.actor } : { $literal: null } } },

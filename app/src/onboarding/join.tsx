@@ -5,8 +5,8 @@ import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useResidentDashboard } from '../hooks/useResidentDashboard';
 import { ApiError } from '../services/api';
 import {
-  clearDraft, loadDraft, nextScreen, onboarding, saveDraft,
-  type BlockOption, type Completion, type Draft, type FlatOption, type JoinRequest, type Place, type SocietyOption,
+  clearDraft, loadDraft, nextScreen, onboarding, places, saveDraft,
+  type BlockOption, type Completion, type Draft, type FlatOption, type JoinRequest, type MasterSociety, type Place, type SocietyOption,
 } from '../services/onboarding';
 import { Button, Field, Frame, Glyph, Header, Icon, Row, color, s } from '../ui';
 
@@ -71,7 +71,7 @@ function Choices<T extends { id: string }>({ items, title, subtitle, icon, onPic
   return <View style={j.list}>{items.map(item => <Row key={item.id} icon={icon} title={title(item)} subtitle={subtitle?.(item)}
     selected={selected === undefined ? undefined : selected === item.id} onPress={() => onPick(item)} />)}</View>;
 }
-const places = (count: number) => count === 1 ? '1 society' : count + ' societies';
+const societyCount = (count: number) => count === 1 ? '1 society' : count + ' societies';
 
 // ====================================================================================================
 export function OnboardingRouter() {
@@ -118,7 +118,15 @@ export function JoinSocietyScreen() {
   }, []);
   useEffect(() => { if (draft && opened.current) void saveDraft(draft); }, [draft]);
 
-  const update = useCallback((values: Partial<Draft>) => { setError(''); setDraft(current => ({ ...(current ?? { step: 0 }), ...values })); }, []);
+  const update = useCallback((values: Partial<Draft>) => {
+    setError('');
+    setDraft(current => {
+      const next = { ...(current ?? { step: 0 }), ...values };
+      // A different society needs its postal code confirmed again.
+      if ('society' in values && values.society?.id !== current?.society?.id) next.postalConfirmed = false;
+      return next;
+    });
+  }, []);
   if (!draft) return <Frame header={<Header title="Join your society" />}><Loading label="Loading…" /></Frame>;
 
   const back = () => draft.step > 0 ? update({ step: draft.step === 2 && !draft.city ? 0 : draft.step - 1 }) : (router.canGoBack() ? router.back() : router.replace('/connect-society'));
@@ -143,7 +151,7 @@ export function JoinSocietyScreen() {
 
   const footer = draft.step === 4
     ? <Button label={submitting ? 'Sending request…' : 'Send request to society office'} icon="send-outline"
-      disabled={submitting || !draft.residentType} onPress={() => void submit()} />
+      disabled={submitting || !draft.residentType || !postalReady(draft)} onPress={() => void submit()} />
     : undefined;
   return <Frame header={<Header title="Join your society" caption={`Step ${draft.step + 2} of 6 · ${steps[draft.step]}`} onBack={back} />} footer={footer}>
     <Steps current={draft.step} />
@@ -157,18 +165,32 @@ export function JoinSocietyScreen() {
 }
 
 type StepProps = { draft: Draft; update: (values: Partial<Draft>) => void };
+/** The review step is complete once the society's postal code is confirmed (or the society has none on record). */
+const postalReady = (draft: Draft) => draft.society?.postalCode === null || Boolean(draft.society?.postalCode && draft.postalConfirmed);
 
 function LocationStep({ draft, update }: StepProps) {
-  const countries = useLoad(signal => onboarding.countries(signal), []);
-  const states = useLoad(signal => draft.country ? onboarding.states(draft.country.id, signal) : Promise.resolve({ items: [] as Place[] }), [draft.country?.id]);
-  const cities = useLoad(signal => draft.state ? onboarding.cities(draft.state.id, signal) : Promise.resolve({ items: [] as Place[] }), [draft.state?.id]);
+  // Countries come from the location master when the server has it, otherwise from society addresses (see services/onboarding).
+  const countries = useLoad(signal => places.countries(signal), []);
+  const origin = draft.country ? draft.source ?? 'legacy' : countries.data?.source ?? 'legacy';
   const [search, setSearch] = useState('');
+  const [typed, setTyped] = useState('');
+  useEffect(() => { const timer = setTimeout(() => setTyped(search.trim()), 350); return () => clearTimeout(timer); }, [search]);
+  // Lists hold up to 100 places with societies. A longer list is searched on the server instead of only on the phone.
+  const [long, setLong] = useState<string | null>(null);
+  const parentId = !draft.country ? undefined : !draft.state ? draft.country.id : draft.state.id;
+  const serverQuery = long !== null && long === parentId && typed.length >= 2 ? typed : '';
+  const empty = Promise.resolve({ items: [] as Place[], pagination: { total: 0 } });
+  const states = useLoad(signal => draft.country && !draft.state ? places.states(origin, draft.country.id, serverQuery, signal) : empty, [draft.country?.id, origin, !draft.state && serverQuery]);
+  const cities = useLoad(signal => draft.state ? places.cities(origin, draft.state.id, serverQuery, signal) : empty, [draft.state?.id, origin, draft.state && serverQuery]);
   const match = (place: Place) => place.name.toLowerCase().includes(search.trim().toLowerCase());
+  // Remembered during render (not in an effect): once a list is known to be longer than one page, search it on the server.
+  const shown = (draft.state ? cities : states).data;
+  if (parentId && long !== parentId && shown && shown.pagination.total > shown.items.length) setLong(parentId);
 
   // India is preselected when it is the only country on offer.
   useEffect(() => {
     const items = countries.data?.items;
-    if (!draft.country && items?.length === 1) update({ country: items[0] });
+    if (!draft.country && items?.length === 1) update({ country: items[0], source: countries.data!.source });
   }, [countries.data, draft.country, update]);
 
   const [byName, setByName] = useState(false);
@@ -176,24 +198,26 @@ function LocationStep({ draft, update }: StepProps) {
   if (byName) return <NameSearch draft={draft} update={update} onCancel={() => setByName(false)} />;
   const source = level === 'country' ? countries : level === 'state' ? states : cities;
   const items = (source.data?.items ?? []).filter(match);
+  const more = source.data && 'pagination' in source.data && source.data.pagination.total > source.data.items.length;
   return <View style={j.gap}>
     <Text accessibilityRole="header" style={s.section}>Where is your society?</Text>
     <Text style={s.body}>Choose the city to see societies on MyEgate that accept new residents.</Text>
-    {draft.country && <Picked label="Country" value={draft.country.name} onChange={() => { setSearch(''); update({ country: undefined, state: undefined, city: undefined, society: undefined, block: undefined, flat: undefined }); }} />}
+    {draft.country && <Picked label="Country" value={draft.country.name} onChange={() => { setSearch(''); update({ country: undefined, source: undefined, state: undefined, city: undefined, society: undefined, block: undefined, flat: undefined }); }} />}
     {draft.state && <Picked label="State" value={draft.state.name} onChange={() => { setSearch(''); update({ state: undefined, city: undefined, society: undefined, block: undefined, flat: undefined }); }} />}
     <Field label={'Search ' + level} placeholder={level === 'country' ? 'e.g. India' : level === 'state' ? 'e.g. Gujarat' : 'e.g. Ahmedabad'} value={search} onChangeText={setSearch}
       autoCorrect={false} prefix={<View style={j.prefix}><Icon name="search" size={18} tint={color.muted} /></View>} />
     {source.busy && !source.data ? <Loading label={'Loading ' + level + ' list…'} /> : <>
       <Problem text={source.error} onRetry={source.reload} />
       {!source.error && (items.length ? <Choices items={items} icon={level === 'city' ? 'business-outline' : 'location-outline'} title={place => place.name}
-        subtitle={place => places(place.societyCount)} selected={level === 'city' ? draft.city?.id : undefined}
+        subtitle={place => societyCount(place.societyCount)} selected={level === 'city' ? draft.city?.id : undefined}
         onPick={place => {
           setSearch('');
-          if (level === 'country') update({ country: place });
+          if (level === 'country') update({ country: place, source: countries.data?.source ?? 'legacy' });
           else if (level === 'state') update({ state: place });
           else update({ city: place, society: draft.city?.id === place.id ? draft.society : undefined, step: 1 });
         }} />
         : <Empty icon="map-outline" title="Nothing found" text={search ? 'Try a different spelling.' : 'No societies are listed by location here yet.'} />)}
+      {more && !serverQuery ? <Text style={s.small}>Showing the first {source.data!.items.length}. Type a name to search all of them.</Text> : null}
     </>}
     <Pressable accessibilityRole="button" onPress={() => setByName(true)} style={j.picked}>
       <Icon name="search-outline" size={20} />
@@ -230,7 +254,9 @@ function SocietyStep({ draft, update }: StepProps) {
   const [query, setQuery] = useState('');
   useEffect(() => { const timer = setTimeout(() => setQuery(search), 350); return () => clearTimeout(timer); }, [search]);
   const place = draft.country && draft.state && draft.city ? { countryId: draft.country.id, stateId: draft.state.id, cityId: draft.city.id } : null;
-  const result = useLoad(signal => place ? onboarding.societies(place, query, signal) : Promise.resolve({ items: [] as SocietyOption[], notListedMessage: '' }), [place?.cityId, query], true);
+  const master = draft.source === 'master';
+  const result = useLoad<{ items: (SocietyOption | MasterSociety)[]; notListedMessage: string }>(signal => !place ? Promise.resolve({ items: [], notListedMessage: '' })
+    : master ? places.societies(place, query, signal) : onboarding.societies(place, query, signal), [place?.cityId, query, master], true);
   if (!place) return <Empty icon="location-outline" title="Choose a city first" text="Go back and pick your city." />;
   return <View style={j.gap}>
     <Text accessibilityRole="header" style={s.section}>Find your society</Text>
@@ -241,12 +267,13 @@ function SocietyStep({ draft, update }: StepProps) {
       <Problem text={result.error} onRetry={result.reload} />
       {result.data?.items.length ? <View style={j.list}>{result.data.items.map(item => <Pressable key={item.id} accessibilityRole="button"
         accessibilityState={{ selected: draft.society?.id === item.id }} onPress={() => update({
-          society: { id: item.id, name: item.name, address: item.address, city: item.city, state: item.state },
+          society: { id: item.id, name: item.name, address: item.address, city: item.city, state: item.state, postalCode: item.postalCode ?? null,
+            postalArea: 'postalArea' in item ? item.postalArea : null, locality: 'locality' in item ? item.locality : null },
           block: draft.society?.id === item.id ? draft.block : undefined, flat: draft.society?.id === item.id ? draft.flat : undefined, step: 2 })}
         style={[j.society, draft.society?.id === item.id && s.selected]}>
         <Glyph name="business" size={44} />
         <View style={s.grow}><Text style={s.label}>{item.name}</Text>
-          <Text style={s.small}>{[item.address, item.city, item.postalCode].filter(Boolean).join(', ')}</Text></View>
+          <Text style={s.small}>{[item.address, 'locality' in item ? item.locality : null, item.city, item.postalCode].filter(Boolean).join(', ')}</Text></View>
         <Icon name={draft.society?.id === item.id ? 'checkmark-circle' : 'chevron-forward'} size={18} tint={draft.society?.id === item.id ? color.primary : '#7a809a'} />
       </Pressable>)}</View> : !result.error && <Empty icon="search-outline" title="No society found" text={search ? 'Try another name or check the spelling.' : 'No societies here accept registrations yet.'} />}
       {result.data?.notListedMessage ? <View style={j.note}><Icon name="information-circle-outline" size={18} tint={color.info} />
@@ -299,13 +326,15 @@ function ReviewStep({ draft, update }: StepProps) {
   const reducedMotion = useReducedMotion();
   const types = [['OWNER', 'Owner', 'key-outline', 'I own this flat'], ['TENANT', 'Tenant', 'document-text-outline', 'I rent this flat']] as const;
   if (!draft.society || !draft.block || !draft.flat) return <Empty icon="alert-circle-outline" title="Something is missing" text="Go back and choose your society, block and flat." />;
+  const society = draft.society;
   return <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(220)} style={j.gap}>
     <Text accessibilityRole="header" style={s.section}>Review and send</Text>
     <View style={s.card}>
-      <Summary label="Society" value={draft.society.name} detail={[draft.society.address, draft.society.city].filter(Boolean).join(', ')} onChange={() => update({ step: draft.city ? 1 : 0 })} />
+      <Summary label="Society" value={society.name} detail={[society.address, society.locality, society.city].filter(Boolean).join(', ')} onChange={() => update({ step: draft.city ? 1 : 0 })} />
       <Summary label="Block" value={draft.block.name} onChange={() => update({ step: 2 })} />
       <Summary label="Flat" value={draft.flat.number + (draft.flat.floorNumber ? ' · Floor ' + draft.flat.floorNumber : '')} onChange={() => update({ step: 3 })} />
     </View>
+    <PostalCheck draft={draft} update={update} />
     <Text style={s.label}>You live here as</Text>
     <View style={j.types}>{types.map(([value, label, icon, hint]) => {
       const selected = draft.residentType === value;
@@ -318,6 +347,38 @@ function ReviewStep({ draft, update }: StepProps) {
     <View style={j.note}><Icon name="shield-checkmark-outline" size={18} tint={color.info} />
       <Text style={[s.small, s.grow]}>Your society office checks every request against its records and confirms whether you are an owner or a tenant. You get access only after approval.</Text></View>
   </Animated.View>;
+}
+
+/** Shows the society's postal code from its record and asks the resident to confirm it is the right society. */
+function PostalCheck({ draft, update }: StepProps) {
+  const society = draft.society!;
+  const missing = society.postalCode === undefined;
+  const lookup = useLoad(signal => missing ? places.postalDetails(society, signal) : Promise.resolve(null), [society.id, missing]);
+  useEffect(() => {
+    if (missing && !lookup.busy && !lookup.error) {
+      update({ society: { ...society, postalCode: lookup.data?.postalCode ?? null, postalArea: lookup.data?.postalArea ?? null,
+        locality: society.locality ?? lookup.data?.locality ?? null } });
+    }
+  }, [missing, lookup.busy, lookup.error, lookup.data, society, update]);
+  if (missing) return lookup.error ? <Problem text={lookup.error} onRetry={lookup.reload} /> : <Loading label="Checking the society's postal code…" />;
+  if (!society.postalCode) {
+    return <View style={j.note}><Icon name="information-circle-outline" size={18} tint={color.info} />
+      <Text style={[s.small, s.grow]}>This society has no postal code on record. Your society office confirms the address when it reviews your request.</Text></View>;
+  }
+  const confirmed = Boolean(draft.postalConfirmed);
+  return <View style={[s.card, j.gap]}>
+    <Text style={s.small}>Society postal code</Text>
+    <Text accessibilityLabel={'Postal code ' + society.postalCode.split('').join(' ')} style={j.postal}>{society.postalCode}</Text>
+    {society.postalArea || society.locality ? <Text style={s.small}>{[society.postalArea, society.locality].filter(Boolean).filter((value, index, list) => list.indexOf(value) === index).join(' · ')}</Text> : null}
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: confirmed }} onPress={() => update({ postalConfirmed: !confirmed })}
+      style={[j.confirm, confirmed && j.confirmOn]}>
+      <Icon name={confirmed ? 'checkbox' : 'square-outline'} size={22} tint={confirmed ? color.primary : color.muted} />
+      <Text style={[s.label, s.grow]}>{"This is my society's postal code"}</Text>
+    </Pressable>
+    <Pressable accessibilityRole="button" onPress={() => update({ step: draft.city ? 1 : 0, society: undefined, block: undefined, flat: undefined })} hitSlop={8}>
+      <Text style={s.link}>Not right? Choose a different society</Text>
+    </Pressable>
+  </View>;
 }
 
 function Summary({ label, value, detail, onChange }: { label: string; value: string; detail?: string; onChange?: () => void }) {
@@ -473,6 +534,9 @@ const j = StyleSheet.create({
   picked: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: color.tint },
   prefix: { paddingLeft: 12 },
   society: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line },
+  postal: { fontSize: 28, fontWeight: '800', letterSpacing: 3, color: color.ink, fontVariant: ['tabular-nums'] },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: color.line },
+  confirmOn: { borderColor: color.primary, backgroundColor: '#edf4ff' },
   note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 14, backgroundColor: '#edf4ff', borderWidth: 1, borderColor: '#d4e3ff' },
   flats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   flat: { minWidth: 72, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', backgroundColor: color.paper, borderWidth: 1, borderColor: color.line },

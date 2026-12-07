@@ -59,4 +59,17 @@ export const visitorSearchQuery = z.strictObject({ ...page, q: text(60, 2), stat
 export const checkedOutQuery = z.strictObject({ ...page, ...dateRange });
 export const overstayQuery = z.strictObject({ ...page, minutes: z.coerce.number().int().min(15).max(24 * 60).optional() });
 export const approvalListQuery = z.strictObject({ ...page, ...dateRange, category: categoryCsv.optional() });
+
+// Visitor management: QR validation, check-in, walk-ins and check-out. `gateId` may only confirm the guard's own gate.
+const verificationNote = multiline(300).optional();
+export const qrValidateBody = z.strictObject({ qrToken: z.string().trim().min(16).max(512).optional(), entryCode: z.string().trim().min(10).max(14).optional(),
+  intent: z.enum(['CHECK_IN', 'CHECK_OUT']).default('CHECK_IN') })
+  .refine(value => Boolean(value.qrToken) !== Boolean(value.entryCode), 'Send qrToken or entryCode');
+export const invitationCheckInBody = z.strictObject({ invitationId: objectId, gateId: objectId, verificationNote,
+  visitorCount: z.number().int().min(1).max(50).optional(), vehicleNumber: vehicleNumber.optional() });
+const { requestApproval: _derived, ...manual } = base;
+export const manualCheckInBody = z.strictObject({ ...manual, mobileNumber, category: categoryInput, gateId: objectId.optional(), verificationNote,
+  deliveryCategory: looseEnum(DELIVERY_CATEGORIES).optional(), serviceType: looseEnum(SERVICE_TYPES).optional() }).transform(withKey);
+export const checkOutBody = z.strictObject({ gateId: objectId.optional(), verificationNote }).default({});
+export const insideQuery = z.strictObject({ ...page, category: categoryCsv.optional(), search: text(60).optional() });
 export const escalateBody = z.strictObject({ reason: text(200).optional() }).default({});

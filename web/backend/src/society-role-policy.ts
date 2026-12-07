@@ -1,7 +1,7 @@
 import { model, Schema, Types } from 'mongoose';
 import { HttpError } from '../../../backend/src/http';
 import { Society } from '../../../backend/src/resident/models';
-import { permissions, rolePermissions, societyRoles, type Permission, type SocietyRole } from './role-catalog';
+import { grantablePermissions, permissions, roleCeiling, rolePermissions, societyRoles, type Permission, type SocietyRole } from './role-catalog';
 import { portalRoleTemplates } from './role-registry';
 
 export type RoleProfile = { id: string; name: string; description: string; base: SocietyRole; isCustom: boolean; active: boolean; permissions: Permission[] };
@@ -85,14 +85,16 @@ export async function rolePolicies(societyIds: Types.ObjectId[]) {
   return new Map(societyIds.map(id => [String(id), snapshot(defaults.get(String(id)) ?? [], latest.get(String(id)))]));
 }
 export function effectiveRolePermissions(policy: RolePolicy | undefined, base: SocietyRole, userId: string) {
-  const ceiling = rolePermissions[base];
-  if (!policy) return ceiling;
-  const builtIn = policy.roles.find(role => role.id === base)?.permissions ?? ceiling;
+  const ceiling = roleCeiling(base);
+  if (!policy) return rolePermissions[base];
+  const builtIn = policy.roles.find(role => role.id === base)?.permissions ?? rolePermissions[base];
   const assignment = policy.assignments[userId];
   if (!assignment || base === 'SOCIETY_ADMIN') return ceiling.filter(permission => builtIn.includes(permission));
   const custom = assignedCustomRole(policy, base, userId);
   const delegated = custom?.permissions ?? ['dashboard:read'];
-  return ceiling.filter(permission => builtIn.includes(permission) && delegated.includes(permission));
+  // A grantable permission may be held by one custom role without giving it to everybody on the base role.
+  const grantable = grantablePermissions[base] ?? [];
+  return ceiling.filter(permission => (builtIn.includes(permission) || grantable.includes(permission)) && delegated.includes(permission));
 }
 export function assignedCustomRole(policy: RolePolicy | undefined, base: SocietyRole, userId: string) {
   if (base === 'SOCIETY_ADMIN') return undefined;

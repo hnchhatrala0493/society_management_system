@@ -184,7 +184,7 @@ describe('Society, gates and directory', () => {
     expect((await api().get(V1 + '/gates/current').set(auth)).body.data).toMatchObject({ name: 'Main Gate', operations: ['register', 'check-in', 'check-out'] });
     expect((await api().get(V1 + '/society/settings').set(auth)).body.data.visitorPolicy).toMatchObject({ approvalRequired: true, autoApproveOnTimeout: false });
     const categories = (await api().get(V1 + '/society/visitor-categories').set(auth)).body.data.items as { code: string; requiredFields: string[] }[];
-    expect(categories.map(item => item.code)).toEqual(['GUEST', 'DELIVERY', 'CAB', 'SERVICE_PROVIDER', 'DAILY_HELP', 'CONTRACTOR', 'STAFF', 'EVENT_GUEST', 'OTHER']);
+    expect(categories.map(item => item.code)).toEqual(['GUEST', 'DELIVERY', 'CAB', 'SERVICE_PROVIDER', 'DAILY_HELP', 'CONTRACTOR', 'STAFF', 'EVENT_GUEST', 'FAMILY', 'FRIEND', 'MAINTENANCE', 'OTHER']);
     expect(categories.find(item => item.code === 'CAB')?.requiredFields).toContain('vehicleNumber');
     const permissions = (await api().get(V1 + '/profile/permissions').set(auth)).body.data;
     expect(permissions.denied).toContain('visitors:approve');

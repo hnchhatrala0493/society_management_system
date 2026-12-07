@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button';
 import { roleLabel } from '../format';
 import { Documents } from './Documents';
 import { Fields } from './Forms';
+import { AddressFields } from './LocationFields';
 import * as fields from './fields';
 import { pathFor, refreshSetup } from './support';
 import type { BlockPlan, Committee, Contact, Detail, Draft, Values } from './types';
@@ -20,7 +21,7 @@ const list = (value: string) => [...new Set(value.split(',').map(item => item.tr
 function Review({ value }: { value: unknown }): ReactNode {
   if (Array.isArray(value)) return value.length ? <ul className="setup-review-list">{value.map((child, index) => <li key={index}><Review value={child} /></li>)}</ul> : 'None';
   if (value && typeof value === 'object') {
-    const entries = Object.entries(value).filter(([, item]) => item !== undefined);
+    const entries = Object.entries(value).filter(([key, item]) => item !== undefined && !/^(country|state|city|postalCode)Id$/.test(key));
     return entries.length ? <dl className="setup-review">{entries.map(([key, child]) =>
       <div key={key}><dt>{key.replace(/([A-Z])/g, ' $1')}</dt><dd><Review value={child} /></dd></div>)}</dl> : 'Not provided';
   }
@@ -92,7 +93,7 @@ export function Wizard({ initial, platformAdmin }: { initial?: Detail; platformA
       <h2>{currentTitle}</h2>
       {error && <p className="status-error" role="alert">{error}</p>}
       {step === 0 && <Fields fields={fields.basic} value={draft.basic ?? {}} change={value => section('basic', value)} />}
-      {step === 1 && <Fields fields={fields.address} value={draft.address ?? {}} change={value => section('address', value)} />}
+      {step === 1 && <AddressFields value={draft.address ?? {}} change={value => section('address', value)} />}
       {step === 2 && <>
         <Fields fields={fields.infra} value={Object.fromEntries(Object.entries(draft.infrastructure ?? {}).filter(([key]) => key !== 'blocks')) as Values}
           change={value => section('infrastructure', { ...value, blocks })} />

@@ -11,9 +11,9 @@ import type { Page, Values } from './types';
 
 const name: Field = { key: 'name', label: 'Name', required: true };
 export const resources = {
-  blocks: { title: 'Blocks & Wings', fields: [{ key: 'blockCode', label: 'Block code', required: true }, { key: 'blockName', label: 'Block name', required: true }, { key: 'totalFloors', label: 'Total floors', type: 'number', required: true }] },
+  blocks: { title: 'Blocks & Wings', fields: [{ key: 'blockCode', label: 'Block code', required: true }, { key: 'blockName', label: 'Block name', required: true }, { key: 'totalFloors', label: 'Total floors (optional)', type: 'number' }] },
   floors: { title: 'Floors', fields: [{ key: 'floorNumber', label: 'Floor number', type: 'number', required: true }, { key: 'label', label: 'Floor label' }] },
-  flats: { title: 'Flats', fields: [{ key: 'flatNumber', label: 'Flat number', required: true }, { key: 'flatType', label: 'Flat type' }] },
+  flats: { title: 'Flats', fields: [{ key: 'flatNumber', label: 'Flat number', required: true }, { key: 'flatType', label: 'Flat type' }, { key: 'status', label: 'Flat status', options: ['ACTIVE', 'INACTIVE'] }] },
   gates: { title: 'Gates', fields: [name, { key: 'direction', label: 'Direction', options: ['ENTRY', 'EXIT', 'BOTH'], required: true }] },
   parking: { title: 'Parking Configuration', fields: [name, { key: 'visitor', label: 'Visitor parking', type: 'boolean' }] },
   amenities: { title: 'Society Amenities', fields: [name] },
@@ -21,7 +21,7 @@ export const resources = {
 } satisfies Record<string, { title: string; fields: Field[] }>;
 export type Resource = keyof typeof resources;
 type Row = { _id: string; [key: string]: unknown };
-const recordTitle = (item: Row) => String(item.blockName ?? item.name ?? item.flatNumber ?? item.label ?? item.floorNumber ?? item._id);
+const recordTitle = (item: Row) => String(item.name ?? item.flatNumber ?? item.blockName ?? item.label ?? item.floorNumber ?? item._id);
 
 export function Records({ id, resource, readOnly }: { id: string; resource: Resource; readOnly: boolean }) {
   const [page, setPage] = useState(1);
@@ -61,6 +61,16 @@ export function Records({ id, resource, readOnly }: { id: string; resource: Reso
     } catch (error) { toast.error(errorMessage(error)); }
     finally { setBusy(false); }
   }
+  async function reactivate(item: Row) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await request(path + resource + '/' + item._id, { method: 'PATCH', data: { status: 'ACTIVE' } });
+      await refreshSetup();
+      toast.success('Record activated.');
+    } catch (error) { toast.error(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
   const selectedFloors = floors.data?.items.filter(floor => String(floor.blockId) === form.blockId && floor.status !== 'INACTIVE') ?? [];
   return <section className="panel setup-section"><h2>{resources[resource].title}</h2>
     {!readOnly && <form onSubmit={save} className="setup-section">
@@ -78,9 +88,12 @@ export function Records({ id, resource, readOnly }: { id: string; resource: Reso
     </form>}
     {itemQuery.isPending ? <p role="status">Loading records…</p> : itemQuery.isError ? <p role="alert">{errorMessage(itemQuery.error)}</p>
       : itemQuery.data.items.length ? <ul className="setup-records">{itemQuery.data.items.map(item => <li key={item._id}>
-        <span><strong>{recordTitle(item)}</strong><small>{resources[resource].fields.filter(field => item[field.key] !== undefined)
-          .map(field => field.label + ' · ' + String(item[field.key])).join(' / ')}</small></span>
+        <span><strong>{recordTitle(item)}</strong><small>{resources[resource].fields.filter(field => item[field.key] !== undefined && field.key !== 'status' && !(field.key === 'totalFloors' && item[field.key] === 0))
+          .map(field => field.label.replace(' (optional)', '') + ' · ' + String(item[field.key]))
+          .concat(resource === 'flats' ? [String(item.blockName ?? ''), 'Owners · ' + String(item.owners ?? 0), 'Tenants · ' + String(item.tenants ?? 0)] : []).filter(Boolean).join(' / ')}</small></span>
         {item.status === 'INACTIVE' && <small>Inactive</small>}
+        {!readOnly && item.status === 'INACTIVE' && (resource === 'blocks' || resource === 'flats') &&
+          <Button variant="outline" disabled={busy} onClick={() => void reactivate(item)}>Activate</Button>}
         {!readOnly && item.status !== 'INACTIVE' && <><Button variant="outline" onClick={() => {
           setEditing(item._id);
           setForm(Object.fromEntries(resources[resource].fields.filter(field => !locked.includes(field.key)).map(field => [field.key, item[field.key]])) as Values);

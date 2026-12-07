@@ -5,8 +5,8 @@ import type { ResidentDashboard } from '../../types/dashboard.types';
 import { getTimeBasedGreeting } from '../../utils/getTimeBasedGreeting';
 
 const types = { OWNER: 'Owner', TENANT: 'Tenant', FAMILY_MEMBER: 'Family Member' };
-export function DashboardHeader({ data, loading, onNotifications, onProfile }: {
-  data?: ResidentDashboard; loading: boolean; onNotifications: () => void; onProfile: () => void;
+export function DashboardHeader({ data, loading, onNotifications, onProfile, onSociety }: {
+  data?: ResidentDashboard; loading: boolean; onNotifications: () => void; onProfile: () => void; onSociety: () => void;
 }) {
   const zone = data?.society.timezone;
   const [now, setNow] = useState(() => new Date());
@@ -35,6 +35,9 @@ export function DashboardHeader({ data, loading, onNotifications, onProfile }: {
     </View> : <View style={styles.copy}>
       <View style={styles.greeting}><Text style={styles.secondary}>{greeting.text}</Text><Icon name={greeting.icon} size={16} tint={color.muted} /></View>
       {data && <>
+        <Pressable accessibilityRole="button" accessibilityLabel={data.society.name + ', switch society'} onPress={onSociety} hitSlop={6} style={styles.society}>
+          <Icon name="business-outline" size={15} /><Text numberOfLines={1} style={styles.societyName}>{data.society.name}</Text><Icon name="chevron-down" size={15} />
+        </Pressable>
         <Text numberOfLines={2} accessibilityRole="header" style={styles.name}>{data.resident.fullName}</Text>
         <Text style={styles.flat}>Flat {data.flat.formattedNumber}<Text style={styles.type}> • {types[data.resident.type]}</Text></Text>
       </>}
@@ -56,6 +59,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   copy: { flex: 1, minWidth: 0, gap: 4 },
   greeting: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  society: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 6, minHeight: 34, paddingHorizontal: 11, borderRadius: 17, backgroundColor: color.tint },
+  societyName: { flexShrink: 1, color: color.primary, fontSize: 13, fontWeight: '700' },
   secondary: { color: color.muted, fontSize: 15, fontWeight: '500' },
   name: { color: '#081538', fontSize: 23, fontWeight: '700', flexShrink: 1 },
   flat: { color: '#0052E0', fontSize: 14, fontWeight: '500' },

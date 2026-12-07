@@ -3997,6 +3997,3275 @@
           "raw": "{\n  \"message\": \"Please share your lease start date and the owner's name.\"\n}"
         }
       }
+    },
+    {
+      "name": "GET /super-admin/locations/summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "summary"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/countries",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/countries?q=&status=all&page=1&limit=25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "countries"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "all"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "25"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/locations/countries",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/countries",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "countries"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"iso2\": \"IN\",\n  \"iso3\": \"IND\",\n  \"name\": \"India\",\n  \"numericCode\": \"356\",\n  \"phoneCode\": \"+91\",\n  \"currencyCode\": \"INR\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"postalCodeFormat\": \"######\",\n  \"postalCodeRegex\": \"^(d{6})$\",\n  \"hasPostalCodes\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/locations/countries/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/countries/{{locationRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "countries",
+            "{{locationRecordId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isActive\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/countries/export",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/countries/export?q=&status=all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "countries",
+            "export"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "all"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/states",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/states?countryId={{countryId}}&q=&status=all&page=1&limit=25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "states"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            },
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "all"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "25"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/locations/states",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/states",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "states"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"countryId\": \"{{countryId}}\",\n  \"name\": \"Gujarat\",\n  \"stateCode\": \"09\",\n  \"isoCode\": \"IN-GJ\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/locations/states/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/states/{{locationRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "states",
+            "{{locationRecordId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isActive\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/states/export",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/states/export?countryId={{countryId}}&q=&status=all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "states",
+            "export"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            },
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "all"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/cities",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/cities?countryId={{countryId}}&stateId={{stateId}}&q=&status=all&page=1&limit=25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "cities"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            },
+            {
+              "key": "stateId",
+              "value": "{{stateId}}"
+            },
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "all"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "25"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/locations/cities",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/cities",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "cities"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stateId\": \"{{stateId}}\",\n  \"name\": \"Ahmedabad\",\n  \"latitude\": 23.0258,\n  \"longitude\": 72.5873\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/locations/cities/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/cities/{{locationRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "cities",
+            "{{locationRecordId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isActive\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/cities/export",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/cities/export?countryId={{countryId}}&stateId={{stateId}}&q=&status=all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "cities",
+            "export"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            },
+            {
+              "key": "stateId",
+              "value": "{{stateId}}"
+            },
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "all"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/postal-codes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/postal-codes?countryId={{countryId}}&stateId={{stateId}}&cityId={{cityId}}&q=&status=all&page=1&limit=25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "postal-codes"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            },
+            {
+              "key": "stateId",
+              "value": "{{stateId}}"
+            },
+            {
+              "key": "cityId",
+              "value": "{{cityId}}"
+            },
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "all"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "25"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/locations/postal-codes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/postal-codes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "postal-codes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"countryId\": \"{{countryId}}\",\n  \"stateId\": \"{{stateId}}\",\n  \"cityId\": \"{{cityId}}\",\n  \"postalCode\": \"380009\",\n  \"areaName\": \"Navrangpura\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/locations/postal-codes/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/postal-codes/{{locationRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "postal-codes",
+            "{{locationRecordId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isActive\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/postal-codes/export",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/postal-codes/export?countryId={{countryId}}&stateId={{stateId}}&cityId={{cityId}}&q=&status=all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "postal-codes",
+            "export"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            },
+            {
+              "key": "stateId",
+              "value": "{{stateId}}"
+            },
+            {
+              "key": "cityId",
+              "value": "{{cityId}}"
+            },
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "all"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/imports",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/imports?kind=&page=1&limit=25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "imports"
+          ],
+          "query": [
+            {
+              "key": "kind",
+              "value": ""
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "25"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/imports/:id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/imports/{{locationImportId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "imports",
+            "{{locationImportId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/locations/imports",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/imports",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "imports"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kind\": \"states\",\n  \"csv\": \"country,name,stateCode\\nIN,Gujarat,09\",\n  \"dryRun\": true,\n  \"fileName\": \"states.csv\",\n  \"sourceName\": \"GeoNames\",\n  \"sourceVersion\": \"2026-12-06\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/locations/societies",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/societies?q=&linked=false&page=1&limit=25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "societies"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "linked",
+              "value": "false"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "25"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/locations/societies/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/locations/societies/{{setupSocietyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "locations",
+            "societies",
+            "{{setupSocietyId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"countryId\": \"{{countryId}}\",\n  \"stateId\": \"{{stateId}}\",\n  \"cityId\": \"{{cityId}}\",\n  \"postalCodeId\": \"{{postalCodeId}}\",\n  \"locality\": \"Navrangpura\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /service-categories",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/service-categories",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "service-categories"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/society-services",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-services?status=active&search=plumb&page=1&limit=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-services"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "active"
+            },
+            {
+              "key": "search",
+              "value": "plumb"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/society-services",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-services",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-services"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{serviceCategoryId}}\",\n  \"providerName\": \"Fictional Ramesh Plumbing\",\n  \"serviceName\": \"Tap, pipe and leak repair\",\n  \"primaryContact\": \"+91 98765 43210\",\n  \"alternateContact\": \"+91 22 2345 6789\",\n  \"description\": \"Visiting charge applies\",\n  \"availableTiming\": \"Mon–Sat, 9 AM – 6 PM\",\n  \"address\": \"Shop 4, Market Road\",\n  \"coverage\": \"SELECTED_BLOCKS\",\n  \"blockIds\": [\n    \"{{blockId}}\"\n  ],\n  \"isActive\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/society-services/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-services/{{societyServiceId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-services",
+            "{{societyServiceId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-services/{id}",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-services/{{societyServiceId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-services",
+            "{{societyServiceId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{serviceCategoryId}}\",\n  \"providerName\": \"Fictional Ramesh Plumbing\",\n  \"serviceName\": \"Tap, pipe and leak repair\",\n  \"primaryContact\": \"+91 98765 43210\",\n  \"alternateContact\": \"+91 22 2345 6789\",\n  \"description\": \"Visiting charge applies\",\n  \"availableTiming\": \"Mon–Sat, 9 AM – 6 PM\",\n  \"address\": \"Shop 4, Market Road\",\n  \"coverage\": \"SELECTED_BLOCKS\",\n  \"blockIds\": [\n    \"{{blockId}}\"\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/society-services/{id}/status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-services/{{societyServiceId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-services",
+            "{{societyServiceId}}",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isActive\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "DELETE /admin/society-services/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-services/{{societyServiceId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-services",
+            "{{societyServiceId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /locations/countries",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/locations/countries?q=&page=1&limit=100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "countries"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /locations/states",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/locations/states?countryId={{countryId}}&page=1&limit=100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "states"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /locations/cities",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/locations/cities?stateId={{stateId}}&page=1&limit=100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "cities"
+          ],
+          "query": [
+            {
+              "key": "stateId",
+              "value": "{{stateId}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /locations/postal-codes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/locations/postal-codes?cityId={{cityId}}&page=1&limit=100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "postal-codes"
+          ],
+          "query": [
+            {
+              "key": "cityId",
+              "value": "{{cityId}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /locations/postal-codes/search",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/locations/postal-codes/search?code=380009&countryId={{countryId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "locations",
+            "postal-codes",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "code",
+              "value": "380009"
+            },
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /master/countries",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/master/countries?q=&page=1&limit=100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "master",
+            "countries"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": ""
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /master/states",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/master/states?countryId={{countryId}}&page=1&limit=100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "master",
+            "states"
+          ],
+          "query": [
+            {
+              "key": "countryId",
+              "value": "{{countryId}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /master/cities",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/master/cities?stateId={{stateId}}&page=1&limit=100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "master",
+            "cities"
+          ],
+          "query": [
+            {
+              "key": "stateId",
+              "value": "{{stateId}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/visitors/report",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/visitors/report?from=2026-12-01&to=2026-12-07&status=INSIDE&entryType=WALK_IN&search=ravi&page=1&limit=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "visitors",
+            "report"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "2026-12-01"
+            },
+            {
+              "key": "to",
+              "value": "2026-12-07"
+            },
+            {
+              "key": "status",
+              "value": "INSIDE"
+            },
+            {
+              "key": "entryType",
+              "value": "WALK_IN"
+            },
+            {
+              "key": "search",
+              "value": "ravi"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/visitors/report/export",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/visitors/report/export?from=2026-12-01&to=2026-12-07",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "visitors",
+            "report",
+            "export"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "2026-12-01"
+            },
+            {
+              "key": "to",
+              "value": "2026-12-07"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/notices",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/notices/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/notices/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Updated title\",\n  \"isPinned\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/notices/{id}/publish",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}/publish",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}",
+            "publish"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/notices/{id}/unpublish",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}/unpublish",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}",
+            "unpublish"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/notices/{id}/archive",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}/archive",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}",
+            "archive"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/notices/{id}/read-stats",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}/read-stats",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}",
+            "read-stats"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/notices/{id}/attachments",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}/attachments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}",
+            "attachments"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"plan.pdf\",\n  \"content\": \"JVBERi0xLjQ=\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/notices/{id}/attachments/{recordId}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}/attachments/{{setupRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}",
+            "attachments",
+            "{{setupRecordId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /admin/notices/{id}/attachments/{recordId}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/notices/{{noticeId}}/attachments/{{setupRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "notices",
+            "{{noticeId}}",
+            "attachments",
+            "{{setupRecordId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/vehicles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicles"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/vehicles/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicles",
+            "{{vehicleId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/vehicles/{id}/photo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicles",
+            "{{vehicleId}}",
+            "photo"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/vehicles/{id}/approve",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}/approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicles",
+            "{{vehicleId}}",
+            "approve"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/vehicles/{id}/reject",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicles",
+            "{{vehicleId}}",
+            "reject"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Registration certificate missing\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/vehicles/{id}/block",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}/block",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicles",
+            "{{vehicleId}}",
+            "block"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Unpaid dues\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/vehicles/{id}/unblock",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}/unblock",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicles",
+            "{{vehicleId}}",
+            "unblock"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/vehicles/{id}/tags",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}/tags",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicles",
+            "{{vehicleId}}",
+            "tags"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"RFID\",\n  \"code\": \"E200-1234\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/vehicle-tags/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/vehicle-tags/{{vehicleTagId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "vehicle-tags",
+            "{{vehicleTagId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"INACTIVE\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/slots",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/slots",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "slots"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/slots",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/slots",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "slots"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"P-01\",\n  \"location\": \"Basement 1\",\n  \"category\": \"FOUR_WHEELER\",\n  \"capacity\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/parking/slots/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/slots/{{parkingSlotId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "slots",
+            "{{parkingSlotId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"remarks\": \"Near the lift\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/slots/{id}/assign",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/slots/{{parkingSlotId}}/assign",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "slots",
+            "{{parkingSlotId}}",
+            "assign"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicleId\": \"{{vehicleId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/slots/{id}/release",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/slots/{{parkingSlotId}}/release",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "slots",
+            "{{parkingSlotId}}",
+            "release"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Vehicle sold\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/report",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "report"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/policy",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/policy",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "policy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/parking/policy",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/policy",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "policy"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"maxFourWheelersPerFlat\": 2,\n  \"evChargingEnabled\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/assignees",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/assignees",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "assignees"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/violations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/violations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "violations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/violations",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/violations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "violations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vehicleNumber\": \"GJ01AB1234\",\n  \"location\": \"Main gate\",\n  \"description\": \"Parked in a no parking zone\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/violations/{id}/photo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/violations/{{parkingViolationId}}/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "violations",
+            "{{parkingViolationId}}",
+            "photo"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/violations/{id}/assign",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/violations/{{parkingViolationId}}/assign",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "violations",
+            "{{parkingViolationId}}",
+            "assign"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assigneeId\": \"{{administratorUserId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/violations/{id}/resolve",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/violations/{{parkingViolationId}}/resolve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "violations",
+            "{{parkingViolationId}}",
+            "resolve"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resolution\": \"Vehicle moved\"\n}"
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/violations/{id}/reject",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/violations/{{parkingViolationId}}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "violations",
+            "{{parkingViolationId}}",
+            "reject"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resolution\": \"No violation found\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/ev/stations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/ev/stations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "ev",
+            "stations"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/ev/stations",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/ev/stations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "ev",
+            "stations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Charger 1\",\n  \"connectors\": 2,\n  \"ratePerKwh\": 12\n}"
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/parking/ev/stations/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/ev/stations/{{evStationId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "ev",
+            "stations",
+            "{{evStationId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"INACTIVE\"\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/ev/bookings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/ev/bookings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "ev",
+            "bookings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/parking/ev/bookings/{id}/usage",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/ev/bookings/{{evBookingId}}/usage",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "ev",
+            "bookings",
+            "{{evBookingId}}",
+            "usage"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"energyKwh\": 10.5\n}"
+        }
+      }
+    },
+    {
+      "name": "GET /admin/parking/ev/report",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/parking/ev/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "parking",
+            "ev",
+            "report"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/vehicles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/vehicles?search=GJ01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "vehicles"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "GJ01"
+            }
+          ]
+        }
+      }
     }
   ],
   "variable": [
@@ -4042,6 +7311,58 @@
     },
     {
       "key": "visitDate",
+      "value": ""
+    },
+    {
+      "key": "countryId",
+      "value": ""
+    },
+    {
+      "key": "stateId",
+      "value": ""
+    },
+    {
+      "key": "cityId",
+      "value": ""
+    },
+    {
+      "key": "postalCodeId",
+      "value": ""
+    },
+    {
+      "key": "locationRecordId",
+      "value": ""
+    },
+    {
+      "key": "locationImportId",
+      "value": ""
+    },
+    {
+      "key": "noticeId",
+      "value": ""
+    },
+    {
+      "key": "vehicleId",
+      "value": ""
+    },
+    {
+      "key": "vehicleTagId",
+      "value": ""
+    },
+    {
+      "key": "parkingSlotId",
+      "value": ""
+    },
+    {
+      "key": "parkingViolationId",
+      "value": ""
+    },
+    {
+      "key": "evStationId",
+      "value": ""
+    },
+    {
+      "key": "evBookingId",
       "value": ""
     }
   ]

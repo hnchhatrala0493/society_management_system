@@ -1,6 +1,6 @@
 import { model, Schema } from 'mongoose';
 import { SocietyRoleBaseline } from './society-role-policy';
-import { addedPermissions, customTemplates, permissionCatalog, rolePermissions, societyRoles, templateNames, type Permission, type SocietyRole } from './role-catalog';
+import { addedPermissions, customTemplates, permissionCatalog, roleCeiling, rolePermissions, societyRoles, templateNames, type Permission, type SocietyRole } from './role-catalog';
 
 const navigation = [
   ['dashboard', '/overview', 'Overview', 'LayoutDashboard', 'Workspace'],
@@ -15,6 +15,9 @@ const navigation = [
   ['security', '/guards', 'Security Guards', 'ShieldCheck'],
   ['reports', '/reports', 'Society Reports', 'ChartNoAxesColumn'],
   ['profile', '/profile', 'My profile', 'Building2', 'Account'],
+  // Added later: shown between reports (10) and profile (11) without renumbering modules already stored.
+  ['services', '/service-directory', 'Service Directory', 'BookUser', 'Society Management', 10.5],
+  ['billing', '/billing', 'Maintenance Billing', 'ReceiptIndianRupee', 'Society operations', 4.5],
 ] as const;
 
 export const PortalModule = model('PortalModule', new Schema({
@@ -33,9 +36,9 @@ const PortalRoleTemplate = model('PortalRoleTemplate', new Schema({
 }, { timestamps: true }));
 
 export async function seedRoleRegistry(dryRun = false) {
-  const modules = navigation.map(([code, route, label, icon, group], displayOrder) => {
+  const modules = navigation.map(([code, route, label, icon, group, order], index) => {
     const cells = permissionCatalog.filter(item => item.code.startsWith(code + ':'));
-    return { code, route, label, icon, group: group ?? 'Society operations', displayOrder,
+    return { code, route, label, icon, group: group ?? 'Society operations', displayOrder: order ?? index,
       name: cells[0]?.module ?? label, category: cells[0]?.category ?? 'Account',
       description: cells[0]?.description ?? 'View your portal profile.', supportedActions: cells.map(cell => cell.action),
       navigationPermission: code === 'profile' ? 'dashboard:read' : code + ':read', isActive: true };
@@ -102,5 +105,5 @@ export async function roleCatalog() {
   const codes = new Set(items.map(item => item.code));
   return { items, customTemplates: custom.map(({ name, base }) => ({ name, base })),
     delegatableBases: templates.map(item => item.base).filter(base => base !== 'SOCIETY_ADMIN'),
-    ceilings: Object.fromEntries(templates.map(({ base }) => [base, rolePermissions[base as SocietyRole].filter(code => codes.has(code))])) };
+    ceilings: Object.fromEntries(templates.map(({ base }) => [base, roleCeiling(base as SocietyRole).filter(code => codes.has(code))])) };
 }

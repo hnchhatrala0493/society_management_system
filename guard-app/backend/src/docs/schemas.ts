@@ -1,6 +1,6 @@
 /** Response `data` schemas used for the OpenAPI document. */
 import { z } from 'zod';
-import { APPROVAL_STATUS, VISIT_STATUS, VISITOR_STATUS } from '../constants';
+import { APPROVAL_STATUS, PRE_CHECKOUT_STATUS, VISIT_STATUS, VISITOR_STATUS } from '../constants';
 
 const id = z.string().regex(/^[a-f0-9]{24}$/);
 const date = z.iso.datetime();
@@ -49,6 +49,8 @@ export const visitor = z.object({
   source: z.enum(['GATE', 'PASS', 'SYNC']), status: z.enum(VISITOR_STATUS), approvalStatus: z.enum(APPROVAL_STATUS), visitStatus: z.enum(VISIT_STATUS),
   approvalRequestedAt: date.nullable(), approvalExpiresAt: date.nullable(), approvalRequestCount: z.number(), decidedAt: date.nullable(),
   entryTime: date.nullable(), exitTime: date.nullable(), cancelReason: nullableString, createdAt: date, updatedAt: date,
+  durationMinutes: z.number().nullable(), entryType: z.enum(['INVITATION', 'WALK_IN']), invitationId: id.nullable(),
+  preCheckout: z.object({ status: z.enum(PRE_CHECKOUT_STATUS), expectedDepartureAt: date.nullable(), note: nullableString, requestedAt: date.nullable(), confirmedAt: date.nullable() }),
 });
 export const approvalStatus = z.object({ visitorId: id, status: z.enum(VISITOR_STATUS), approvalStatus: z.enum(APPROVAL_STATUS), visitStatus: z.enum(VISIT_STATUS),
   requestedAt: date.nullable(), expiresAt: date.nullable(), decidedAt: date.nullable(), decidedBy: z.enum(['RESIDENT']).nullable(), requestCount: z.number(), canCheckIn: z.boolean() });
@@ -58,7 +60,7 @@ export const parcel = z.object({ id, flat, flatId: id, carrier: nullableString, 
 export const pass = z.object({ valid: z.boolean(), passId: id, invitationId: id, guestName: z.string(), guestCount: z.number(), purpose: nullableString,
   vehicleNumber: nullableString, flat: flat.nullable(), invitedBy: z.string(), validFrom: date, expiresAt: date, usesRemaining: z.number() });
 export const vehicleVisit = z.object({ id, vehicleNumber: z.string(), vehicleType: z.string(), flat: flat.nullable(), visitorId: id.nullable(), driverName: nullableString,
-  authorization: z.enum(['RESIDENT_VEHICLE', 'APPROVED_VISITOR']), approvalStatus: z.literal('APPROVED'), status: z.enum(['INSIDE', 'EXITED']), gateId: id,
+  authorization: z.enum(['RESIDENT_VEHICLE', 'APPROVED_VISITOR', 'OVERRIDE']), approvalStatus: z.enum(['APPROVED', 'OVERRIDDEN']), entryMethod: z.enum(['MANUAL', 'QR', 'RFID']), status: z.enum(['INSIDE', 'EXITED']), gateId: id,
   entryTime: date, exitTime: date.nullable() });
 export const staff = z.object({ id, name: z.string(), category: z.string(), status: z.string(), photo: nullableString, mobileNumber: nullableString,
   flats: z.array(flat), inside: z.boolean(), checkedInAt: date.nullable(), attendanceId: id.nullable() });

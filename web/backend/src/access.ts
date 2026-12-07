@@ -41,8 +41,8 @@ export async function assignedSocieties(userId: string) {
     // Module switches apply to every permission of the module, so disabling a module also removes its write actions.
     const modules = society.moduleConfig as Record<string, boolean> | undefined;
     const area = (permission: Permission) => permission.split(':')[0]!;
-    const flagNames: Record<string, string> = { maintenance: 'maintenanceEnabled', amenities: 'amenitiesEnabled', parking: 'parkingEnabled' };
-    const societyModules = new Set(['visitors', 'deliveries', 'maintenance', 'notices', 'amenities', 'parking', 'events', 'reports']);
+    const flagNames: Record<string, string> = { maintenance: 'maintenanceEnabled', amenities: 'amenitiesEnabled', parking: 'parkingEnabled', billing: 'billingEnabled' };
+    const societyModules = new Set(['visitors', 'deliveries', 'maintenance', 'notices', 'amenities', 'parking', 'events', 'reports', 'billing']);
     const platformModules = new Set([...societyModules, 'residents', 'security']);
     const flags = (permission: Permission) => flagNames[area(permission)];
     const keys = (permission: Permission) => societyModules.has(area(permission)) ? area(permission) : undefined;

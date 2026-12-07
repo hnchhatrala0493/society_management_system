@@ -1,0 +1,42 @@
+/* Service Directory (dashboard/ServiceDirectory.tsx). Builds on the panel, drawer and request styles. */
+.service-directory { display: grid; gap: 16px; }
+.service-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.service-toolbar .request-search { flex: 1 1 220px; }
+.service-toolbar .request-search input { flex: 1; min-width: 0; }
+.service-select select { min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: white; font-size: .88rem; }
+.service-toolbar .lead-pipeline { font-size: .84rem; padding: 3px; }
+.service-toolbar .lead-pipeline button[aria-pressed="true"], .service-presets button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: #f1f6ff; box-shadow: none; }
+.service-add { margin-left: auto; }
+.service-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.service-skeleton { height: 230px; border-radius: 15px; }
+.service-card { display: flex; flex-direction: column; gap: 12px; transition: box-shadow .16s ease, transform .16s ease; }
+.service-card:hover { box-shadow: 0 10px 26px #08153812; transform: translateY(-1px); }
+.service-card header { display: flex; align-items: flex-start; gap: 12px; }
+.service-card header > div { flex: 1; min-width: 0; }
+.service-card h2 { font-size: 1.04rem; overflow-wrap: anywhere; }
+.service-card header p { color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }
+.service-card.is-inactive .service-icon { background: #f1f3f5; color: #6b7280; }
+.service-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #e7f1ff, #eeeaff); color: var(--primary); }
+.service-category { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: #f1f5fb; color: #334e68; font-size: .76rem; font-weight: 650; }
+.service-description { font-size: .86rem; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.service-facts { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: .86rem; }
+.service-facts li { display: flex; gap: 9px; align-items: flex-start; }
+.service-facts li > span { min-width: 0; overflow-wrap: anywhere; }
+.service-facts svg { flex: none; margin-top: 3px; color: var(--muted); }
+.service-facts a { color: var(--primary); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.service-card footer { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); }
+.service-card footer .button { min-height: 38px; padding: 5px 12px; font-size: .84rem; }
+.service-card .service-archive { margin-left: auto; color: var(--danger); }
+.service-empty { display: grid; justify-items: center; gap: 10px; padding: 46px 20px; text-align: center; }
+.service-empty h2 { font-size: 1.1rem; }.service-empty p { max-width: 440px; color: var(--muted); font-size: .9rem; }
+.service-pages { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: .88rem; }
+.service-phone { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+.service-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.service-presets button { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: white; font-size: .76rem; }
+.service-drawer textarea { min-height: 84px; }
+.service-blocks { max-height: 210px; overflow: auto; padding: 3px; }
+.service-switch { display: flex; align-items: center; gap: 9px; font-size: .88rem; font-weight: 600; }
+.service-switch input { width: 18px; height: 18px; accent-color: var(--primary); }
+.service-drawer .link-button { color: var(--primary); text-decoration: underline; }
+@media (max-width: 640px) { .service-add { margin-left: 0; width: 100%; } .service-select, .service-select select { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .service-card { transition: none; } .service-card:hover { transform: none; } }

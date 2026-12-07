@@ -101,6 +101,7 @@ export const VisitorInvitation = model('VisitorInvitation', new Schema({
   guestName: String, guestCount: Number, purpose: String, category: String, vehicleNumber: String,
   guestMobile: String, visitorType: { type: String, enum: ['ONE_TIME', 'FREQUENT', 'PRE_APPROVED', 'SERVICE_PROVIDER'] },
   maxUses: Number, revokedAt: Date, revokedBy: { type: oid, ref: 'User' },
+  company: String, instructions: String, expectedArrivalAt: Date, expectedDepartureAt: Date, expiryNotifiedAt: Date,
 }, opts).index({ societyId: 1, flatId: 1, createdAt: -1 }).index({ societyId: 1, status: 1, validFrom: 1 }));
 
 /**
@@ -112,6 +113,8 @@ export const VisitorPass = model('VisitorPass', new Schema({
   tokenDigest: { type: String, required: true, select: false }, tokenCipher: { type: String, select: false },
   expiresAt: { type: Date, required: true }, consumedAt: Date, revokedAt: Date,
   maxUses: Number, useCount: Number, lastUsedAt: Date, issuedBy: { type: oid, ref: 'User' },
+  // Guard API: who validated the QR last (a check-in by invitation id needs a fresh validation).
+  validatedBy: { type: oid, ref: 'User' }, validatedGateId: { type: oid, ref: 'Gate' }, validatedAt: Date,
 }, opts).index({ tokenDigest: 1 }, { unique: true }).index({ societyId: 1, invitationId: 1 }));
 
 /**

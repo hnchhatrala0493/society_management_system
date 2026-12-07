@@ -6,6 +6,7 @@ import { User } from '../../../../backend/src/auth/models';
 import { Block, Flat, Society, SocietyMembership } from '../../../../backend/src/resident/models';
 import { AdminGrant, forbidden, requireActiveSociety } from '../access';
 import { Amenity, AuditLog, EmergencyContact, Floor, Gate, ParkingSlot, SocietyCommittee, SocietyDocument } from './models';
+import { rejectDuplicate, resolveAddress, withLocation } from './location';
 import { setup as setupSchema, type Setup } from './schemas';
 
 export type Actor = { id: string; platform: boolean; activeId?: string };
@@ -71,7 +72,9 @@ export async function createDraft(actor: Actor, data: Setup) {
   }
   if (!data.basic?.name) throw new HttpError(400, 'SOCIETY_NAME_REQUIRED', 'Enter a society name');
   preview(data);
-  const record = await Society.create({ ...fields(data), societyCode: 'MYE-' + randomBytes(6).toString('hex').toUpperCase(),
+  const located = data.address && await resolveAddress(data.address);
+  if (located) data = { ...data, address: located.address };
+  const record = await Society.create({ ...fields(data), ...located?.set, societyCode: 'MYE-' + randomBytes(6).toString('hex').toUpperCase(),
     status: 'DRAFT', setup: data, moduleConfig: data.modules ?? {} });
   await audit(actor, record.id, 'society.created');
   return { id: record.id, code: record.societyCode, version: record.setupVersion };
@@ -83,6 +86,11 @@ export async function recordFor(actor: Actor, id: string) {
   return record;
 }
 export function readSetup(record: Awaited<ReturnType<typeof recordFor>>): Setup {
+  const data = savedSetup(record);
+  const address = withLocation(data.address, record);
+  return address === data.address ? data : setupSchema.parse({ ...data, address });
+}
+function savedSetup(record: Awaited<ReturnType<typeof recordFor>>): Setup {
   if (record.setup) return setupSchema.parse(record.setup);
   return {
     basic: { name: record.name, type: setupSchema.shape.basic.unwrap().shape.type.safeParse(record.societyType).data,
@@ -100,7 +108,7 @@ export function readSetup(record: Awaited<ReturnType<typeof recordFor>>): Setup 
       cover: record.cover?.startsWith('https://') ? record.cover : undefined },
   };
 }
-export async function saveSetup(actor: Actor, id: string, version: number, changes: Setup) {
+export async function saveSetup(actor: Actor, id: string, version: number, changes: Setup, allowDuplicate = false) {
   const existing = await recordFor(actor, id);
   if (existing.status === 'ARCHIVED') throw conflict('Archived societies are read-only');
   if (!actor.platform && changes.modules) throw forbidden();
@@ -123,9 +131,24 @@ export async function saveSetup(actor: Actor, id: string, version: number, chang
     throw new HttpError(400, 'INVALID_POSTAL_CODE', 'Enter a six-digit Indian PIN code');
   }
   preview(data);
+  const located = changes.address && await resolveAddress(changes.address, existing);
+  if (located) changes = { ...changes, address: located.address };
+  // The location lives on the society; the saved setup keeps the plain address.
+  const address = located ? located.address : savedSetup(existing).address;
+  if (address) data.address = address;
+  else delete data.address;
+  const identity = (value: Setup) => JSON.stringify([value.basic?.name, value.basic?.registrationNumber, value.address?.city, value.address?.state, value.address?.postalCode]);
+  if (existing.status !== 'DRAFT' && (changes.basic || located) && !(actor.platform && allowDuplicate)) {
+    const place = located ? { ...located.address, ...located.set } : { ...previous.address, cityId: existing.cityId ?? undefined };
+    const next = { ...data, address: { ...previous.address, ...place } as Setup['address'] };
+    if (identity(next) !== identity(previous)) {
+      await rejectDuplicate({ ...place, name: data.basic?.name ?? existing.name, registrationNumber: data.basic?.registrationNumber }, { excludeId: id, reveal: actor.platform });
+    }
+  }
   const versionFilter = version === 0 ? { $or: [{ setupVersion: 0 }, { setupVersion: { $exists: false } }] } : { setupVersion: version };
   const record = await Society.findOneAndUpdate({ ...versionFilter, _id: id, status: existing.status, setupLock: { $exists: false } }, {
-    $set: { ...fields(changes), updatedBy: actor.id, setup: data, ...(changes.modules ? { moduleConfig: data.modules } : {}) }, $inc: { setupVersion: 1 },
+    $set: { ...fields(changes), ...located?.set, updatedBy: actor.id, setup: data, ...(changes.modules ? { moduleConfig: data.modules } : {}) }, $inc: { setupVersion: 1 },
+    ...(located ? { $unset: located.unset } : {}),
   }, { returnDocument: 'after', runValidators: true });
   if (!record) throw conflict('This setup changed. Refresh before saving again.');
   await audit(actor, id, 'society.setup.updated', id, Object.keys(changes));
@@ -173,6 +196,8 @@ export async function activate(actor: Actor, id: string) {
   if (!data.basic?.type || !data.address?.line1?.trim() || !data.address.city?.trim() || !data.address.timezone || !plans.length) {
     throw new HttpError(400, 'SETUP_INCOMPLETE', 'Society type, street address, city, timezone and at least one block are required');
   }
+  await rejectDuplicate({ name: existing.name, registrationNumber: existing.registrationNumber, city: existing.city, state: existing.state,
+    postalCode: existing.postalCode, cityId: existing.cityId ?? undefined }, { excludeId: id, reveal: true });
   const lock = randomBytes(16).toString('hex');
   const locked = await Society.updateOne({ _id: id, status: 'DRAFT', setupVersion: existing.setupVersion, $or: [{ setupLock: { $exists: false } }, { setupLockAt: { $lt: new Date(Date.now() - 600000) } }] },
     { $set: { setupLock: lock, setupLockAt: new Date(), setupMaterialized: true } });

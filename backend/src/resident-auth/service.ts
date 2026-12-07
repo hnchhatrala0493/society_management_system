@@ -12,7 +12,8 @@ import type { Config } from '../config.js';
 import { PASSWORD_MAX_LENGTH } from '../credentials/core.js';
 import type { CredentialService } from '../credentials/service.js';
 import { HttpError } from '../http.js';
-import { Society, SocietyMembership } from '../resident/models.js';
+import { audit } from '../platform/models.js';
+import { Block, Flat, Society, SocietyMembership } from '../resident/models.js';
 import { membershipContext, memberships, type Identity } from '../resident/service.js';
 
 // ---------- Error vocabulary of the Resident auth API ----------
@@ -89,8 +90,16 @@ const account = z.object({
 const tokens = z.object({
   tokenType: z.literal('Bearer'), accessToken: z.string(), refreshToken: z.string(), accessExpiresIn: z.number(), sessionId: objectId,
 });
+/** A resident's home. Only `canSwitch` rows can be activated; `unavailableReason` says why another row cannot. */
+const mySociety = z.object({
+  membershipId: objectId, societyId: objectId, societyName: z.string(), societyLogo: z.string().nullable(), city: z.string().nullable(), state: z.string().nullable(),
+  blockName: z.string().nullable(), flatNumber: z.string().nullable(), residentType: residentRole,
+  membershipStatus: z.enum(['APPROVED', 'PENDING', 'NEEDS_INFORMATION', 'SUSPENDED']),
+  isActiveSociety: z.boolean(), isActiveMembership: z.boolean(), canSwitch: z.boolean(),
+  unavailableReason: z.enum(['PENDING', 'NEEDS_INFORMATION', 'SUSPENDED', 'SOCIETY_INACTIVE']).nullable(),
+});
 export const outputs = {
-  account, membership, tokens,
+  mySocieties: z.object({ items: z.array(mySociety) }), account, membership, tokens,
   login: tokens.extend(account.shape),
   forgot: z.union([
     z.object({ channel: z.literal('SMS'), challengeId: z.uuid(), expiresIn: z.number(), resendAfter: z.number(), maskedMobileNumber: z.string().nullable() }),
@@ -287,6 +296,37 @@ export class ResidentAuthService {
     return { loggedOut: true as const, allDevices: input.allDevices };
   }
 
+  /** The caller's own homes: the ones they can switch to first, then requests and memberships that are not usable. */
+  async mySocieties(identity: Identity): Promise<z.infer<typeof outputs.mySocieties>> {
+    const [{ allowed, active }, rows] = await Promise.all([membershipContext(identity), SocietyMembership.find({ userId: identity.claims.sub,
+      status: { $in: ['APPROVED', 'PENDING', 'NEEDS_INFORMATION', 'SUSPENDED'] }, $or: [{ moveOutDate: null }, { moveOutDate: { $gt: new Date() } }],
+    }).select('societyId flatId residentType status').sort({ _id: 1 }).lean()]);
+    const [societies, flats] = await Promise.all([
+      Society.find({ _id: { $in: rows.map(row => row.societyId) } }).select('name logo city state addressDetails status').lean(),
+      Flat.find({ _id: { $in: rows.map(row => row.flatId) } }).select('blockId flatNumber').lean(),
+    ]);
+    const blocks = await Block.find({ _id: { $in: flats.map(row => row.blockId) } }).select('blockName').lean();
+    const usable = new Set(allowed.map(row => row.id));
+    const items = rows.flatMap(row => {
+      const society = societies.find(item => item._id.equals(row.societyId));
+      const canSwitch = usable.has(String(row._id));
+      const approved = row.status === 'APPROVED';
+      // An approved row that is unusable for another reason (its flat was closed, say) is not a home any more.
+      if (!society || (approved && !canSwitch && society.status === 'ACTIVE')) return [];
+      const flat = flats.find(item => item._id.equals(row.flatId));
+      const status = row.status as z.infer<typeof mySociety>['membershipStatus'];
+      return [{
+        membershipId: String(row._id), societyId: String(row.societyId), societyName: society.name, societyLogo: society.logo ?? null,
+        city: society.city ?? society.addressDetails?.city ?? null, state: society.state ?? society.addressDetails?.state ?? null,
+        blockName: blocks.find(item => flat && item._id.equals(flat.blockId))?.blockName ?? null, flatNumber: flat?.flatNumber ?? null,
+        residentType: row.residentType, membershipStatus: status,
+        isActiveSociety: active?.society.id === String(row.societyId), isActiveMembership: active?.id === String(row._id), canSwitch,
+        unavailableReason: canSwitch ? null : status === 'APPROVED' ? 'SOCIETY_INACTIVE' as const : status,
+      }];
+    });
+    return { items: [...items.filter(item => item.canSwitch), ...items.filter(item => !item.canSwitch)] };
+  }
+
   /** Activates one of the caller's memberships. The societyId is a request, never trusted: membership is checked here. */
   async switchSociety(identity: Identity, input: z.infer<typeof schemas.switchSociety>) {
     let row: Membership | undefined;
@@ -296,6 +336,11 @@ export class ResidentAuthService {
     } else {
       row = await this.societyAccess(identity.claims.sub, input.societyId);
       if (!row) throw new HttpError(409, 'SELECT_MEMBERSHIP', 'Select one of your flats in this society');
+    }
+    // Recorded first, so a switch never happens without its audit entry.
+    if (identity.activeMembershipId !== row!.id) {
+      await audit({ societyId: row!.society.id, actorId: identity.claims.sub, actorRole: row!.role, action: 'resident.society_switched',
+        resourceType: 'SocietyMembership', resourceId: row!.id });
     }
     const changed = await Session.updateOne(liveSession(identity.claims), { $set: { activeMembershipId: row!.id } });
     if (!changed.matchedCount) throw errors.sessionExpired();

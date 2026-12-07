@@ -7,7 +7,8 @@ import { roleLabel } from '../format';
 import { registerSociety } from '../services/superAdmin.service';
 import { Fields } from './Forms';
 import { address, basic, branding, contact, type Field } from './fields';
-import { refreshSetup } from './support';
+import { AddressFields } from './LocationFields';
+import { confirmingDuplicate, refreshSetup } from './support';
 import type { Values } from './types';
 
 const steps = ['Basic Information', 'Address and Location', 'Contact Information', 'Society Administrator', 'Review and Submit'];
@@ -48,8 +49,8 @@ export default function Registration() {
     if (step < steps.length - 1) { setStep(step + 1); return; }
     setBusy(true);
     try {
-      const created = await registerSociety({ basic: identity, address: location, branding: images,
-        contact: office, status: operating.status, administrator: assign ? admin : undefined });
+      const created = await confirmingDuplicate(true, allowDuplicate => registerSociety({ allowDuplicate, basic: identity, address: location, branding: images,
+        contact: office, status: operating.status, administrator: assign ? admin : undefined }));
       await refreshSetup();
       toast.success('Society created.');
       if (created.invitation === 'FAILED' || created.invitation === 'NOT_CONFIGURED') toast.warning('The administrator assignment was saved. Invitation delivery is unavailable.');
@@ -68,7 +69,7 @@ export default function Registration() {
       {step === 0 && <><p>MyEgate generates a unique society code when you submit.</p>
         <Fields fields={basicFields} value={identity} change={setIdentity} /><Fields fields={branding} value={images} change={setImages} />
         <Fields fields={status} value={operating} change={setOperating} /></>}
-      {step === 1 && <Fields fields={address} value={location} change={setLocation} />}
+      {step === 1 && <AddressFields value={location} change={setLocation} required />}
       {step === 2 && <Fields fields={contact} value={office} change={setOffice} />}
       {step === 3 && <><label className="setup-toggle"><input type="checkbox" checked={assign} onChange={event => setAssign(event.target.checked)} />Assign a society administrator</label>
         {assign && <><p>Role · Society Administrator. Select Approved for an existing, verified account or Pending to invite by mobile number.</p>

@@ -1,0 +1,42 @@
+/* Notice and parking pages (dashboard/management.tsx). Builds on service-directory.css. */
+.manage { display: grid; gap: 16px; }
+.manage-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.manage-totals .panel { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 16px; }
+.manage-totals strong { font-size: 1.2rem; }
+.manage-table { overflow-x: auto; }
+.manage-table table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: .88rem; }
+.manage-table th, .manage-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.manage-table th { color: var(--muted); font-size: .78rem; font-weight: 650; }
+.manage-table td small { display: block; color: var(--muted); }
+.manage-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.manage-actions .button { min-height: 34px; padding: 4px 10px; font-size: .8rem; }
+.manage-marks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.manage-body { display: grid; gap: 14px; padding: 18px 22px; }
+.manage-body h3 { font-size: .95rem; }
+.manage-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: .88rem; }
+.manage-facts dt { color: var(--muted); }
+.manage-facts dd { margin: 0; overflow-wrap: anywhere; }
+.manage-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: .86rem; }
+.manage-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.manage-photo { max-width: 100%; max-height: 260px; border-radius: 12px; object-fit: contain; }
+.manage-text { white-space: pre-line; overflow-wrap: anywhere; font-size: .9rem; }
+.lead-status-danger { background: #fee2e2; color: #991b1b; }
+.manage-table td .manage-marks small { display: inline-flex; gap: 2px; align-items: center; }
+.manage-totals .panel.total { display: grid; gap: 2px; }
+.manage-totals .panel.total span { color: var(--muted); font-size: .8rem; }
+.manage-form { display: grid; gap: 14px; padding: 18px 22px; border: 0; margin: 0; max-width: 860px; min-width: 0; }
+.manage-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.manage-row > * { flex: 1 1 150px; min-width: 0; }
+.manage-row > .button { flex: none; }
+.manage-days { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 640px) {
+  .manage-table.stack table { min-width: 0; }
+  .manage-table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .manage-table.stack tr { display: grid; gap: 4px; padding: 12px; border-bottom: 1px solid var(--border); }
+  .manage-table.stack td { display: flex; gap: 10px; padding: 2px 0; border: 0; }
+  .manage-table.stack td[data-label]::before { content: attr(data-label); flex: 0 0 92px; color: var(--muted); font-size: .78rem; }
+}
+
+/* Hints under a field must not push its neighbour out of line, and date inputs must not spill over it. */
+.manage-row, .manage .action-row, dialog .action-row { align-items: start; }
+dialog .action-row > *, dialog .action-row input { min-width: 0; max-width: 100%; }

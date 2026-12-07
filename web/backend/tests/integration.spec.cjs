@@ -41,7 +41,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     await mongoose.connect(config.MONGODB_URI, { dbName: 'myegate_portal_test_' + random().slice(0, 16), serverSelectionTimeoutMS: 4000 });
     await Promise.all([User.init(), AdminGrant.init(), Session.init(), Society.init(), DemoRequest.init(), PlatformSetting.init(),
       SocietyRoleRevision.init(), SocietyRoleBaseline.init(), ...setupModels.map(model => model.init())]);
-    assert.deepEqual(await seedRoleRegistry(true), { modules: 12, permissions: 21, templates: 10 });
+    assert.deepEqual(await seedRoleRegistry(true), { modules: 14, permissions: 32, templates: 10 });
     assert.equal(await PortalModule.countDocuments(), 0);
     await seedRoleRegistry();
     redis = new Redis(config.REDIS_URL, { lazyConnect: true, connectTimeout: 4000 });

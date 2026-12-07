@@ -8,6 +8,13 @@ const { Session, User, Device } = require('../dist/auth/models.js');
 const { residentModels } = require('../dist/resident/models.js');
 const { platformModels } = require('../dist/platform/models.js');
 const { DeviceCredential, CredentialCode } = require('../dist/credentials/models.js');
+const { locationModels } = require('../dist/locations/models.js');
+const { vehicleModels } = require('../dist/vehicles/models.js');
+const { billingModels } = require('../dist/billing/models.js');
+const { eventModels } = require('../dist/events/models.js');
+const { amenityModels } = require('../dist/amenities/models.js');
+const { FamilyMember } = require('../dist/family/models.js');
+const { ResidentMedia } = require('../dist/media.js');
 const { testConfig } = require('./environment.cjs');
 
 const enabled = Boolean(process.env.TEST_MONGODB_URI && process.env.TEST_REDIS_URL);
@@ -19,7 +26,7 @@ async function startHarness(overrides = {}) {
   await mongoose.connect(config.MONGODB_URI, { dbName: database, serverSelectionTimeoutMS: 4000, autoIndex: false });
   const redis = new Redis(config.REDIS_URL, { lazyConnect: true, connectTimeout: 4000, maxRetriesPerRequest: 1 });
   await redis.connect();
-  await Promise.all([User, Session, Device, DeviceCredential, CredentialCode, ...residentModels, ...platformModels].map(model => model.createIndexes()));
+  await Promise.all([User, Session, Device, DeviceCredential, CredentialCode, ...residentModels, ...platformModels, ...locationModels, ...vehicleModels, ...billingModels, ...eventModels, ...amenityModels, FamilyMember, ResidentMedia].map(model => model.createIndexes()));
   const codes = new Map();
   const app = createApp(config, redis, { mode: 'local', send: async (mobile, otp) => { codes.set(mobile, otp); } },
     async () => true, pino({ level: 'silent' }));

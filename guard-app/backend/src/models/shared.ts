@@ -10,7 +10,7 @@
  * services. Additive guard indexes are created explicitly in config/database.ts.
  */
 import { model, Schema, type InferSchemaType } from 'mongoose';
-import { DELIVERY_CATEGORIES, INCIDENT_PRIORITIES, VISITOR_STATUS } from '../constants';
+import { DELIVERY_CATEGORIES, INCIDENT_PRIORITIES, PRE_CHECKOUT_STATUS, VISITOR_STATUS } from '../constants';
 import { LOGIN_METHODS } from '../credentials/core';
 
 const oid = Schema.Types.ObjectId;
@@ -141,6 +141,10 @@ export const Visitor = model('Visitor', new Schema({
   guardDecisionNotifiedAt: Date,
   // Escalation and expiry bookkeeping (status is never changed by either).
   escalatedAt: Date, escalationCount: Number, expiryNotifiedAt: Date,
+  // Shared with the Resident API (backend/src/resident/models.ts): pass policy, who recorded entry and exit, and the pre check-out.
+  visitorType: String, checkedInBy: ref('User'), checkedOutBy: ref('User'), checkInNote: String, checkOutNote: String,
+  expectedDepartureAt: Date, preCheckoutStatus: { type: String, enum: PRE_CHECKOUT_STATUS }, preCheckoutNote: String,
+  preCheckoutRequestedAt: Date, preCheckoutRequestedBy: ref('User'), preCheckoutConfirmedAt: Date, preCheckoutConfirmedBy: ref('User'),
 }, options('visitors')));
 
 /** Parcels left at the gate. Status PENDING feeds the resident dashboard. */
@@ -156,7 +160,29 @@ export const Parcel = model('Parcel', new Schema({
 export const Vehicle = model('Vehicle', new Schema({
   societyId: ref('Society', true), flatId: ref('Flat', true),
   registrationNumber: { type: String, required: true, uppercase: true, trim: true }, status: activeStatus,
-}, options('vehicles')));
+  /** Society decision; absent on older records, which count as approved. Written by the Resident and Admin APIs (backend/src/vehicles). */
+  approvalStatus: { type: String, enum: ['PENDING', 'APPROVED', 'REJECTED', 'BLOCKED'] }, deletedAt: Date,
+  vehicleType: String, isElectric: Boolean, brand: String, model: String, colour: String,
+}, { ...options('vehicles'), strict: false }));
+
+/* Vehicle and parking records owned by the Resident and Admin APIs; the gate only reads them, except for violations it reports. */
+export const ParkingSlot = model('ParkingSlot', new Schema({ societyId: ref('Society', true), name: String, location: String }, { ...options('parkingslots'), strict: false }));
+export const ParkingAssignment = model('ParkingAssignment', new Schema({ societyId: ref('Society', true), slotId: ref('ParkingSlot', true), vehicleId: ref('Vehicle', true), status: String },
+  { ...options('vehicleparkingassignments'), strict: false }));
+export const VehicleTag = model('VehicleTag', new Schema({ societyId: ref('Society', true), vehicleId: ref('Vehicle', true), type: { type: String, enum: ['QR', 'RFID'], required: true },
+  code: { type: String, required: true }, status: { type: String, required: true } }, { ...options('vehicletags'), strict: false }));
+export const VehiclePolicy = model('VehiclePolicy', new Schema({ societyId: ref('Society', true), guardOverrideAllowed: Boolean }, { ...options('vehiclepolicies'), strict: false }));
+export const ParkingViolation = model('ParkingViolation', new Schema({
+  societyId: ref('Society', true), vehicleNumber: String, vehicleId: ref('Vehicle'), location: { type: String, required: true }, description: { type: String, required: true },
+  reportedBy: ref('User', true), reporterType: { type: String, required: true }, gateId: ref('Gate'), status: { type: String, required: true },
+  history: { type: [new Schema({ action: String, at: Date, by: ref('User'), reason: String }, { _id: false })], default: [] }, clientRequestId: String,
+}, { ...options('parkingviolations'), strict: false }));
+/* Events and RSVPs owned by the Resident and Admin APIs; the gate only adds check-ins. */
+export const CommunityEvent = model('CommunityEvent', new Schema({ societyId: ref('Society', true), title: String, venue: String, startsAt: Date, endsAt: Date, status: String, singleEntry: Boolean }, { ...options('communityevents'), strict: false }));
+export const EventRsvp = model('EventRsvp', new Schema({ societyId: ref('Society', true), eventId: ref('CommunityEvent', true), flatId: ref('Flat', true), token: String, status: String, tokenStatus: String, total: Number, checkedIn: Number,
+  checkIns: { type: [new Schema({ at: Date, by: ref('User'), gateId: ref('Gate'), persons: Number, requestId: String }, { _id: false })], default: [] } }, { ...options('eventrsvps'), strict: false }));
+export const ResidentMedia = model('ResidentMedia', new Schema({ societyId: ref('Society', true), kind: String, ownerId: { type: oid, required: true }, mime: String, bytes: Number, content: Buffer,
+  uploadedBy: ref('User', true) }, options('residentmedia')));
 
 export const SecurityGuard = model('SecurityGuard', new Schema({
   societyId: ref('Society', true), userId: ref('User', true),
@@ -233,14 +259,23 @@ export const VisitorInvitation = model('VisitorInvitation', new Schema({
   validFrom: { type: Date, required: true }, expiresAt: { type: Date, required: true },
   status: { type: String, enum: ['PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED'], default: 'PENDING', required: true },
   guestName: String, guestCount: Number, purpose: String, category: String, vehicleNumber: String,
+  guestMobile: String, visitorType: String, maxUses: Number, revokedAt: Date, revokedBy: ref('User'),
+  company: String, instructions: String, expectedArrivalAt: Date, expectedDepartureAt: Date, expiryNotifiedAt: Date,
 }, options('visitorinvitations')));
 
 export const VisitorPass = model('VisitorPass', new Schema({
   societyId: ref('Society', true), invitationId: ref('VisitorInvitation', true),
   tokenDigest: { type: String, required: true, select: false },
   expiresAt: { type: Date, required: true }, consumedAt: Date, revokedAt: Date,
-  maxUses: Number, useCount: Number, lastUsedAt: Date,
+  maxUses: Number, useCount: Number, lastUsedAt: Date, issuedBy: ref('User'),
+  validatedBy: ref('User'), validatedGateId: ref('Gate'), validatedAt: Date,
 }, options('visitorpasses')));
+
+/** Guest photo added by the resident. Written and expired by the Resident API; read-only here. */
+export const VisitorInvitationPhoto = model('VisitorInvitationPhoto', new Schema({
+  societyId: ref('Society', true), invitationId: ref('VisitorInvitation', true), mime: String, bytes: Number, content: { type: Buffer, select: false },
+  uploadedBy: ref('User'), deleteAfter: Date,
+}, options('visitorinvitationphotos')));
 
 const commentSchema = new Schema({
   authorId: ref('User', true), authorRole: String, body: { type: String, required: true, maxlength: 2000 }, createdAt: { type: Date, required: true },
@@ -275,4 +310,5 @@ export type ParcelDoc = InferSchemaType<typeof Parcel.schema> & { _id: import('m
 
 export const sharedModels = [User, Session, Society, SocietySettings, Block, Floor, Wing, WingFloorPlacement, Flat, SocietyMembership,
   Notification, Visitor, Parcel, Vehicle, SecurityGuard, Gate, GuardShift, GuardAssignment, GuardAttendance, DomesticStaff, StaffAttendance,
-  VisitorInvitation, VisitorPass, SecurityIncident, AdminGrant, AuditLog, BackgroundJob];
+  VisitorInvitation, VisitorPass, SecurityIncident, AdminGrant, AuditLog, BackgroundJob,
+  ParkingSlot, ParkingAssignment, VehicleTag, VehiclePolicy, ParkingViolation, CommunityEvent, EventRsvp, ResidentMedia];

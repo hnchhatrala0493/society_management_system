@@ -3,7 +3,7 @@ const { createHmac } = require('node:crypto');
 const { describe, test, before, after } = require('node:test');
 const { User, Session } = require('../dist/auth/models.js');
 const { Society, SocietyMembership } = require('../dist/resident/models.js');
-const { AdminGrant } = require('../dist/platform/models.js');
+const { AdminGrant, AuditLog } = require('../dist/platform/models.js');
 const { enabled, startHarness } = require('./support.cjs');
 
 // Fictional test data only: reserved-looking numbers and passphrases generated for this suite.
@@ -239,6 +239,66 @@ describe('Resident App authentication: /api/v1/resident/auth', { skip: !enabled,
     assert.equal((await get('/me', token).expect(200)).body.data.activeMembership.society.id, societies.palm.society.id);
   });
 
+  // ---------- Switch society ----------
+  test('my societies: only my own homes, with what can be switched to and why not', async () => {
+    const { palm, lake, closed, other } = societies;
+    await Society.updateOne({ _id: lake.society.id }, { $set: { logo: 'https://example.test/lake.png' } });
+    await resident('homes', '9822400020', 'Mira Desai');
+    await join('homes', palm.society, palm.flats[2], 'APPROVED', 'TENANT');
+    await join('homes', lake.society, lake.flats[1]);
+    await join('homes', other.society, other.flats[0], 'PENDING');
+    await join('homes', closed.society, closed.flats[2]);
+    await join('homes', other.society, other.flats[1], 'REJECTED');
+    accounts.homes.token = (await loginMobile(accounts.homes.number, PASSWORD, { societyId: lake.society.id }).expect(200)).body.data.accessToken;
+    const { items } = (await get('/my-societies', accounts.homes.token).expect(200)).body.data;
+    assert.deepEqual(items.map(row => [row.societyName, row.membershipStatus, row.canSwitch, row.unavailableReason, row.isActiveSociety, row.isActiveMembership]), [
+      ['Palm Residency', 'APPROVED', true, null, false, false], ['Lake View', 'APPROVED', true, null, true, true],
+      ['Other Towers', 'PENDING', false, 'PENDING', false, false], ['Closed Court', 'APPROVED', false, 'SOCIETY_INACTIVE', false, false]]);
+    assert.deepEqual([items[1].societyLogo, items[1].city, items[1].state, items[1].blockName, items[1].flatNumber, items[1].residentType],
+      ['https://example.test/lake.png', 'Ahmedabad', 'Gujarat', 'A Wing', '102', 'OWNER']);
+    assert.equal((await h.api.get(BASE + '/my-societies').set('X-Forwarded-For', ip())).status, 401);
+    const single = await get('/my-societies', accounts.owner.session.accessToken).expect(200);
+    assert.deepEqual(single.body.data.items.map(row => [row.societyName, row.isActiveSociety]), [['Palm Residency', true]]);
+  });
+
+  test('switch society: audited, kept across refresh, refused for every unusable membership', async () => {
+    const { palm, lake, closed, other } = societies, { homes } = accounts;
+    const login = (await loginMobile(homes.number, PASSWORD, { societyId: lake.society.id }).expect(200)).body.data;
+    const home = async token => (await h.api.get('/api/v1/dashboard/resident').set('Authorization', 'Bearer ' + token).expect(200)).body.data.society.name;
+    const audits = () => AuditLog.find({ actorId: homes.id, action: 'resident.society_switched' }).sort({ _id: 1 }).lean();
+    assert.equal(await home(login.accessToken), 'Lake View');
+    await post('/switch-society', { societyId: palm.society.id }, login.accessToken).expect(200);
+    await post('/switch-society', { societyId: palm.society.id }, login.accessToken).expect(200);
+    const trail = await audits();
+    assert.equal(trail.length, 1, 'choosing the current society again is not a switch');
+    assert.deepEqual([String(trail[0].societyId), trail[0].actorRole, trail[0].resourceType], [palm.society.id, 'RESIDENT_TENANT', 'SocietyMembership']);
+    assert.equal(await home(login.accessToken), 'Palm Residency');
+    const rotated = (await post('/refresh', { refreshToken: login.refreshToken }).expect(200)).body.data;
+    assert.equal(await home(rotated.accessToken), 'Palm Residency');
+    // Another session of the same account keeps its own choice.
+    assert.equal(await home(homes.token), 'Lake View');
+    const refused = async (societyId, status, expected) => {
+      const res = await post('/switch-society', { societyId }, rotated.accessToken);
+      assert.deepEqual([res.status, code(res)], [status, expected]);
+    };
+    await refused(other.society.id, 403, 'MEMBERSHIP_NOT_APPROVED');
+    await refused(closed.society.id, 403, 'SOCIETY_INACTIVE');
+    await refused('not-an-id', 400, 'VALIDATION_ERROR');
+    for (const status of ['REJECTED', 'SUSPENDED', 'INACTIVE', 'CANCELLED', 'NEEDS_INFORMATION']) {
+      await SocietyMembership.updateOne({ userId: homes.id, societyId: lake.society.id }, { $set: { status } });
+      await refused(lake.society.id, 403, 'MEMBERSHIP_NOT_APPROVED');
+    }
+    await SocietyMembership.updateOne({ userId: homes.id, societyId: lake.society.id }, { $set: { status: 'APPROVED', moveOutDate: new Date(Date.now() - 1000) } });
+    await refused(lake.society.id, 403, 'MEMBERSHIP_NOT_APPROVED');
+    assert.equal((await post('/switch-society', { societyId: palm.society.id })).status, 401);
+    assert.equal(await home(rotated.accessToken), 'Palm Residency');
+    assert.equal((await audits()).length, 1);
+    // Losing the active membership ends access at once, without a new sign-in.
+    await SocietyMembership.updateOne({ userId: homes.id, societyId: palm.society.id }, { $set: { status: 'SUSPENDED' } });
+    const lost = (await h.api.get('/api/v1/dashboard/resident').set('Authorization', 'Bearer ' + rotated.accessToken).expect(200)).body.data;
+    assert.equal(lost.society, undefined);
+  });
+
   // ---------- Sessions ----------
   test('refresh rotates tokens; replaying a used refresh token revokes the session', async () => {
     const login = (await loginMobile(accounts.owner.number).expect(200)).body.data;
@@ -372,7 +432,7 @@ describe('Resident App authentication: /api/v1/resident/auth', { skip: !enabled,
   test('OpenAPI documents every resident auth operation', async () => {
     const spec = (await h.api.get('/api/openapi.json').expect(200)).body;
     for (const [path, method] of [['/login', 'post'], ['/refresh', 'post'], ['/forgot-password', 'post'], ['/forgot-password/verify-otp', 'post'],
-      ['/reset-password', 'post'], ['/me', 'get'], ['/set-password', 'post'], ['/change-password', 'post'], ['/switch-society', 'post'], ['/logout', 'post']]) {
+      ['/reset-password', 'post'], ['/me', 'get'], ['/set-password', 'post'], ['/change-password', 'post'], ['/switch-society', 'post'], ['/my-societies', 'get'], ['/logout', 'post']]) {
       assert.ok(spec.paths['/resident/auth' + path]?.[method], method + ' ' + path);
     }
   });

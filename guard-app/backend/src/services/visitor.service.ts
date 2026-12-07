@@ -2,11 +2,12 @@ import { Types, type QueryFilter } from 'mongoose';
 import type { Env } from '../config/env';
 import { categoryCode, INCIDENT_NOTIFY_ROLES, NOTIFICATION_TYPES, REALTIME_EVENTS, type ApprovalStatus, type LifecycleStatus, type VisitorCategory, type VisitStatus } from '../constants';
 import { Upload } from '../models/guard';
-import { AdminGrant, AuditLog, Block, Flat, Gate, SecurityGuard, SocietyMembership, User, Visitor, type VisitorDoc } from '../models/shared';
+import { AdminGrant, AuditLog, Block, Flat, Gate, SecurityGuard, SocietyMembership, SocietySettings, User, Visitor, type VisitorDoc } from '../models/shared';
 import { publish, rooms } from '../sockets/publisher';
 import { deterministicId } from '../utils/crypto';
 import { AppError, errors } from '../utils/http';
 import { pageResult, skip, type PageInput } from '../utils/pagination';
+import { minutesBetween } from '../utils/time';
 import { maskMobile, normalizeMobile } from '../utils/phone';
 import type { Assignment } from './assignment.service';
 import { audit } from './audit.service';
@@ -108,6 +109,10 @@ export function visitorView(row: Lean<VisitorDoc>, flats: Map<string, { id: stri
     approvalRequestedAt: row.approvalRequestedAt ?? null, approvalExpiresAt: row.approvalExpiresAt ?? null,
     approvalRequestCount: row.approvalRequestCount ?? 0, decidedAt: row.decidedAt ?? null,
     entryTime: row.checkedInAt ?? null, exitTime: row.checkedOutAt ?? null, cancelReason: row.cancelReason ?? null,
+    durationMinutes: row.checkedInAt ? minutesBetween(row.checkedInAt, row.checkedOutAt ?? now) : null,
+    entryType: row.invitationId ? 'INVITATION' : 'WALK_IN', invitationId: row.invitationId ? String(row.invitationId) : null,
+    preCheckout: { status: row.preCheckoutStatus ?? 'NOT_REQUESTED', expectedDepartureAt: row.expectedDepartureAt ?? null, note: row.preCheckoutNote ?? null,
+      requestedAt: row.preCheckoutRequestedAt ?? null, confirmedAt: row.preCheckoutConfirmedAt ?? null },
     createdAt: row.createdAt, updatedAt: row.updatedAt,
   };
 }
@@ -248,7 +253,7 @@ export class VisitorService {
 
   pending(ctx: GuardContext, page: PageInput & { category?: string | string[] }) { return this.list(ctx, { ...page, approvalStatus: 'PENDING' }); }
   approved(ctx: GuardContext, page: PageInput & { category?: string | string[] }) { return this.list(ctx, { ...page, visitStatus: 'READY_FOR_CHECK_IN' }); }
-  inside(ctx: GuardContext, page: PageInput & { category?: string | string[] }) { return this.list(ctx, { ...page, status: 'CHECKED_IN', scope: 'society' }); }
+  inside(ctx: GuardContext, page: PageInput & { category?: string | string[]; search?: string }) { return this.list(ctx, { ...page, status: 'CHECKED_IN', scope: 'society' }); }
   /** Completed, denied, cancelled and expired visits at the guard's gate. */
   async history(ctx: GuardContext, query: VisitorListQuery) {
     const now = new Date();
@@ -306,7 +311,7 @@ export class VisitorService {
     // Atomic precondition: resident-approved, approval unexpired, at the guard's assigned gate.
     const row = await Visitor.findOneAndUpdate(
       { ...scope, status: 'APPROVED', decisionBy: { $type: 'objectId' }, approvalExpiresAt: { $gt: now } },
-      { $set: { status: 'CHECKED_IN', checkedInAt: now, checkInGateId: ctx.assignment.gateId, lastGateActorId: ctx.userId } },
+      { $set: { status: 'CHECKED_IN', checkedInAt: now, checkInGateId: ctx.assignment.gateId, checkedInBy: ctx.userId, lastGateActorId: ctx.userId } },
       { returnDocument: 'after' },
     ).lean<Lean<VisitorDoc>>();
     if (!row) {
@@ -316,15 +321,18 @@ export class VisitorService {
     }
     await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.visitor.checked_in', resourceType: 'visitor', resourceId: id });
     const result = await view(row);
+    await this.tellResidents(row, NOTIFICATION_TYPES.visitorCheckedIn, 'Visitor entered', `${result.name} entered through ${ctx.assignment.gateName}.`);
     this.emit(ctx, REALTIME_EVENTS.visitorCheckedIn, { visitor: result });
     return result;
   }
 
-  async checkOut(ctx: GuardContext, id: string, category?: string[]) {
+  async checkOut(ctx: GuardContext, id: string, category?: string[], input: { gateId?: string; verificationNote?: string } = {}) {
+    this.requireGate(ctx, input.gateId);
     const now = new Date();
     const scope = { _id: id, ...this.societyScope(ctx), ...(category ? { category: categoryFilter(category) } : {}) };
     const row = await Visitor.findOneAndUpdate({ ...scope, status: 'CHECKED_IN' },
-      { $set: { status: 'CHECKED_OUT', checkedOutAt: now, checkOutGateId: ctx.assignment.gateId, lastGateActorId: ctx.userId } },
+      { $set: { status: 'CHECKED_OUT', checkedOutAt: now, checkOutGateId: ctx.assignment.gateId, checkedOutBy: ctx.userId, lastGateActorId: ctx.userId,
+        ...(input.verificationNote && { checkOutNote: input.verificationNote }) } },
       { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
     if (!row) {
       const existing = await Visitor.findOne(scope).lean<Lean<VisitorDoc>>();
@@ -333,6 +341,7 @@ export class VisitorService {
     }
     await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.visitor.checked_out', resourceType: 'visitor', resourceId: id });
     const result = await view(row);
+    await this.tellResidents(row, NOTIFICATION_TYPES.visitorCheckedOut, 'Visitor left', `${result.name} left through ${ctx.assignment.gateName}.`);
     this.emit(ctx, REALTIME_EVENTS.visitorCheckedOut, { visitor: result });
     return result;
   }
@@ -349,6 +358,66 @@ export class VisitorService {
     }
     await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: onlyPending ? 'guard.approval.cancelled' : 'guard.visitor.cancelled', resourceType: 'visitor', resourceId: id });
     const result = await view(row);
+    if (row.approvalRequestCount) await this.tellResidents(row, NOTIFICATION_TYPES.visitorCancelled, 'Visitor cancelled', `The gate cancelled the visit of ${result.name}.`);
+    this.emit(ctx, REALTIME_EVENTS.visitorApprovalUpdated, { visitor: result });
+    return result;
+  }
+
+  /** The client may name its gate, but only to confirm the gate the server already assigned. */
+  requireGate(ctx: GuardContext, gateId?: string) {
+    if (gateId && gateId !== ctx.assignment.gateId) throw errors.forbidden('GATE_NOT_ASSIGNED', 'You are not assigned to this gate');
+  }
+
+  async tellResidents(row: Pick<Lean<VisitorDoc>, '_id' | 'societyId' | 'flatId'>, type: string, title: string, message: string) {
+    await notify({ userIds: await this.residentIds(String(row.societyId), row.flatId), societyId: String(row.societyId), app: 'resident', type, title, message,
+      resourceType: 'Visitor', resourceId: String(row._id) });
+  }
+
+  /**
+   * Walk-in at the gate. When the society requires resident approval (the default) this creates the usual request and the
+   * visitor waits; otherwise the guard admits the visitor at once and the household is told.
+   */
+  async manualCheckIn(ctx: GuardContext, input: VisitorInput & { mobileNumber: string; gateId?: string; verificationNote?: string }) {
+    const { gateId: requestedGate, verificationNote, ...details } = input;
+    this.requireGate(ctx, requestedGate);
+    const { societyId, gateId } = ctx.assignment;
+    const mobile = normalizeMobile(input.countryCode ?? '+91', input.mobileNumber).e164;
+    const id = new Types.ObjectId(deterministicId('guard-visitor', societyId, ctx.userId, input.clientRequestId));
+    const now = new Date();
+    const open = { $or: [{ status: 'CHECKED_IN' }, { status: { $in: ['PENDING', 'APPROVED'] }, approvalExpiresAt: { $gt: now } }] };
+    if (await Visitor.exists(q({ _id: { $ne: id }, societyId, flatId: input.flatId, mobileNumber: mobile, ...open }))) {
+      throw errors.conflict('DUPLICATE_ENTRY', 'This visitor already has an open entry for this flat');
+    }
+    const settings = await SocietySettings.findOne({ societyId }).select('visitorApprovalRequired').lean();
+    const approvalRequired = settings?.visitorApprovalRequired !== false;
+    const { visitor, duplicate } = await this.create(ctx, { ...details, requestApproval: approvalRequired });
+    if (!duplicate) await audit({ actorId: ctx.userId, societyId, action: 'guard.visitor.manual_entry', resourceType: 'visitor', resourceId: id });
+    if (approvalRequired) return { visitor, approvalRequired, checkedIn: visitor.status === 'CHECKED_IN', duplicate };
+    const row = await Visitor.findOneAndUpdate({ _id: id, societyId, status: 'PENDING' }, { $set: { status: 'CHECKED_IN', decisionBy: ctx.userId, decidedAt: now,
+      checkedInAt: now, checkInGateId: gateId, checkedInBy: ctx.userId, lastGateActorId: ctx.userId, ...(verificationNote && { checkInNote: verificationNote }) } },
+    { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
+    if (!row) return { visitor: await this.get(ctx, String(id)), approvalRequired, checkedIn: visitor.status === 'CHECKED_IN', duplicate: true };
+    await audit({ actorId: ctx.userId, societyId, action: 'guard.visitor.manual_checked_in', resourceType: 'visitor', resourceId: id });
+    const result = await view(row);
+    await this.tellResidents(row, NOTIFICATION_TYPES.visitorCheckedIn, 'Visitor entered', `${result.name} entered through ${ctx.assignment.gateName}.`);
+    this.emit(ctx, REALTIME_EVENTS.visitorCheckedIn, { visitor: result });
+    return { visitor: result, approvalRequired, checkedIn: true, duplicate: false };
+  }
+
+  /** Acknowledges a resident's pre check-out. The visitor stays inside until check-out. */
+  async confirmPreCheckout(ctx: GuardContext, id: string) {
+    const now = new Date();
+    const row = await Visitor.findOneAndUpdate({ _id: id, ...this.societyScope(ctx), status: 'CHECKED_IN', preCheckoutStatus: 'REQUESTED' },
+      { $set: { preCheckoutStatus: 'CONFIRMED_BY_GUARD', preCheckoutConfirmedAt: now, preCheckoutConfirmedBy: ctx.userId } }, { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
+    if (!row) {
+      const existing = await Visitor.findOne({ _id: id, ...this.societyScope(ctx) }).lean<Lean<VisitorDoc>>();
+      if (!existing) throw errors.notFound('Visitor');
+      if (existing.status !== 'CHECKED_IN') throw errors.conflict('NOT_CHECKED_IN', 'Visitor is not inside');
+      throw errors.conflict('PRE_CHECKOUT_NOT_REQUESTED', 'There is no open pre check-out request for this visitor');
+    }
+    await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.visitor.pre_checkout_confirmed', resourceType: 'visitor', resourceId: id });
+    const result = await view(row);
+    await this.tellResidents(row, NOTIFICATION_TYPES.preCheckoutConfirmed, 'Departure noted at the gate', `The gate has noted that ${result.name} is leaving.`);
     this.emit(ctx, REALTIME_EVENTS.visitorApprovalUpdated, { visitor: result });
     return result;
   }
@@ -480,6 +549,8 @@ const TIMELINE_ACTIONS: Record<string, string> = {
   'guard.approval.resent': 'APPROVAL_RESENT', 'guard.approval.escalated': 'ESCALATED', 'guard.approval.cancelled': 'CANCELLED',
   'guard.visitor.cancelled': 'CANCELLED', 'guard.visitor.checked_in': 'CHECKED_IN', 'guard.visitor.checked_out': 'CHECKED_OUT',
   'guard.pass.checked_in': 'CHECKED_IN', 'visitor.entry_requested': 'CREATED', 'visitor.approved': 'APPROVED', 'visitor.rejected': 'REJECTED',
+  'guard.visitor.manual_entry': 'MANUAL_ENTRY', 'guard.visitor.manual_checked_in': 'CHECKED_IN', 'visitor.pre_checkout_requested': 'PRE_CHECKOUT_REQUESTED',
+  'visitor.pre_checkout_cancelled': 'PRE_CHECKOUT_CANCELLED', 'guard.visitor.pre_checkout_confirmed': 'PRE_CHECKOUT_CONFIRMED',
   'visitor.checked_in': 'CHECKED_IN', 'visitor.checked_out': 'CHECKED_OUT',
 };
 

@@ -27,6 +27,10 @@ export const Society = model('Society', new Schema({
   deletedAt: Date, deletedBy: { type: oid, ref: 'User' },
   address: String, city: String, state: String, postalCode: String,
   country: { type: String, default: 'IN', uppercase: true },
+  // Optional links to the location master (backend/src/locations). The text fields above stay the display copy that
+  // existing readers use; linking a society through the Admin Portal fills both.
+  countryId: { type: oid, ref: 'Country' }, stateId: { type: oid, ref: 'State' }, cityId: { type: oid, ref: 'City' },
+  postalCodeId: { type: oid, ref: 'PostalCode' }, locality: String,
   logo: String,
   cover: String,
   setup: Schema.Types.Mixed,
@@ -37,7 +41,8 @@ export const Society = model('Society', new Schema({
   setupMaterialized: Boolean,
   timezone: { type: String, default: function (this: { country?: string }) { return this.country === 'IN' ? 'Asia/Kolkata' : undefined; }, validate: validTimezone },
   status: { type: String, enum: ['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'], default: 'ACTIVE', required: true },
-}, options).index({ status: 1, city: 1, state: 1 }).index({ city: 1, state: 1 }).index({ status: 1, name: 1 }));
+}, options).index({ status: 1, city: 1, state: 1 }).index({ city: 1, state: 1 }).index({ status: 1, name: 1 })
+  .index({ cityId: 1, status: 1 }, { partialFilterExpression: { cityId: { $exists: true } } }));
 
 const block = new Schema({
   societyId, blockName: { type: String, required: true }, blockCode: { type: String, required: true, uppercase: true },
@@ -126,7 +131,12 @@ export type VisitorRecord = {
   mobileNumber?: string; visitorCount?: number; notes?: string; source?: 'GATE' | 'PASS' | 'SYNC'; visitorType?: string;
   passId?: Types.ObjectId; invitationId?: Types.ObjectId; createdBy?: Types.ObjectId; approvalRequestedAt?: Date;
   approvalRequestCount?: number; cancelledAt?: Date; cancelReason?: string; checkInGateId?: Types.ObjectId; checkOutGateId?: Types.ObjectId;
+  company?: string; checkedInBy?: Types.ObjectId; checkedOutBy?: Types.ObjectId; checkInNote?: string; checkOutNote?: string;
+  expectedDepartureAt?: Date; preCheckoutStatus?: typeof preCheckoutStatuses[number]; preCheckoutNote?: string;
+  preCheckoutRequestedAt?: Date; preCheckoutRequestedBy?: Types.ObjectId; preCheckoutConfirmedAt?: Date; preCheckoutConfirmedBy?: Types.ObjectId;
 };
+/** Pre check-out is only an expected departure announced by the household. It never changes the visit status: a guard records the exit. */
+export const preCheckoutStatuses = ['NOT_REQUESTED', 'REQUESTED', 'CONFIRMED_BY_GUARD', 'CANCELLED'] as const;
 export const visitorStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'] as const;
 export const visitorTypes = ['ONE_TIME', 'FREQUENT', 'PRE_APPROVED', 'WALK_IN', 'SERVICE_PROVIDER'] as const;
 export const Visitor = model('Visitor', scopedActivity(new Schema<VisitorRecord>({
@@ -139,7 +149,12 @@ export const Visitor = model('Visitor', scopedActivity(new Schema<VisitorRecord>
   visitorType: { type: String, enum: visitorTypes }, passId: { type: oid, ref: 'VisitorPass' }, invitationId: { type: oid, ref: 'VisitorInvitation' },
   createdBy: { type: oid, ref: 'User' }, approvalRequestedAt: Date, approvalRequestCount: Number, cancelledAt: Date, cancelReason: String,
   checkInGateId: { type: oid, ref: 'Gate' }, checkOutGateId: { type: oid, ref: 'Gate' },
-}, options)).index({ societyId: 1, checkedInAt: 1 }).index({ societyId: 1, status: 1, approvalExpiresAt: 1 }));
+  company: String, checkedInBy: { type: oid, ref: 'User' }, checkedOutBy: { type: oid, ref: 'User' }, checkInNote: String, checkOutNote: String,
+  expectedDepartureAt: Date, preCheckoutStatus: { type: String, enum: preCheckoutStatuses }, preCheckoutNote: String,
+  preCheckoutRequestedAt: Date, preCheckoutRequestedBy: { type: oid, ref: 'User' },
+  preCheckoutConfirmedAt: Date, preCheckoutConfirmedBy: { type: oid, ref: 'User' },
+}, options)).index({ societyId: 1, checkedInAt: 1 }).index({ societyId: 1, status: 1, approvalExpiresAt: 1 })
+  .index({ societyId: 1, flatId: 1, createdAt: -1 }).index({ invitationId: 1 }, { sparse: true }));
 export const Delivery = model('Delivery', scopedActivity(new Schema({ ...flatStatus, carrier: String }, options)));
 export const MaintenanceRequest = model('MaintenanceRequest', scopedActivity(new Schema({
   ...flatStatus, title: String, category: String, priority: String,
@@ -147,10 +162,22 @@ export const MaintenanceRequest = model('MaintenanceRequest', scopedActivity(new
 export const Notice = model('Notice', new Schema({
   societyId, blockId: { type: oid, ref: 'Block' }, title: String, category: String,
   body: { type: String, maxlength: 5000 }, createdBy: { type: oid, ref: 'User' },
+  /** When the notice becomes visible (its status must also allow it). A draft carries its planned time. */
   publishedAt: { type: Date, required: true }, expiresAt: Date,
+  // Notice board fields; absent on older notices, which count as published to everybody. See notices/service.ts.
+  status: { type: String, enum: ['DRAFT', 'PUBLISHED', 'UNPUBLISHED', 'ARCHIVED'] },
+  priority: { type: String, enum: ['NORMAL', 'IMPORTANT', 'URGENT'] }, isPinned: Boolean,
+  targetAudience: { type: String, enum: ['ALL_RESIDENTS', 'OWNERS_ONLY', 'TENANTS_ONLY', 'SELECTED_BLOCKS'] },
+  targetBlockIds: { type: [{ type: oid, ref: 'Block' }], default: undefined }, createdByRole: String, updatedBy: { type: oid, ref: 'User' },
+  attachments: { type: [new Schema({ name: String, mime: String, bytes: Number }, { strict: 'throw' })], default: undefined },
 }, options).index({ societyId: 1, blockId: 1, publishedAt: 1 }).index({ societyId: 1, publishedAt: -1 }));
 export const NoticeRead = model('NoticeRead', new Schema({
   userId, societyId, noticeId: { type: oid, ref: 'Notice', required: true },
+  membershipId: { type: oid, ref: 'SocietyMembership' }, readAt: Date,
 }, options).index({ societyId: 1, userId: 1, noticeId: 1 }, { unique: true }));
+/** Bytes of a notice attachment, kept apart so listing notices never loads files. `_id` equals the attachment's id on the notice. */
+export const NoticeAttachment = model('NoticeAttachment', new Schema({
+  societyId, noticeId: { type: oid, ref: 'Notice', required: true }, content: { type: Buffer, required: true },
+}, options).index({ noticeId: 1 }));
 
-export const residentModels = [Society, Block, Flat, SocietyMembership, Notification, Visitor, Delivery, MaintenanceRequest, Notice, NoticeRead];
+export const residentModels = [Society, Block, Flat, SocietyMembership, Notification, Visitor, Delivery, MaintenanceRequest, Notice, NoticeRead, NoticeAttachment];

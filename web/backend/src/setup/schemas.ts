@@ -21,6 +21,8 @@ export const address = z.strictObject({
   city: line.optional(), state: line.optional(), country: z.string().regex(/^[A-Z]{2}$/).optional(), postalCode: line.optional(),
   latitude: z.number().min(-90).max(90).optional(), longitude: z.number().min(-180).max(180).optional(),
   timezone: z.string().max(100).refine(validTimezone, 'Enter an IANA timezone').optional(),
+  // Location master references (see location.ts). When sent, they decide country, state, city and postal code.
+  countryId: objectId.optional(), stateId: objectId.optional(), cityId: objectId.optional(), postalCodeId: objectId.optional(),
 });
 export const building = z.strictObject({
   code: blockCode, name: line.min(1), floors: integer(100).min(1), flatsPerFloor: integer(50).min(1),
@@ -84,11 +86,14 @@ export const registration = z.strictObject({
   contact: contact.optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).default('ACTIVE'),
   administrator: administratorInput.optional(),
+  /** Registers the society although one like it exists; set after the operator confirms. */
+  allowDuplicate: z.boolean().optional(),
 }).refine(data => data.address.country !== 'IN' || data.address.postalCode === undefined || /^\d{6}$/.test(data.address.postalCode),
   { path: ['address', 'postalCode'], message: 'Enter a six-digit Indian PIN code' });
+export const recordStatus = z.enum(['ACTIVE', 'INACTIVE']);
 export const unitInput = z.strictObject({
   blockId: objectId, floorNumber: z.number().int().min(-10).max(100), flatNumber: line.min(1).max(24),
-  flatType: line.optional(),
+  flatType: line.optional(), status: recordStatus.optional(),
 });
 export const floorInput = z.strictObject({
   blockId: objectId, floorNumber: z.number().int().min(-10).max(100), label: line.optional(),

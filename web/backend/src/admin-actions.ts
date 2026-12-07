@@ -5,9 +5,11 @@ import { z } from 'zod';
 import { User } from '../../../backend/src/auth/models';
 import { normalizeMobile, objectId, schemas } from '../../../backend/src/auth/schemas';
 import { normalizeUsername, usernameProblem } from '../../../backend/src/credentials/core';
+import { slotKeysFor } from '../../../backend/src/amenities/service';
+import { zonedInstant } from '../../../backend/src/core/zoned';
 import { HttpError } from '../../../backend/src/http';
 import {
-  Block, Delivery, Flat, MaintenanceRequest, Notice, Notification, roles as residentRoles, SocietyMembership, Visitor,
+  Block, Delivery, Flat, MaintenanceRequest, Notification, roles as residentRoles, SocietyMembership, Visitor,
 } from '../../../backend/src/resident/models';
 import { forbidden, requireActiveSociety, type Permission } from './access';
 import { AmenityBooking } from './dashboard.models';
@@ -35,7 +37,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
 export const visitorCategories = ['Guest', 'Delivery', 'Cab', 'Domestic staff', 'Service provider', 'Contractor', 'Vehicle', 'Other'] as const;
 export const maintenanceCategories = ['Plumbing', 'Electrical', 'Carpentry', 'Cleaning', 'Lift', 'Security', 'Common area', 'Other'] as const;
 export const maintenancePriorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
-export const noticeCategories = ['General', 'Maintenance', 'Security', 'Event', 'Billing', 'Emergency'] as const;
+export const noticeCategories = ['General', 'Maintenance', 'Security', 'Event', 'Billing', 'Emergency', 'Meeting', 'Festival / Event', 'Water / Electricity', 'Other'] as const;
 
 export const inputs = {
   resident: z.strictObject({
@@ -65,18 +67,7 @@ const flatLookup = z.strictObject({ q: z.string().trim().max(24).regex(/^[\w -]*
 const created = z.object({ id: objectId, status: z.string() });
 const option = z.object({ id: objectId, label: z.string() });
 
-/** Converts a wall-clock time in the society timezone into an instant. */
-export function zonedInstant(date: string, clock: string, timezone: string) {
-  const guess = Date.parse(date + 'T' + clock + ':00Z');
-  const offset = (at: number) => {
-    const parts = new Intl.DateTimeFormat('en', { timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(at));
-    const value = (type: string) => Number(parts.find(part => part.type === type)?.value);
-    return Date.UTC(value('year'), value('month') - 1, value('day'), value('hour'), value('minute'), value('second')) - at;
-  };
-  const first = guess - offset(guess);
-  return new Date(guess - offset(first));
-}
+export { zonedInstant };
 
 /** Deterministic id per actor, society and submission, so retries return the first record instead of creating another. */
 const recordId = (kind: string, actor: Actor, submission: string) =>
@@ -270,32 +261,14 @@ export function adminActionRoutes(identity: (req: Request) => Promise<Identity>)
         return { id: result.id, status: result.status };
       } },
 
-    { method: 'post', path: '/admin/notices', permission: 'notices:create', body: inputs.notice, output: created,
-      async run(actor, req) {
-        const input = inputs.notice.parse(req.body);
-        const { context } = actor;
-        if (input.blockId && !await Block.exists({ _id: input.blockId, societyId: context.id, status: 'ACTIVE' })) {
-          throw new HttpError(404, 'BLOCK_NOT_FOUND', 'Block unavailable in this society');
-        }
-        if (input.expiresOn && input.expiresOn <= localDay(context.timezone)) {
-          throw new HttpError(400, 'INVALID_DATE', 'The expiry date must be after today');
-        }
-        const result = await idempotent('notice', actor, input.submissionId, Notice as unknown as Model<never>, async id => {
-          await Notice.create({ _id: id, societyId: context.id, title: input.title, category: input.category, body: input.body,
-            createdBy: actor.userId, publishedAt: new Date(), ...(input.blockId && { blockId: input.blockId }),
-            ...(input.expiresOn && { expiresAt: zonedInstant(shiftDay(input.expiresOn, 1), '00:00', context.timezone) }) });
-          return { status: 'PUBLISHED' };
-        });
-        return { id: result.id, status: 'PUBLISHED' };
-      } },
-
     { method: 'post', path: '/admin/bookings', permission: 'amenities:book', body: inputs.booking, output: created,
       async run(actor, req) {
         const input = inputs.booking.parse(req.body);
         const { context } = actor;
         dateWindow(context, input.date, 90, 'Booking date');
         await societyFlat(context, input.flatId);
-        if (!await Amenity.exists({ _id: input.amenityId, societyId: context.id, status: 'ACTIVE' })) {
+        const amenity = await Amenity.findOne({ _id: input.amenityId, societyId: context.id, status: 'ACTIVE' }).select('bookingsPerSlot').lean();
+        if (!amenity) {
           throw new HttpError(404, 'AMENITY_NOT_FOUND', 'Amenity unavailable in this society');
         }
         if (!await SocietyMembership.exists({ societyId: context.id, flatId: input.flatId, userId: input.userId, ...liveMembership() })) {
@@ -310,8 +283,13 @@ export function adminActionRoutes(identity: (req: Request) => Promise<Identity>)
         const id = recordId('booking', actor, input.submissionId);
         if (await overlapping(id)) throw new HttpError(409, 'SLOT_UNAVAILABLE', 'The amenity is already booked for part of this time');
         const result = await idempotent('booking', actor, input.submissionId, AmenityBooking as unknown as Model<never>, bookingId => AmenityBooking.create({
-          _id: bookingId, societyId: context.id, userId: input.userId, amenityId: input.amenityId, startsAt, endsAt, status: 'APPROVED',
-        }));
+          _id: bookingId, societyId: context.id, userId: input.userId, amenityId: input.amenityId, startsAt, endsAt, status: 'APPROVED', flatId: input.flatId, decidedBy: actor.userId, decidedAt: new Date(),
+          // Holds the whole amenity, so a resident cannot book the same time through the app.
+          slotKeys: Array.from({ length: amenity.bookingsPerSlot ?? 1 }, (_, space) => slotKeysFor(startsAt, endsAt, space)).flat(),
+        })).catch(error => {
+          if (error instanceof HttpError && error.code === 'SUBMISSION_CONFLICT') throw new HttpError(409, 'SLOT_UNAVAILABLE', 'The amenity was booked for this time by another request');
+          throw error;
+        });
         if (result.created) {
           // Two concurrent requests can both pass the check above. The earlier record wins; the later one withdraws.
           const rival = await overlapping(id);

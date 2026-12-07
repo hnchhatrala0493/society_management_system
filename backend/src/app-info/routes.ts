@@ -7,6 +7,7 @@ import { guardContext } from '../guard/service.js';
 import { respond } from '../http.js';
 import { VisitorInvitation } from '../platform/models.js';
 import { Delivery, MaintenanceRequest, Notice, NoticeRead, Notification, Society, Visitor } from '../resident/models.js';
+import { noticesFor } from '../notices/visibility.js';
 import { membershipContext, profile, residentDashboard, type Identity } from '../resident/service.js';
 import { flatLabels, invitationView, visitorView } from '../visitors/common.js';
 
@@ -56,13 +57,12 @@ async function activeContext(identity: Identity) {
   return { context, staff };
 }
 
-async function recentActivity(scope: { societyId: string; flatId: string; blockId: string }, limit: number, before?: Date) {
+async function recentActivity(scope: { societyId: string; flatId: string; blockId: string; residentType: string }, limit: number, before?: Date) {
   const time = before ? { $lt: before } : { $exists: true };
   const [visits, deliveries, notices] = await Promise.all([
     Visitor.find({ societyId: scope.societyId, flatId: scope.flatId, updatedAt: time }).sort({ updatedAt: -1 }).limit(limit).lean(),
     Delivery.find({ societyId: scope.societyId, flatId: scope.flatId, updatedAt: time }).sort({ updatedAt: -1 }).limit(limit).lean(),
-    Notice.find({ societyId: scope.societyId, publishedAt: { $lte: new Date(), ...(before && { $lt: before }) },
-      $or: [{ blockId: null }, { blockId: scope.blockId }] }).sort({ publishedAt: -1 }).limit(limit).lean(),
+    Notice.find({ $and: [noticesFor(scope), ...(before ? [{ publishedAt: { $lt: before } }] : [])] }).sort({ publishedAt: -1 }).limit(limit).lean(),
   ]);
   const labels = await flatLabels([scope.flatId]);
   const items = [
@@ -103,15 +103,14 @@ export function appRoutes(config: Config) {
       run: async ({ identity }) => {
         const base = await residentDashboard(identity);
         if (base.nextAction !== 'DASHBOARD' || !base.flat || !base.society || !base.block) return base;
-        const scope = { societyId: base.society.id, flatId: base.flat.id, blockId: base.block.id };
+        const scope = { societyId: base.society.id, flatId: base.flat.id, blockId: base.block.id, residentType: base.resident.type };
         const now = new Date();
         const labels = new Map([[scope.flatId, base.flat.formattedNumber]]);
         const [pending, expected, notices, maintenance, deliveries, activity] = await Promise.all([
           Visitor.find({ societyId: scope.societyId, flatId: scope.flatId, status: 'PENDING', approvalExpiresAt: { $gt: now } }).sort({ createdAt: -1 }).limit(5).lean(),
           VisitorInvitation.find({ societyId: scope.societyId, flatId: scope.flatId, status: { $in: ['PENDING', 'ACCEPTED'] }, expiresAt: { $gt: now } })
             .sort({ validFrom: 1 }).limit(5).lean(),
-          Notice.find({ societyId: scope.societyId, publishedAt: { $lte: now }, $and: [{ $or: [{ blockId: null }, { blockId: scope.blockId }] },
-            { $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] }] }).sort({ publishedAt: -1 }).limit(3).lean(),
+          Notice.find(noticesFor(scope)).sort({ isPinned: -1, publishedAt: -1 }).limit(3).lean(),
           MaintenanceRequest.find({ societyId: scope.societyId, flatId: scope.flatId, status: { $in: ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED'] } })
             .sort({ updatedAt: -1 }).limit(3).lean(),
           Delivery.find({ societyId: scope.societyId, flatId: scope.flatId, status: 'PENDING' }).sort({ createdAt: -1 }).limit(3).lean(),
@@ -133,7 +132,7 @@ export function appRoutes(config: Config) {
       query: z.strictObject({ limit: cursorQuery.limit, before: z.iso.datetime().optional() }), run: async ({ identity, query }) => {
         const { active } = await membershipContext(identity);
         if (!active) return { items: [], nextCursor: null };
-        return recentActivity({ societyId: active.society.id, flatId: active.flat.id, blockId: active.block.id }, query.limit, query.before ? new Date(query.before) : undefined);
+        return recentActivity({ societyId: active.society.id, flatId: active.flat.id, blockId: active.block.id, residentType: active.residentType }, query.limit, query.before ? new Date(query.before) : undefined);
       } }),
 
     define({ method: 'get', path: '/dashboard/pending-actions', tag: 'Dashboard', summary: 'Things waiting for you: visitor approvals and deliveries to handle',

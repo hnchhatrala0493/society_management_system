@@ -3,6 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage, request } from '../api';
 import { Button } from '../components/ui/button';
+import { AvatarCell } from '../components/InitialAvatar';
+import { csv } from '../csv';
 import { localTime, roleLabel } from '../format';
 import type { Page } from '../setup/types';
 import type { Society } from '../types';
@@ -10,10 +12,8 @@ import { CredentialAccess } from './CredentialAccess';
 import '../setup/setup.css';
 
 type Resident = { _id: string; userId?: string; fullName?: string; flatNumber?: string; residentType: string; accountStatus?: string };
-type Visitor = { _id: string; fullName?: string; purpose?: string; status: string; expectedAt?: string };
 const residentColumns = ['Name', 'Flat', 'Resident Type', 'Account Status'];
 const residentValues = (row: Resident) => [row.fullName ?? '', row.flatNumber ?? '', roleLabel(row.residentType), row.accountStatus ?? ''];
-const csv = (value: string) => '"' + (/^[\s]*[=+@-]|^[\t\r\n]/.test(value) ? "'" : '') + value.replaceAll('"', '""') + '"';
 
 const records = {
   deliveries: { path: '/admin/deliveries', title: 'Delivery Register', columns: ['Carrier', 'Status', 'Received'],
@@ -25,7 +25,7 @@ const records = {
   guards: { path: '/admin/guards', title: 'Security Guard Assignments', columns: ['Guard', 'Status'],
     values: (row: { fullName?: string; status: string }) => [row.fullName ?? '', roleLabel(row.status)] },
 };
-type RecordType = 'residents' | 'visitors' | keyof typeof records;
+type RecordType = 'residents' | keyof typeof records;
 
 export function OperationalRecords({ society, type }: { society: Society; type: RecordType }) {
   const [page, setPage] = useState(1);
@@ -33,23 +33,18 @@ export function OperationalRecords({ society, type }: { society: Society; type: 
   const [access, setAccess] = useState<string | null>(null);
   const residentParams = { page, residentType: residentType || undefined };
   const residents = type === 'residents';
-  const config = type === 'residents' || type === 'visitors' ? undefined : records[type];
+  const config = type === 'residents' ? undefined : records[type];
   // Login access (status, one-time codes, trusted phones) for residents and guards of this society.
   const loginAccess = (residents && society.permissions.includes('residents:read')) || (type === 'guards' && society.permissions.includes('security:read'));
   const entries = useQuery({
     queryKey: ['society', society.id, type, page, residentType, society.permissionVersion],
     queryFn: async ({ signal }) => {
-      if (residents) {
+      if (!config) {
         const result = await request<Page<Resident>>('/admin/residents', { signal, params: residentParams });
         return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, cells: residentValues(row) })) };
       }
-      if (config) {
-        const result = await request<Page<{ _id: string; userId?: string; status: string; createdAt?: string }>>(config.path, { signal, params: { page } });
-        return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, cells: config.values(row, society.timezone) })) };
-      }
-      const result = await request<Page<Visitor>>('/admin/visitors', { signal, params: { page } });
-      return { ...result, items: result.items.map(row => ({ id: row._id, userId: undefined as string | undefined,
-        cells: [row.fullName ?? '', row.purpose ?? '', roleLabel(row.status), row.expectedAt ? localTime(row.expectedAt, society.timezone) : ''] })) };
+      const result = await request<Page<{ _id: string; userId?: string; status: string; createdAt?: string }>>(config.path, { signal, params: { page } });
+      return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, cells: config.values(row, society.timezone) })) };
     },
   });
   const exportPage = useMutation({
@@ -66,7 +61,7 @@ export function OperationalRecords({ society, type }: { society: Society; type: 
     onError: error => toast.error(errorMessage(error)),
   });
   return <section className="panel setup-section">
-    <header className="setup-title"><h2>{residents ? 'Resident Directory' : config?.title ?? 'Visitor Register'}</h2>
+    <header className="setup-title"><h2>{residents ? 'Resident Directory' : config?.title}</h2>
       {residents && <div className="setup-actions">
         <label>Resident type <select value={residentType} disabled={exportPage.isPending} onChange={event => {
           setResidentType(event.target.value);
@@ -79,11 +74,11 @@ export function OperationalRecords({ society, type }: { society: Society; type: 
           onClick={() => exportPage.mutate(residentParams)}>Export this page</Button>}
       </div>}</header>
     {entries.isPending ? <div className="skeleton skeleton-banner" role="status" aria-label="Loading records" /> :
-      entries.isError ? <p role="alert">{errorMessage(entries.error)}</p> :
+      entries.isError ? <div><p role="alert">{errorMessage(entries.error)}</p><Button variant="outline" onClick={() => void entries.refetch()}>Retry</Button></div> :
       entries.data.items.length ? <div className="setup-table"><table>
-        <thead><tr>{(residents ? residentColumns : config?.columns ?? ['Name', 'Purpose', 'Status', 'Expected']).map(label => <th scope="col" key={label}>{label}</th>)}
+        <thead><tr>{(residents ? residentColumns : config?.columns ?? []).map(label => <th scope="col" key={label}>{label}</th>)}
           {loginAccess && <th scope="col">Login access</th>}</tr></thead>
-        <tbody>{entries.data.items.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={index}>{cell || '—'}</td>)}
+        <tbody>{entries.data.items.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={index}>{index ? cell || '—' : <AvatarCell name={cell} single={!residents && type !== 'guards'}>{cell || '—'}</AvatarCell>}</td>)}
           {loginAccess && <td>{row.userId ? <Button variant="outline" onClick={() => setAccess(row.userId ?? null)}>Manage</Button> : '—'}</td>}</tr>)}</tbody>
       </table></div> : <p>No records found.</p>}
     {entries.data && entries.data.pagination.total > entries.data.pagination.limit && <div className="setup-actions">

@@ -1,9 +1,8 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRealtime, type RealtimeEvent } from '../hooks/useRealtime';
 import { apiRequest, newRequestId } from '../services/api';
-import type { ApiVisitor, AttendanceState, Page, Profile } from './model';
+import type { AttendanceState, Page, Profile } from './model';
 import { GuardBadge, GuardButton, GuardCard, GuardConfirm, GuardEmpty, GuardField, GuardLoading, GuardNotice, GuardText, GuardTitle, guardStyles } from './ui';
 
 /*
@@ -12,11 +11,11 @@ import { GuardBadge, GuardButton, GuardCard, GuardConfirm, GuardEmpty, GuardFiel
  */
 
 type FlatRef = { id: string; label: string };
-const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString() : '—';
-const minutes = (value: number) => value >= 60 ? Math.floor(value / 60) + ' h ' + (value % 60) + ' min' : value + ' min';
+export const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString() : '—';
+export const minutes = (value: number) => value >= 60 ? Math.floor(value / 60) + ' h ' + (value % 60) + ' min' : value + ' min';
 
 /** Loads a resource with loading, error and retry states, and reloads on the given real-time events. */
-function useResource<T>(path: string | null, events: readonly RealtimeEvent[] = []) {
+export function useResource<T>(path: string | null, events: readonly RealtimeEvent[] = []) {
   const [data, setData] = useState<T>();
   const [busy, setBusy] = useState(Boolean(path));
   const [error, setError] = useState('');
@@ -45,7 +44,7 @@ function useResource<T>(path: string | null, events: readonly RealtimeEvent[] = 
 }
 
 /** Runs a write with a busy flag and a readable error. */
-function useAction() {
+export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -61,7 +60,7 @@ function useAction() {
   return { busy, error, message, run };
 }
 
-function State({ busy, error, onRetry, children }: { busy: boolean; error: string; onRetry: () => void; children?: ReactNode }) {
+export function State({ busy, error, onRetry, children }: { busy: boolean; error: string; onRetry: () => void; children?: ReactNode }) {
   return <>
     {busy && <GuardLoading label="Contacting gate services" />}
     {error && <><GuardNotice text={error} error /><GuardButton label="Retry" secondary onPress={onRetry} /></>}
@@ -69,11 +68,11 @@ function State({ busy, error, onRetry, children }: { busy: boolean; error: strin
   </>;
 }
 
-function Feedback({ action }: { action: ReturnType<typeof useAction> }) {
+export function Feedback({ action }: { action: ReturnType<typeof useAction> }) {
   return <>{action.error && <GuardNotice text={action.error} error />}{action.message && <GuardNotice text={action.message} />}</>;
 }
 
-const post = <T,>(path: string, body?: object) => apiRequest<T>(path, { method: 'POST', body: JSON.stringify(body ?? {}) });
+export const post = <T,>(path: string, body?: object) => apiRequest<T>(path, { method: 'POST', body: JSON.stringify(body ?? {}) });
 
 /* ------------------------------------------------------------------ Shift */
 
@@ -232,54 +231,6 @@ export function LiveNotifications() {
   </State>;
 }
 
-/* --------------------------------------------------------------- QR passes */
-
-type Pass = { passId: string; guestName: string; guestCount: number; purpose: string | null; vehicleNumber: string | null; flat: FlatRef | null;
-  invitedBy: string; validFrom: string; expiresAt: string; usesRemaining: number };
-
-export function LiveScanner({ enabled }: { enabled: boolean }) {
-  const [permission, requestPermission] = useCameraPermissions();
-  const [camera, setCamera] = useState(false);
-  const [torch, setTorch] = useState(false);
-  const [token, setToken] = useState('');
-  const [pass, setPass] = useState<Pass>();
-  const [admitted, setAdmitted] = useState<ApiVisitor>();
-  const action = useAction();
-  const scanned = useRef(false);
-  const requestId = useRef('');
-  const verify = (value: string) => action.run(async () => {
-    setPass(undefined); setAdmitted(undefined);
-    setPass(await post<Pass>('/guard/passes/verify', { token: value.trim() }));
-    requestId.current = newRequestId();
-  });
-  if (!enabled) return <GuardEmpty icon="qr-code-outline" title="QR passes are not enabled" copy="Your society has not enabled resident QR visitor passes." />;
-  return <GuardCard><GuardTitle>Scan a visitor pass</GuardTitle>
-    {camera ? <><View style={{ height: 270, backgroundColor: '#102744', borderRadius: 15, overflow: 'hidden' }}>
-      <CameraView style={{ flex: 1 }} enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        onBarcodeScanned={({ data }) => { if (scanned.current) return; scanned.current = true; setCamera(false); setToken(data); void verify(data); }}
-        onMountError={() => setCamera(false)} /></View>
-      <View style={guardStyles.wrap}><GuardButton label={torch ? 'Flashlight off' : 'Flashlight on'} secondary onPress={() => setTorch(!torch)} />
-        <GuardButton label="Close camera" secondary onPress={() => setCamera(false)} /></View></>
-      : <GuardButton label="Open camera" icon="camera-outline" secondary onPress={() => void (async () => {
-        if (!(permission?.granted || (await requestPermission()).granted)) return;
-        scanned.current = false; setCamera(true);
-      })()} />}
-    <GuardField label="Or enter the pass code" autoCapitalize="none" autoCorrect={false} maxLength={512} value={token} onChangeText={value => { setToken(value); setPass(undefined); }} />
-    <GuardButton label="Verify pass" disabled={action.busy || token.trim().length < 16} onPress={() => void verify(token)} />
-    {action.busy && <GuardLoading label="Verifying with the server" />}
-    {action.error && <GuardNotice text={action.error} error />}
-    {pass && !admitted && <GuardCard><GuardBadge label="Valid pass" tone="success" /><GuardTitle>{pass.guestName}{pass.guestCount > 1 ? ' +' + (pass.guestCount - 1) : ''}</GuardTitle>
-      <GuardText>{pass.flat?.label ?? 'Flat'} · invited by {pass.invitedBy}</GuardText>
-      {pass.purpose && <GuardText>{pass.purpose}</GuardText>}{pass.vehicleNumber && <GuardText>Vehicle · {pass.vehicleNumber}</GuardText>}
-      <GuardText muted>Valid until {when(pass.expiresAt)}</GuardText>
-      <GuardButton label="Check in guest" disabled={action.busy} onPress={() => void action.run(async () => {
-        setAdmitted(await post<ApiVisitor>('/guard/passes/check-in', { token: token.trim(), clientRequestId: requestId.current }));
-        setPass(undefined); setToken('');
-      })} /></GuardCard>}
-    {admitted && <GuardNotice text={admitted.name + ' checked in for ' + admitted.flat.label + '.'} />}
-  </GuardCard>;
-}
-
 /* ------------------------------------------------------------------- Staff */
 
 type Staff = { id: string; name: string; category: string; status: string; flats: FlatRef[]; inside: boolean; checkedInAt: string | null };
@@ -303,45 +254,6 @@ export function LiveStaff() {
         <View style={guardStyles.wrap}><GuardBadge label={row.category} /><GuardBadge label={row.inside ? 'inside' : 'outside'} tone={row.inside ? 'success' : 'neutral'} /></View>
         <GuardText muted>{row.flats.map(flat => flat.label).join(', ') || 'No active flat'}{row.inside ? ' · since ' + when(row.checkedInAt) : ''}</GuardText>
         <GuardButton label={row.inside ? 'Check out' : 'Check in'} disabled={action.busy || row.status !== 'ACTIVE'} onPress={() => void move(row)} /></GuardCard>)}
-    </State>
-  </>;
-}
-
-/* ---------------------------------------------------------------- Vehicles */
-
-type VehicleVisit = { id: string; vehicleNumber: string; vehicleType: string; flat: FlatRef | null; authorization: string; entryTime: string };
-const vehicleTypes = ['Car', 'Bike', 'Scooter', 'Auto', 'Truck', 'Van', 'Other'] as const;
-
-export function LiveVehicles() {
-  const inside = useResource<Page<VehicleVisit>>('/guard/vehicles/inside?limit=50', ['dashboard:updated']);
-  const action = useAction();
-  const [number, setNumber] = useState('');
-  const [type, setType] = useState<(typeof vehicleTypes)[number]>('Car');
-  const [visitorId, setVisitorId] = useState('');
-  const key = useRef('');
-  return <>
-    <GuardCard><GuardTitle>Vehicle entry</GuardTitle>
-      <GuardText muted>Registered resident vehicles are admitted directly. Other vehicles need a resident-approved visitor.</GuardText>
-      <GuardField label="Vehicle number" autoCapitalize="characters" maxLength={16} value={number} onChangeText={value => { setNumber(value); key.current = ''; }} />
-      <View style={guardStyles.wrap}>{vehicleTypes.map(value => <GuardButton key={value} label={value} secondary selected={type === value} onPress={() => setType(value)} />)}</View>
-      <GuardField label="Approved visitor ID (if not a resident vehicle)" autoCapitalize="none" maxLength={24} value={visitorId} onChangeText={setVisitorId} />
-      <Feedback action={action} />
-      <GuardButton label="Check in vehicle" disabled={action.busy || number.trim().length < 4} onPress={() => void action.run(async () => {
-        key.current ||= newRequestId();
-        await post('/guard/vehicles/check-in', { clientRequestId: key.current, vehicleNumber: number.trim().toUpperCase(), vehicleType: type, ...(visitorId.trim() && { visitorId: visitorId.trim() }) });
-        key.current = ''; setNumber(''); setVisitorId('');
-        await inside.reload();
-        return 'Vehicle checked in.';
-      })} /></GuardCard>
-    <GuardTitle>Inside now</GuardTitle>
-    <State busy={inside.busy} error={inside.error} onRetry={inside.reload}>
-      {inside.data && !inside.data.items.length && <GuardText muted>No vehicles inside.</GuardText>}
-      {inside.data?.items.map(row => <GuardCard key={row.id}><GuardTitle>{row.vehicleNumber}</GuardTitle>
-        <GuardText>{row.vehicleType} · {row.flat?.label ?? 'Visitor'} · {row.authorization === 'RESIDENT_VEHICLE' ? 'resident' : 'approved visitor'}</GuardText>
-        <GuardText muted>Entered {when(row.entryTime)}</GuardText>
-        <GuardButton label="Check out" secondary disabled={action.busy} onPress={() => void action.run(async () => {
-          await post('/guard/vehicles/' + row.id + '/check-out'); await inside.reload(); return row.vehicleNumber + ' checked out.';
-        })} /></GuardCard>)}
     </State>
   </>;
 }

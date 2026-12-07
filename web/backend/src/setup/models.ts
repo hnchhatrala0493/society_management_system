@@ -1,4 +1,6 @@
 import { model, Schema } from 'mongoose';
+import { Amenity } from '../../../../backend/src/amenities/models';
+import { ParkingSlot } from '../../../../backend/src/vehicles/models';
 
 const opts = { timestamps: true, strict: 'throw' } as const;
 const societyId = { type: Schema.Types.ObjectId, ref: 'Society', required: true };
@@ -11,10 +13,8 @@ export const Floor = model('Floor', new Schema({
 export const Gate = model('Gate', new Schema({
   societyId, name: label, direction: { type: String, enum: ['ENTRY', 'EXIT', 'BOTH'], required: true }, status,
 }, opts).index({ societyId: 1, name: 1 }, { unique: true }));
-export const ParkingSlot = model('ParkingSlot', new Schema({
-  societyId, name: label, visitor: { type: Boolean, required: true, default: false }, status,
-}, opts).index({ societyId: 1, name: 1 }, { unique: true }));
-export const Amenity = model('Amenity', new Schema({ societyId, name: label, status }, opts).index({ societyId: 1, name: 1 }, { unique: true }));
+export { ParkingSlot };
+export { Amenity };
 export const EmergencyContact = model('EmergencyContact', new Schema({ societyId, name: label, phone: label, status }, opts)
   .index({ societyId: 1, phone: 1 }, { unique: true }));
 export const SocietyCommittee = model('SocietyCommittee', new Schema({

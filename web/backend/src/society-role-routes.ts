@@ -6,7 +6,7 @@ import { User } from '../../../backend/src/auth/models';
 import { HttpError, respond } from '../../../backend/src/http';
 import { Society } from '../../../backend/src/resident/models';
 import { AdminGrant, assignedSocieties, requireActiveSociety, requireSociety } from './access';
-import { permissions, rolePermissions, societyRoles, type Permission, type SocietyRole } from './role-catalog';
+import { permissions, roleCeiling, societyRoles, type Permission, type SocietyRole } from './role-catalog';
 import { permissionRegistry, portalModules, roleCatalog } from './role-registry';
 import { roleConflict, rolePolicy, saveRolePolicy, societyRoleDefaults, SocietyRoleRevision, type RolePolicy, type RoleProfile } from './society-role-policy';
 import { listSocieties } from './setup/routes';
@@ -30,7 +30,7 @@ function selectRole(policy: RolePolicy, id: unknown) {
 }
 function checkedPermissions(base: SocietyRole, requested: Permission[]) {
   const chosen = new Set(requested);
-  const ceiling = rolePermissions[base];
+  const ceiling = roleCeiling(base);
   if ([...chosen].some(code => !ceiling.includes(code))) throw new HttpError(400, 'PERMISSION_OUTSIDE_TEMPLATE', 'Permissions must stay within the base role');
   if (!chosen.has('dashboard:read')) throw new HttpError(400, 'MANDATORY_PERMISSION', 'Dashboard access is required for portal roles');
   for (const code of chosen) {
@@ -179,7 +179,7 @@ export function registerSocietyRoleRoutes(app: Express, actorFor: (req: Request)
     if (!body.changes) return changePermissions(context, body, role, body.permissions!, 'permissions.updated');
     const registry = new Set((await permissionRegistry()).map(item => item.code));
     const codes = body.changes.map(item => item.code);
-    if (new Set(codes).size !== codes.length || codes.some(code => !registry.has(code) || !rolePermissions[role.base].includes(code))) {
+    if (new Set(codes).size !== codes.length || codes.some(code => !registry.has(code) || !roleCeiling(role.base).includes(code))) {
       throw new HttpError(400, 'INVALID_PERMISSION_CHANGE', 'Each change must target a unique supported permission within the base role');
     }
     const requested = new Set(role.permissions);

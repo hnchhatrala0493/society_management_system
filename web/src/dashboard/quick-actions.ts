@@ -5,7 +5,7 @@ export const quickActions = [
   { key: 'resident', label: 'Add Resident', permission: 'residents:create', tint: 'blue', path: '/admin/residents' },
   { key: 'visitor', label: 'Invite Visitor', permission: 'visitors:create', tint: 'violet', path: '/admin/visitors/invitations' },
   { key: 'delivery', label: 'Log Delivery', permission: 'deliveries:create', tint: 'amber', path: '/admin/deliveries' },
-  { key: 'notice', label: 'Create Notice', permission: 'notices:create', tint: 'cyan', path: '/admin/notices' },
+  { key: 'notice', label: 'Create Notice', permission: 'notices:publish', tint: 'cyan', path: '/admin/notices' },
   { key: 'maintenance', label: 'Raise Maintenance Request', permission: 'maintenance:create', tint: 'rose', path: '/admin/maintenance/requests' },
   { key: 'booking', label: 'Book Amenity', permission: 'amenities:book', tint: 'green', path: '/admin/bookings' },
 ] as const;

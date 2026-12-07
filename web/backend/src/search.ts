@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Request } from 'express';
 import { User } from '../../../backend/src/auth/models';
 import { Delivery, Flat, MaintenanceRequest, Notice, SocietyMembership, Visitor } from '../../../backend/src/resident/models';
+import { publishedStatus } from '../../../backend/src/notices/visibility';
 import { Vehicle } from './dashboard.models';
 import { audit } from './setup/service';
 import { requireActiveSociety, type Permission } from './access';
@@ -40,9 +41,9 @@ export function searchRoute(identity: (request: Request) => Promise<{ claims: { 
           .then(rows => rows.map(row => ({ id: String(row._id), label: row.carrier ?? '', category: 'Deliveries', path: '/deliveries' }))) : [],
         allowed('maintenance:read') ? MaintenanceRequest.find({ societyId, title: term }).select('title').sort({ createdAt: -1, _id: -1 }).limit(5).lean()
           .then(rows => rows.map(row => ({ id: String(row._id), label: row.title ?? '', category: 'Maintenance', path: '/maintenance' }))) : [],
-        allowed('notices:read') ? Notice.find({ societyId, title: term, publishedAt: { $lte: new Date() } }).select('title').sort({ publishedAt: -1, _id: -1 }).limit(5).lean()
+        allowed('notices:read') ? Notice.find({ societyId, title: term, publishedAt: { $lte: new Date() }, status: publishedStatus } as never).select('title').sort({ publishedAt: -1, _id: -1 }).limit(5).lean()
           .then(rows => rows.map(row => ({ id: String(row._id), label: row.title ?? '', category: 'Notices', path: '/notices' }))) : [],
-        allowed('parking:read') ? Vehicle.find({ societyId, registrationNumber: term }).select('registrationNumber').sort({ registrationNumber: 1, _id: 1 }).limit(5).lean()
+        allowed('parking:read') ? Vehicle.find({ societyId, registrationNumber: term, deletedAt: { $exists: false } } as never).select('registrationNumber').sort({ registrationNumber: 1, _id: 1 }).limit(5).lean()
           .then(rows => rows.map(row => ({ id: String(row._id), label: row.registrationNumber, category: 'Vehicles', path: '/parking' }))) : [],
       ]);
       return groups.flat();

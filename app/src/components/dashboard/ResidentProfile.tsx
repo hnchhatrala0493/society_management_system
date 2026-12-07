@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { apiRequest, endSession } from '../../services/api';
+import { useUnsavedWork } from '../../services/societies';
 import { Button, Field, Frame, Header, s } from '../../ui';
 
 type Profile = { fullName: string | null; mobileNumber: string; email: string | null; profileCompleted: boolean };
@@ -22,6 +23,8 @@ export function ResidentProfile({ children }: { children?: ReactNode }) {
     }).catch(cause => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
   }, [attempt]);
+
+  useUnsavedWork(Boolean(profile) && (name !== (profile?.fullName ?? '') || email !== (profile?.email ?? '')));
 
   async function save() {
     setBusy(true);

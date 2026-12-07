@@ -1,12 +1,14 @@
 import { Types } from 'mongoose';
-import { REALTIME_EVENTS } from '../constants';
-import { User, Visitor, VisitorInvitation, VisitorPass, type VisitorDoc } from '../models/shared';
+import { NOTIFICATION_TYPES, REALTIME_EVENTS } from '../constants';
+import { User, Visitor, VisitorInvitation, VisitorInvitationPhoto, VisitorPass, type VisitorDoc } from '../models/shared';
 import { publish, rooms } from '../sockets/publisher';
 import { deterministicId, sha256 } from '../utils/crypto';
 import { AppError, errors } from '../utils/http';
 import { pageResult, skip, type PageInput } from '../utils/pagination';
+import { maskMobile } from '../utils/phone';
 import { dayRange, zonedDayRange } from '../utils/time';
 import { audit } from './audit.service';
+import { notify } from './notification.service';
 import { flatLabels, visitorView, type GuardContext, type VisitorService } from './visitor.service';
 import { filter as q } from '../utils/query';
 
@@ -20,7 +22,7 @@ const invalid = () => passError('PASS_INVALID', 'This pass is not valid for this
  */
 export const entryCodeFor = (token: string) => { const head = sha256(token).slice(0, 10).toUpperCase(); return head.slice(0, 5) + '-' + head.slice(5); };
 const normalizeCode = (code: string) => code.replace(/[^A-Fa-f0-9]/g, '').toLowerCase();
-type Lookup = { token: string } | { code: string };
+type Lookup = { token: string } | { code: string } | { passId: string };
 
 export const displayName = (fullName?: string | null) => {
   const parts = (fullName ?? '').trim().split(/\s+/).filter(Boolean);
@@ -29,7 +31,7 @@ export const displayName = (fullName?: string | null) => {
 };
 
 export class PassService {
-  constructor(private visitors: VisitorService) {}
+  constructor(private visitors: VisitorService, private validationMinutes = 10) {}
 
   private enabled(ctx: GuardContext) {
     if (!ctx.assignment.settings.qrVisitorPassEnabled || !ctx.assignment.enabledModules.includes('visitors')) throw errors.moduleDisabled('QR visitor pass');
@@ -40,6 +42,7 @@ export class PassService {
    * usage limit and that the inviting resident is still authorized for the flat.
    */
   private async find(ctx: GuardContext, lookup: Lookup) {
+    if ('passId' in lookup) return VisitorPass.findOne({ _id: lookup.passId, societyId: ctx.assignment.societyId }).lean();
     if ('token' in lookup) return VisitorPass.findOne({ tokenDigest: sha256(lookup.token) }).lean();
     const code = normalizeCode(lookup.code);
     if (code.length !== 10) throw passError('PASS_INVALID', 'Enter the 10-character pass code', 400);
@@ -86,6 +89,61 @@ export class PassService {
     return this.summary(await this.inspect(ctx, { code }));
   }
 
+  /**
+   * Scan at the gate. CHECK_IN: every check of `inspect`, then remembers that this guard, at this gate, has seen the QR, which is
+   * what lets `admit` accept an invitation id instead of the token. CHECK_OUT: finds the guest who entered with this pass.
+   */
+  async validateQr(ctx: GuardContext, lookup: Lookup, intent: 'CHECK_IN' | 'CHECK_OUT') {
+    const { societyId, societyName, gateId, gateName } = ctx.assignment;
+    const pass = await this.find(ctx, lookup);
+    if (!pass || String(pass.societyId) !== societyId) throw invalid();
+    const inside = await Visitor.findOne({ societyId, passId: pass._id, status: 'CHECKED_IN' }).lean<VisitorDoc & { _id: Types.ObjectId }>();
+    if (intent === 'CHECK_OUT') {
+      if (!inside) throw passError('NOT_CHECKED_IN', 'Nobody is inside with this pass');
+      return { valid: true, action: 'CHECK_OUT' as const, visitor: visitorView(inside, await flatLabels([inside.flatId])) };
+    }
+    if (inside) throw passError('ALREADY_CHECKED_IN', 'This visitor is already inside');
+    const data = await this.inspect(ctx, lookup);
+    const { invitation } = data;
+    const now = new Date(), validFor = this.validationMinutes * 60_000;
+    const firstScan = !data.pass.validatedAt || now.getTime() - data.pass.validatedAt.getTime() > validFor;
+    await VisitorPass.updateOne({ _id: data.pass._id }, { $set: { validatedBy: ctx.userId, validatedGateId: gateId, validatedAt: now } });
+    if (firstScan) {
+      await notify({ userIds: await this.visitors.residentIds(societyId, invitation.flatId), societyId, app: 'resident', type: NOTIFICATION_TYPES.visitorArrived,
+        title: 'Visitor at the gate', message: `${invitation.guestName ?? 'Your guest'} has arrived at ${gateName}.`, resourceType: 'VisitorInvitation', resourceId: String(invitation._id) });
+    }
+    return { ...await this.summary(data), action: 'CHECK_IN' as const, category: invitation.category ?? 'Guest', maskedMobile: maskMobile(invitation.guestMobile),
+      company: invitation.company ?? null, instructions: invitation.instructions ?? null, expectedArrivalAt: invitation.expectedArrivalAt ?? invitation.validFrom,
+      expectedDepartureAt: invitation.expectedDepartureAt ?? null, society: { id: societyId, name: societyName }, gate: { id: gateId, name: gateName },
+      confirmBefore: new Date(now.getTime() + validFor), hasPhoto: Boolean(await VisitorInvitationPhoto.exists({ invitationId: invitation._id, societyId })) };
+  }
+
+  /** The guest photo, only for the guard who has just validated the QR at this gate. */
+  async photo(ctx: GuardContext, invitationId: string) {
+    const { societyId, gateId } = ctx.assignment;
+    const scanned = await VisitorPass.exists({ societyId, invitationId, revokedAt: { $exists: false }, validatedBy: ctx.userId, validatedGateId: gateId,
+      validatedAt: { $gt: new Date(Date.now() - this.validationMinutes * 60_000) } });
+    const row = scanned && await VisitorInvitationPhoto.findOne({ invitationId, societyId }).select('+content mime');
+    if (!row?.content) throw errors.notFound('Photo');
+    return { dataUri: `data:${row.mime};base64,${Buffer.from(row.content).toString('base64')}` };
+  }
+
+  /** Confirms the check-in of a QR this guard has just validated at this gate. */
+  async admit(ctx: GuardContext, input: { invitationId: string; gateId?: string; verificationNote?: string; visitorCount?: number; vehicleNumber?: string }) {
+    this.visitors.requireGate(ctx, input.gateId);
+    const { societyId, gateId } = ctx.assignment;
+    const pass = await VisitorPass.findOne({ societyId, invitationId: input.invitationId }).sort({ validatedAt: -1, _id: -1 }).lean();
+    if (!pass) throw errors.notFound('Invitation');
+    if (await Visitor.exists({ societyId, passId: pass._id, status: 'CHECKED_IN' })) throw passError('ALREADY_CHECKED_IN', 'This visitor is already inside');
+    const fresh = pass.validatedAt && pass.validatedAt.getTime() > Date.now() - this.validationMinutes * 60_000;
+    if (!fresh || String(pass.validatedBy) !== ctx.userId || String(pass.validatedGateId) !== gateId) {
+      throw passError('QR_VALIDATION_REQUIRED', "Scan the visitor's QR code again before checking in");
+    }
+    const { visitor } = await this.checkIn(ctx, { lookup: { passId: String(pass._id) }, validated: true, clientRequestId: 'visit:' + String(pass._id) + ':' + (pass.useCount ?? 0),
+      visitorCount: input.visitorCount, vehicleNumber: input.vehicleNumber, notes: input.verificationNote });
+    return visitor;
+  }
+
   /** Status of a pass of this society, without the token. */
   async status(ctx: GuardContext, passId: string) {
     this.enabled(ctx);
@@ -110,10 +168,13 @@ export class PassService {
     return this.checkIn(ctx, { ...input, lookup, expectedPassId: passId });
   }
 
-  async checkIn(ctx: GuardContext, input: { token?: string; lookup?: Lookup; expectedPassId?: string; clientRequestId: string; visitorCount?: number; vehicleNumber?: string; notes?: string }) {
+  async checkIn(ctx: GuardContext, input: { token?: string; lookup?: Lookup; expectedPassId?: string; clientRequestId: string; visitorCount?: number; vehicleNumber?: string; notes?: string;
+    /** From `admit`: uses up the guard's QR validation, so a repeated confirmation is refused instead of replayed. */
+    validated?: boolean }) {
     const { societyId, gateId } = ctx.assignment;
     const visitorId = new Types.ObjectId(deterministicId('guard-pass-checkin', societyId, ctx.userId, input.clientRequestId));
     const existing = await Visitor.findOne({ _id: visitorId, societyId }).lean<VisitorDoc & { _id: Types.ObjectId }>();
+    if (existing && input.validated) throw passError('ALREADY_CHECKED_IN', 'This visitor is already checked in');
     if (existing) {
       // Idempotent retry of the same check-in request: no second pass use.
       return { visitor: visitorView(existing, await flatLabels([existing.flatId]), { fullMobile: true }), duplicate: true };
@@ -123,19 +184,21 @@ export class PassService {
     const now = new Date();
     // Atomic consumption prevents replay and concurrent duplicate check-ins.
     const consumed = await VisitorPass.findOneAndUpdate({
-      _id: data.pass._id, societyId, revokedAt: { $exists: false }, expiresAt: { $gt: now },
+      _id: data.pass._id, societyId, revokedAt: { $exists: false }, expiresAt: { $gt: now }, ...(input.validated && { validatedBy: ctx.userId }),
       $expr: { $lt: [{ $ifNull: ['$useCount', 0] }, { $ifNull: ['$maxUses', 1] }] },
-    }, { $inc: { useCount: 1 }, $set: { lastUsedAt: now } }, { returnDocument: 'after' }).lean();
+    }, { $inc: { useCount: 1 }, $set: { lastUsedAt: now }, $unset: { validatedBy: 1, validatedGateId: 1, validatedAt: 1 } }, { returnDocument: 'after' }).lean();
     if (!consumed) throw passError('PASS_ALREADY_USED', 'This pass has already been used');
     if ((consumed.useCount ?? 1) >= (consumed.maxUses ?? 1)) await VisitorPass.updateOne({ _id: consumed._id }, { $set: { consumedAt: now } });
     try {
       await Visitor.create({
         _id: visitorId, societyId, gateId, guardId: ctx.assignment.guardId, flatId: data.invitation.flatId,
         fullName: data.invitation.guestName ?? 'Guest', category: data.invitation.category ?? 'Guest', purpose: data.invitation.purpose ?? 'Pre-approved guest',
+        mobileNumber: data.invitation.guestMobile, visitorType: data.invitation.visitorType ?? 'PRE_APPROVED', company: data.invitation.company,
+        expectedDepartureAt: data.invitation.expectedDepartureAt,
         visitorCount: input.visitorCount ?? data.invitation.guestCount ?? 1, vehicleNumber: input.vehicleNumber ?? data.invitation.vehicleNumber,
         notes: input.notes, source: 'PASS', passId: data.pass._id, invitationId: data.invitation._id, createdBy: ctx.userId,
         status: 'CHECKED_IN', decisionBy: data.invitation.invitedBy, decidedAt: data.invitation.createdAt ?? now,
-        approvalExpiresAt: consumed.expiresAt, approvalRequestCount: 0, checkedInAt: now, checkInGateId: gateId, lastGateActorId: ctx.userId,
+        approvalExpiresAt: consumed.expiresAt, approvalRequestCount: 0, checkedInAt: now, checkInGateId: gateId, checkedInBy: ctx.userId, lastGateActorId: ctx.userId,
       });
     } catch (error) {
       await VisitorPass.updateOne({ _id: consumed._id }, { $inc: { useCount: -1 }, $unset: { consumedAt: 1 } });
@@ -145,27 +208,30 @@ export class PassService {
     await audit({ actorId: ctx.userId, societyId, action: 'guard.pass.checked_in', resourceType: 'visitor', resourceId: visitorId });
     const row = (await Visitor.findById(visitorId).lean<VisitorDoc & { _id: Types.ObjectId }>())!;
     const visitor = visitorView(row, await flatLabels([row.flatId]), { fullMobile: true });
+    await this.visitors.tellResidents(row, NOTIFICATION_TYPES.visitorCheckedIn, 'Visitor arrived', `${visitor.name} entered with your pass through ${ctx.assignment.gateName}.`);
     publish([rooms.gate(societyId, gateId), rooms.society(societyId)], REALTIME_EVENTS.visitorCheckedIn, { visitor });
     publish([rooms.gate(societyId, gateId), rooms.society(societyId)], REALTIME_EVENTS.passRedeemed,
       { passId: String(data.pass._id), visitorId: String(visitorId), usesRemaining: Math.max(0, (consumed.maxUses ?? 1) - (consumed.useCount ?? 1)) });
     return { visitor, duplicate: false };
   }
 
-  async expected(ctx: GuardContext, query: PageInput & { date?: string }) {
+  async expected(ctx: GuardContext, query: PageInput & { date?: string }, unusedOnly = false) {
     this.enabled(ctx);
     const now = new Date();
     const range = query.date ? zonedDayRange(query.date, ctx.assignment.timezone) : dayRange(now, ctx.assignment.timezone);
-    const filter = { societyId: ctx.assignment.societyId, status: { $in: ['PENDING', 'ACCEPTED'] },
+    const filter = { societyId: ctx.assignment.societyId, ...(unusedOnly ? { $or: [{ status: 'PENDING' }, { status: 'ACCEPTED', maxUses: { $gt: 1 } }] } : { status: { $in: ['PENDING', 'ACCEPTED'] } }),
       validFrom: { $lt: range.end }, expiresAt: { $gt: query.date ? range.start : now } };
     const [rows, total] = await Promise.all([
       VisitorInvitation.find(q(filter)).sort({ validFrom: 1, _id: 1 }).skip(skip(query)).limit(query.limit).lean(),
       VisitorInvitation.countDocuments(q(filter)),
     ]);
     const labels = await flatLabels(rows.map(row => row.flatId));
+    const inviters = new Map((await User.find({ _id: { $in: rows.map(row => row.invitedBy) } }).select('fullName').lean()).map(user => [String(user._id), user.fullName]));
     return pageResult(rows.map(row => ({
       invitationId: String(row._id), guestName: row.guestName ?? 'Guest', guestCount: row.guestCount ?? 1, purpose: row.purpose ?? null,
       category: row.category ?? 'Guest', vehicleNumber: row.vehicleNumber ?? null, flat: labels.get(String(row.flatId)) ?? null,
-      validFrom: row.validFrom, expiresAt: row.expiresAt, status: row.status,
+      validFrom: row.validFrom, expiresAt: row.expiresAt, status: row.status, maskedMobile: maskMobile(row.guestMobile), company: row.company ?? null,
+      invitedBy: displayName(inviters.get(String(row.invitedBy))), expectedArrivalAt: row.expectedArrivalAt ?? row.validFrom, expectedDepartureAt: row.expectedDepartureAt ?? null,
     })), total, query);
   }
 }

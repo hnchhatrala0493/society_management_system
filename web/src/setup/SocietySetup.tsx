@@ -8,9 +8,10 @@ import { Button } from '../components/ui/button';
 import { localTime, roleLabel } from '../format';
 import { Documents } from './Documents';
 import { Fields } from './Forms';
+import { AddressFields } from './LocationFields';
 import * as fields from './fields';
 import { Committee, Records, resources, type Resource } from './Records';
-import { pathFor, refreshSetup } from './support';
+import { confirmingDuplicate, pathFor, refreshSetup } from './support';
 import { useSocieties } from '../hooks/useSocieties';
 import { useSocietyDetails } from '../hooks/useSocietyDetails';
 import { useSocietyStatistics } from '../hooks/useSocietyStatistics';
@@ -142,7 +143,7 @@ function SettingsForm({ detail, mode, readOnly, platformAdmin }: { detail: Detai
     setBusy(true);
     try {
       const data = mode === 'modules' ? { modules: changes.modules ?? {} } : Object.fromEntries(selected.map(key => [key, changes[key]]));
-      await request((mode === 'settings' && platformAdmin ? basePath(true) + '/' + detail.id : pathFor(detail.id) + '/settings'), { method: 'PATCH', data: { version: detail.version, data } });
+      await confirmingDuplicate(platformAdmin, allowDuplicate => request((mode === 'settings' && platformAdmin ? basePath(true) + '/' + detail.id : pathFor(detail.id) + '/settings'), { method: 'PATCH', data: { version: detail.version, data, allowDuplicate } }));
       await refreshSetup();
       toast.success('Settings saved.');
     } catch (error) { toast.error(errorMessage(error)); }
@@ -151,8 +152,9 @@ function SettingsForm({ detail, mode, readOnly, platformAdmin }: { detail: Detai
   return <form className="panel setup-section" onSubmit={save}><h2>{mode === 'modules' ? 'Module Configuration' : mode === 'settings' ? 'General Settings' : roleLabel(mode) + ' Settings'}</h2>
     <fieldset disabled={readOnly || busy} className="setup-section">
       {selected.map(key => <div className="setup-section" key={key}><h3>{roleLabel(key)}</h3>
+        {key === 'address' ? <AddressFields value={changes.address ?? {}} change={value => setChanges({ ...changes, address: value })} /> :
         <Fields fields={settingsFields[key]} value={Object.fromEntries(Object.entries(changes[key] ?? {}).filter(([, value]) => !Array.isArray(value))) as Values}
-          change={value => setChanges({ ...changes, [key]: { ...changes[key], ...value } })} /></div>)}
+          change={value => setChanges({ ...changes, [key]: { ...changes[key], ...value } })} />}</div>)}
       {mode === 'modules' && <div className="setup-fields">{fields.modules.map(([key, label]) => <label key={key} className="setup-toggle">
         <input type="checkbox" checked={changes.modules?.[key] !== false}
           onChange={event => setChanges({ ...changes, modules: { ...changes.modules, [key]: event.target.checked } })} />{label}</label>)}</div>}

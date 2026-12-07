@@ -90,6 +90,12 @@ const baseSchema = z.object({
   JOB_INTERVAL_SECONDS: z.coerce.number().int().min(2).max(300).default(5),
   OVERSTAY_MINUTES: z.coerce.number().int().min(15).max(24 * 60).default(240),
   ESCALATION_AFTER_SECONDS: z.coerce.number().int().min(0).max(3600).default(120),
+  /** How long a QR validation lets the same guard, at the same gate, confirm the check-in. */
+  QR_VALIDATION_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+  /** Residents are told this long before an unused invitation expires (0 = off). */
+  INVITATION_EXPIRY_NOTICE_MINUTES: z.coerce.number().int().min(0).max(240).default(30),
+  /** Finished visits older than this lose the visitor's mobile number, vehicle and notes (0 = keep everything). */
+  VISITOR_RETENTION_DAYS: z.coerce.number().int().min(0).max(3650).default(0),
   UPLOAD_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   /** Server-to-server token used by the Society Admin portal for device revocation. */

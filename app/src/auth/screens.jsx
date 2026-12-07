@@ -10,7 +10,7 @@ import { gradients } from '../theme';
 import { Button, Field, Frame, Header, Icon, Row, color, s } from '../ui';
 import { useVisits } from '../visits';
 
-const MIN_PASSWORD = 15;
+const MIN_PASSWORD = 8;
 const message = (error) => error instanceof Error ? error.message : 'Something went wrong. Try again.';
 const toE164 = (country, value) => country + value.replace(/\D/g, '');
 
@@ -459,7 +459,7 @@ export function ForgotPasswordScreen() {
         <Text style={s.body}>Enter your registered mobile number. If it belongs to a MyEgate account, we will send a 6-digit verification code to it.</Text>
         {mobileInput}
         <Alert text={action.error} />
-        <Button label={action.busy ? 'Sending…' : 'Send code'} disabled={action.busy || !mobile || Boolean(mobileError)} onPress={() => void send()} />
+        <Button label={action.busy ? 'Sending…' : 'Send OTP'} disabled={action.busy || !mobile || Boolean(mobileError)} onPress={() => void send()} />
         <Link label="I have a code from my society office" onPress={() => { action.setError(''); setStep('office'); }} />
       </>}
       {step === 'otp' && challenge && <>

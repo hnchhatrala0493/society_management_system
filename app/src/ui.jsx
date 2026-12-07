@@ -86,7 +86,12 @@ function TabBar({ current }) {
 
 const statuses = {
   Approved: ['#08723e', '#e7f8ef'], Pending: ['#9e5200', '#fff3e3'],
-  Completed: ['#225fc7', '#edf4ff'], Rejected: ['#b63243', '#fff0f1'], Cancelled: ['#475569', '#E9EDF4'],
+  Active: ['#08723e', '#e7f8ef'], Inside: ['#5338E8', '#EEF0FF'], Expired: ['#475569', '#E9EDF4'],
+  Completed: ['#225fc7', '#edf4ff'], Rejected: ['#b63243', '#fff0f1'], Cancelled: ['#475569', '#E9EDF4'], Inactive: ['#475569', '#E9EDF4'], Suspended: ['#b63243', '#fff0f1'],
+  Blocked: ['#b63243', '#fff0f1'], Lost: ['#b63243', '#fff0f1'], Urgent: ['#b63243', '#fff0f1'], Important: ['#9e5200', '#fff3e3'], Resolved: ['#08723e', '#e7f8ef'], Closed: ['#475569', '#E9EDF4'],
+  Replaced: ['#475569', '#E9EDF4'], Outside: ['#225fc7', '#edf4ff'], Charging: ['#5338E8', '#EEF0FF'], Booked: ['#225fc7', '#edf4ff'],
+  Paid: ['#08723e', '#e7f8ef'], Received: ['#08723e', '#e7f8ef'], Reversed: ['#475569', '#E9EDF4'], Overdue: ['#b63243', '#fff0f1'], 'Part paid': ['#9e5200', '#fff3e3'], 'Payment due': ['#9e5200', '#fff3e3'],
+  Going: ['#08723e', '#e7f8ef'], 'RSVP open': ['#225fc7', '#edf4ff'], Available: ['#08723e', '#e7f8ef'], New: ['#225fc7', '#edf4ff'],
 };
 
 export function Badge({ status }) {
@@ -94,10 +99,10 @@ export function Badge({ status }) {
   return <Text style={[s.badge, { color: tint, backgroundColor }]}>{status}</Text>;
 }
 
-/** @param {{ icon?: string, tint?: string, title: string, subtitle?: string, selected?: boolean, onPress: () => void, end?: import('react').ReactNode }} props */
-export function Row({ icon, tint, title, subtitle, selected, onPress, end }) {
+/** @param {{ icon?: string, avatar?: import('react').ReactNode, tint?: string, title: string, subtitle?: string, selected?: boolean, onPress: () => void, end?: import('react').ReactNode }} props */
+export function Row({ icon, avatar, tint, title, subtitle, selected, onPress, end }) {
   return <Pressable accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} style={[s.row, selected && s.selected]}>
-    {icon && <Glyph name={icon} tint={tint} size={40} />}
+    {avatar || (icon && <Glyph name={icon} tint={tint} size={40} />)}
     <View style={s.grow}><Text style={s.label}>{title}</Text>{subtitle ? <Text style={s.small}>{subtitle}</Text> : null}</View>
     {end || <Icon name={selected ? 'checkmark-circle' : 'chevron-forward'} size={18} tint={selected ? color.primary : '#7a809a'} />}
   </Pressable>;

@@ -10,6 +10,7 @@ import { buildTimeline } from '../services/visitor.service';
 import type { HandlerInput } from '../types';
 import { AppError, errors } from '../utils/http';
 import type { idParams } from '../validators/common';
+import type * as op from '../validators/operations.validators';
 import type * as v from '../validators/v1.validators';
 import type * as vv from '../validators/visitor.validators';
 
@@ -98,6 +99,13 @@ export const v1Controller = (s: Services) => ({
 
   // Vehicles
   vehicleSearch: async ({ ctx, query }: In<undefined, typeof v.vehicleSearchQuery>) => ({ data: await s.vehicles.search(ctx, query) }),
+  vehicleTag: async ({ ctx, body }: In<typeof op.vehicleTagBody>) => ({ data: await s.vehicles.verifyTag(ctx, body.code) }),
+  eventToken: async ({ ctx, body }: In<typeof op.eventTokenBody>) => ({ data: await s.events.verify(ctx, body.code) }),
+  eventCheckIn: async ({ ctx, body }: In<typeof op.eventCheckInBody>) => ({ data: await s.events.checkIn(ctx, body), message: 'Entry recorded' }),
+  vehicleViolation: async ({ ctx, body }: In<typeof op.vehicleViolationBody>) => {
+    const photo = body.uploadId ? await s.storage.read(ctx, body.uploadId) : undefined;
+    return { data: await s.vehicles.reportViolation(ctx, body, photo), status: 201, message: 'Violation reported' };
+  },
   vehicle: async ({ ctx, params }: In<undefined, undefined, P>) => ({ data: await s.vehicles.get(ctx, params.id) }),
   vehicleExit: async ({ ctx, body }: In<typeof v.vehicleExitBody>) => ({ data: await s.vehicles.exit(ctx, body), message: 'Vehicle checked out' }),
 

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiRequest } from './api';
+import { ApiError, apiRequest } from './api';
 
 /*
  * New resident onboarding: find a society by location, pick block and flat, send a request, follow it, and complete the
@@ -62,10 +62,73 @@ export function nextScreen(completion: Completion) {
   }
 }
 
+// ---------- Location master (countries, states, cities with societies; societies by location) ----------
+/*
+ * The location master lists only places that have societies accepting registration (withSocieties=true). These lists
+ * are read-only reference data, cached on the device for an hour. When the server has no master data yet (or is an
+ * older version without /locations), the screens fall back to the lists above, built from society addresses.
+ */
+export type PlaceSource = 'master' | 'legacy';
+export type MasterSociety = SocietyOption & { locality: string | null; postalArea: string | null; countryCode: string };
+type PlacePage = { items: Place[]; pagination: { total: number } };
+const CACHE_PREFIX = '@myegate/locations:v1:';
+const CACHE_TTL = 60 * 60 * 1000;
+async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  try {
+    const stored = JSON.parse((await AsyncStorage.getItem(CACHE_PREFIX + key)) ?? 'null') as { at: number; value: T } | null;
+    if (stored && Date.now() - stored.at < CACHE_TTL) return stored.value;
+  } catch { /* a damaged cache entry is simply refetched */ }
+  const value = await load();
+  AsyncStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), value })).catch(() => {});
+  return value;
+}
+const masterList = (path: string, values: Record<string, string | undefined>, signal?: AbortSignal) => {
+  const url = '/locations/' + path + query({ ...values, withSocieties: 'true', limit: '100' });
+  // Searches are not cached; full lists are.
+  return values.q ? apiRequest<PlacePage>(url, { signal }) : cached(url, () => apiRequest<PlacePage>(url, { signal }));
+};
+const unavailable = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.code === 'NOT_FOUND');
+
+export const places = {
+  /** Countries to choose from, and which API they come from. */
+  async countries(signal?: AbortSignal): Promise<{ source: PlaceSource; items: Place[] }> {
+    try {
+      const master = await masterList('countries', {}, signal);
+      if (master.items.length) return { source: 'master', items: master.items };
+    } catch (error) { if (!unavailable(error)) throw error; }
+    return { source: 'legacy', items: (await onboarding.countries(signal)).items };
+  },
+  states: (source: PlaceSource, countryId: string, q: string, signal?: AbortSignal) => source === 'master'
+    ? masterList('states', { countryId, q: q || undefined }, signal) : onboarding.states(countryId, signal).then(result => ({ ...result, pagination: { total: result.items.length } })),
+  cities: (source: PlaceSource, stateId: string, q: string, signal?: AbortSignal) => source === 'master'
+    ? masterList('cities', { stateId, q: q || undefined }, signal) : onboarding.cities(stateId, signal).then(result => ({ ...result, pagination: { total: result.items.length } })),
+  /** Societies of a city from the location master, with their postal code and area. */
+  societies: (place: { countryId: string; stateId: string; cityId: string }, search?: string, signal?: AbortSignal) =>
+    apiRequest<{ items: MasterSociety[]; notListedMessage: string }>('/locations/societies' + query({ ...place, q: search && search.trim().length >= 2 ? search.trim() : undefined, limit: '50' }), { signal }),
+  /** Postal code and area of one society, looked up by its name (for societies found with the name search). */
+  async postalDetails(society: { id: string; name: string }, signal?: AbortSignal) {
+    try {
+      const result = await apiRequest<{ items: MasterSociety[] }>('/locations/societies' + query({ q: society.name.slice(0, 60), limit: '50' }), { signal });
+      const match = result.items.find(item => item.id === society.id);
+      return match ? { postalCode: match.postalCode, postalArea: match.postalArea, locality: match.locality } : null;
+    } catch (error) {
+      if (unavailable(error)) return null;
+      throw error;
+    }
+  },
+};
+
 // ---------- Draft (survives an app restart; holds only ids and display names, never personal data) ----------
 export type Draft = {
   step: number;
-  country?: Place; state?: Place; city?: Place; society?: { id: string; name: string; address: string | null; city: string | null; state: string | null };
+  /** Which API the country, state and city ids came from. Drafts saved before the location master are 'legacy'. */
+  source?: PlaceSource;
+  country?: Place; state?: Place; city?: Place;
+  society?: { id: string; name: string; address: string | null; city: string | null; state: string | null;
+    /** undefined: not looked up yet; null: the society has no postal code on record. */
+    postalCode?: string | null; postalArea?: string | null; locality?: string | null };
+  /** The resident confirmed the society's postal code on the review step. */
+  postalConfirmed?: boolean;
   block?: BlockOption; flat?: FlatOption; residentType?: 'OWNER' | 'TENANT';
 };
 const draftKey = '@myegate/join-society-draft';

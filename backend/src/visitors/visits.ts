@@ -134,8 +134,8 @@ export function visitRoutes(config: Config, limit: Limiter) {
         const row = await Visitor.findOneAndUpdate(entering
           ? { _id: existing._id, societyId: assignment.societyId, status: 'APPROVED', decisionBy: { $type: 'objectId' }, ...live(now) }
           : { _id: existing._id, societyId: assignment.societyId, status: 'CHECKED_IN' },
-        { $set: entering ? { status: 'CHECKED_IN', checkedInAt: now, checkInGateId: assignment.gateId, lastGateActorId: identity.claims.sub }
-          : { status: 'CHECKED_OUT', checkedOutAt: now, checkOutGateId: assignment.gateId, lastGateActorId: identity.claims.sub } },
+        { $set: entering ? { status: 'CHECKED_IN', checkedInAt: now, checkInGateId: assignment.gateId, checkedInBy: identity.claims.sub, lastGateActorId: identity.claims.sub }
+          : { status: 'CHECKED_OUT', checkedOutAt: now, checkOutGateId: assignment.gateId, checkedOutBy: identity.claims.sub, lastGateActorId: identity.claims.sub } },
         { returnDocument: 'after' }).lean();
         if (!row) {
           const current = (await Visitor.findById(existing._id).select('status').lean())?.status;

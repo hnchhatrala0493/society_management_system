@@ -26,9 +26,10 @@ export async function flatResidentIds(societyId: string | Types.ObjectId, flatId
   return [...new Set(rows.map(row => String(row.userId)))];
 }
 
-export async function notify(userIds: string[], societyId: string, note: { title: string; message: string; type: string; resourceType?: string; resourceId?: string }) {
+export async function notify(userIds: string[], societyId: string, note: { title: string; message: string; type: string; resourceType?: string; resourceId?: string },
+  app: 'resident' | 'guard' = 'resident') {
   if (!userIds.length) return;
-  const data = note.resourceType ? { resourceType: note.resourceType, resourceId: note.resourceId, app: 'resident' } : undefined;
+  const data = note.resourceType ? { resourceType: note.resourceType, resourceId: note.resourceId, app } : undefined;
   const rows = await Notification.insertMany(userIds.map(userId => ({ userId, societyId, title: note.title, message: note.message, type: note.type, data })));
   for (const row of rows) emit([rooms.user(String(row.userId))], 'notification:new', { id: String(row._id), title: row.title, type: row.type });
 }

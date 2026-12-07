@@ -135,7 +135,7 @@ test('administration requires a bearer and the documentation describes cookie se
   const spec = (await request(app).get('/api/openapi.json').expect(200)).body;
   const operations = Object.entries(spec.paths).flatMap(([path, methods]) =>
     Object.keys(methods).map(method => method.toUpperCase() + ' ' + path));
-  const requests = postman.item.map(item => item.request.method + ' /' + item.request.url.path.join('/').replace(/\{\{(?:targetSessionId|notificationId|setupSocietyId|membershipId|demoRequestId|flatId|credentialUserId)\}\}/, '{id}').replace('{{setupRecordId}}', '{recordId}').replace('{{setupResource}}', '{resource}').replace('{{administratorUserId}}', '{userId}'));
+  const requests = postman.item.map(item => item.request.method + ' /' + item.request.url.path.join('/').replace(/\{\{(?:targetSessionId|notificationId|setupSocietyId|membershipId|demoRequestId|flatId|credentialUserId|locationRecordId|locationImportId|societyServiceId|noticeId|vehicleId|vehicleTagId|parkingSlotId|parkingViolationId|evStationId|evBookingId)\}\}/, '{id}').replace('{{setupRecordId}}', '{recordId}').replace('{{setupResource}}', '{resource}').replace('{{administratorUserId}}', '{userId}'));
   expect(requests.sort()).toEqual(operations.sort());
   expect(spec.paths['/admin/dashboard/visitor-activity'].get.parameters.map(parameter => parameter.name)).toEqual(['societyId', 'from', 'to', 'startDate', 'endDate', 'period']);
   expect(spec.paths['/auth/refresh'].post.security).toEqual([{ portalCookie: [] }]);

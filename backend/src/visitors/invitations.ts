@@ -38,20 +38,20 @@ const sendPhoto = (res: import('express').Response, photo: { mime: string; conte
   res.send(Buffer.from(photo.content.buffer));
 };
 
-function validateWindow(type: typeof types[number], from: Date, until: Date, now = new Date()) {
+export function validateWindow(type: typeof types[number], from: Date, until: Date, now = new Date()) {
   if (from.getTime() < now.getTime() - 5 * 60_000) throw conflict('INVALID_WINDOW', 'The visit cannot start in the past');
   if (from.getTime() > now.getTime() + 30 * 24 * HOUR) throw conflict('INVALID_WINDOW', 'Invite at most 30 days ahead');
   if (until <= from) throw conflict('INVALID_WINDOW', 'The end must be after the start');
   if (until.getTime() - from.getTime() > windowLimit[type]) throw conflict('INVALID_WINDOW', type === 'FREQUENT' ? 'A frequent pass lasts at most 30 days' : 'This pass lasts at most 24 hours');
 }
 
-async function loadInvitation(id: string, scope: { societyId: string; flatId: string }) {
+export async function loadInvitation(id: string, scope: { societyId: string; flatId: string }) {
   const row = await VisitorInvitation.findOne({ _id: objectId.parse(id), societyId: scope.societyId, flatId: scope.flatId }).lean();
   if (!row) throw notFound('Invitation');
   return row;
 }
 
-async function passFor(config: Config, invitationId: Types.ObjectId) {
+export async function passFor(config: Config, invitationId: Types.ObjectId) {
   const pass = await VisitorPass.findOne({ invitationId, revokedAt: { $exists: false } }).sort({ _id: -1 }).select('+tokenCipher').lean();
   if (!pass) return null;
   const token = pass.tokenCipher ? openToken(config, pass.tokenCipher) : null;
@@ -97,6 +97,48 @@ async function passSummary(data: Awaited<ReturnType<typeof inspect>>) {
     photoUrl: await VisitorInvitationPhoto.exists({ invitationId: data.invitation._id }) ? '/api/v1/visitors/pass/' + String(data.pass._id) + '/photo' : null };
 }
 
+type Scope = Awaited<ReturnType<typeof residentFlat>>;
+type InvitationFields = { validFrom: Date; expiresAt: Date; guestName: string; guestMobile?: string; guestCount: number; purpose?: string; category: string;
+  vehicleNumber?: string; visitorType: typeof types[number]; maxUses: number; company?: string; instructions?: string; expectedArrivalAt?: Date; expectedDepartureAt?: Date };
+
+/** Stores an invitation for the resident's own flat. The scope always comes from the membership, never from the request. */
+export async function addInvitation(actorId: string, scope: Scope, fields: InvitationFields) {
+  validateWindow(fields.visitorType, fields.validFrom, fields.expiresAt);
+  if (await VisitorInvitation.countDocuments({ societyId: scope.societyId, flatId: scope.flatId, status: 'PENDING', expiresAt: { $gt: new Date() } }) >= 50) {
+    throw conflict('TOO_MANY_INVITATIONS', 'Cancel some open invitations first');
+  }
+  const row = (await VisitorInvitation.create({ ...fields, societyId: scope.societyId, flatId: scope.flatId, invitedBy: actorId, status: 'PENDING' })).toObject();
+  await audit({ societyId: scope.societyId, actorId, action: 'visitor.invited', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
+  await notify(await flatResidentIds(scope.societyId, scope.flatId), scope.societyId, { title: 'Visitor invited', message: fields.guestName + ' has been invited to ' + scope.flat,
+    type: 'VISITOR_INVITED', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
+  return row;
+}
+
+export async function issuePass(config: Config, actorId: string, scope: Scope, row: { _id: Types.ObjectId; status: string; expiresAt: Date; maxUses?: number | null }) {
+  if ((await settingsOf(scope.societyId)).qrVisitorPassEnabled === false) throw new HttpError(403, 'PASS_DISABLED', 'QR visitor passes are disabled for this society');
+  if (invitationStatus(row) !== 'INVITED') throw conflict('INVALID_STATUS', 'Passes can be issued only for open invitations');
+  await VisitorPass.updateMany({ invitationId: row._id, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } });
+  const token = newPassToken();
+  await VisitorPass.create({ societyId: scope.societyId, invitationId: row._id, tokenDigest: passDigest(token), tokenCipher: sealToken(config, token),
+    expiresAt: row.expiresAt, maxUses: row.maxUses ?? 1, useCount: 0, issuedBy: actorId });
+  await audit({ societyId: scope.societyId, actorId, action: 'visitor.pass_issued', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
+  return (await passFor(config, row._id))!;
+}
+
+export async function cancelInvitation(actorId: string, scope: Scope, invitationId: Types.ObjectId) {
+  const now = new Date();
+  const updated = await VisitorInvitation.findOneAndUpdate({ _id: invitationId, societyId: scope.societyId, flatId: scope.flatId, status: { $in: ['PENDING', 'ACCEPTED'] } },
+    { $set: { status: 'REVOKED', revokedAt: now, revokedBy: actorId } }, { returnDocument: 'after' }).lean();
+  if (!updated) throw conflict('INVALID_STATUS', 'This invitation is already closed');
+  await VisitorPass.updateMany({ invitationId, revokedAt: { $exists: false } }, { $set: { revokedAt: now } });
+  await VisitorInvitationPhoto.deleteOne({ invitationId });
+  await audit({ societyId: scope.societyId, actorId, action: 'visitor.invitation_cancelled', resourceType: 'VisitorInvitation', resourceId: String(invitationId) });
+  await notify(await flatResidentIds(scope.societyId, scope.flatId), scope.societyId, { title: 'Invitation cancelled',
+    message: 'The invitation for ' + (updated.guestName ?? 'your guest') + ' was cancelled', type: 'VISITOR_INVITATION_CANCELLED',
+    resourceType: 'VisitorInvitation', resourceId: String(invitationId) });
+  return updated;
+}
+
 export function invitationRoutes(config: Config, limit: Limiter) {
   return [
     define({ method: 'post', path: '/visitors/invitations', tag: 'Visitors', summary: 'Invite a visitor to your active flat', status: 201,
@@ -105,15 +147,10 @@ export function invitationRoutes(config: Config, limit: Limiter) {
         const scope = await residentFlat(identity, 'visitors:invite');
         const from = body.validFrom ? new Date(body.validFrom) : new Date();
         const until = new Date(body.validUntil);
-        validateWindow(body.visitorType, from, until);
-        if (await VisitorInvitation.countDocuments({ societyId: scope.societyId, flatId: scope.flatId, status: 'PENDING', expiresAt: { $gt: new Date() } }) >= 50) {
-          throw conflict('TOO_MANY_INVITATIONS', 'Cancel some open invitations first');
-        }
-        const row = await VisitorInvitation.create({ societyId: scope.societyId, flatId: scope.flatId, invitedBy: identity.claims.sub, validFrom: from, expiresAt: until, status: 'PENDING',
+        const row = await addInvitation(identity.claims.sub, scope, { validFrom: from, expiresAt: until,
           guestName: body.guestName, guestMobile: body.guestMobile, guestCount: body.guestCount, purpose: body.purpose, category: body.category,
           vehicleNumber: body.vehicleNumber, visitorType: body.visitorType, maxUses: body.visitorType === 'FREQUENT' ? body.maxUses ?? 30 : 1 });
-        await audit({ societyId: scope.societyId, actorId: identity.claims.sub, action: 'visitor.invited', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
-        return invitationView(row.toObject(), new Map([[scope.flatId, scope.flat]]));
+        return invitationView(row, new Map([[scope.flatId, scope.flat]]));
       } }),
 
     define({ method: 'get', path: '/visitors/invitations', tag: 'Visitors', summary: 'Invitations of your active flat', query: listInput,
@@ -154,29 +191,14 @@ export function invitationRoutes(config: Config, limit: Limiter) {
       run: async ({ identity, params }) => {
         const scope = await residentFlat(identity, 'visitors:invite');
         const row = await loadInvitation(params.id!, scope);
-        const now = new Date();
-        const updated = await VisitorInvitation.findOneAndUpdate({ _id: row._id, societyId: scope.societyId, flatId: scope.flatId, status: { $in: ['PENDING', 'ACCEPTED'] } },
-          { $set: { status: 'REVOKED', revokedAt: now, revokedBy: identity.claims.sub } }, { returnDocument: 'after' }).lean();
-        if (!updated) throw conflict('INVALID_STATUS', 'This invitation is already closed');
-        await VisitorPass.updateMany({ invitationId: row._id, revokedAt: { $exists: false } }, { $set: { revokedAt: now } });
-        await VisitorInvitationPhoto.deleteOne({ invitationId: row._id });
-        await audit({ societyId: scope.societyId, actorId: identity.claims.sub, action: 'visitor.invitation_cancelled', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
+        const updated = await cancelInvitation(identity.claims.sub, scope, row._id);
         return invitationView(updated, new Map([[scope.flatId, scope.flat]]));
       } }),
 
     define({ method: 'post', path: '/visitors/invitations/:id/pass', tag: 'Visitor passes', summary: 'Issue a QR gate pass. Replaces any earlier pass for the invitation',
       status: 201, run: async ({ identity, params }) => {
         const scope = await residentFlat(identity, 'visitors:invite');
-        if ((await settingsOf(scope.societyId)).qrVisitorPassEnabled === false) throw new HttpError(403, 'PASS_DISABLED', 'QR visitor passes are disabled for this society');
-        const row = await loadInvitation(params.id!, scope);
-        if (invitationStatus(row) !== 'INVITED') throw conflict('INVALID_STATUS', 'Passes can be issued only for open invitations');
-        const now = new Date();
-        await VisitorPass.updateMany({ invitationId: row._id, revokedAt: { $exists: false } }, { $set: { revokedAt: now } });
-        const token = newPassToken();
-        await VisitorPass.create({ societyId: scope.societyId, invitationId: row._id, tokenDigest: passDigest(token), tokenCipher: sealToken(config, token),
-          expiresAt: row.expiresAt, maxUses: row.maxUses ?? 1, useCount: 0, issuedBy: identity.claims.sub });
-        await audit({ societyId: scope.societyId, actorId: identity.claims.sub, action: 'visitor.pass_issued', resourceType: 'VisitorInvitation', resourceId: String(row._id) });
-        return passFor(config, row._id);
+        return issuePass(config, identity.claims.sub, scope, await loadInvitation(params.id!, scope));
       } }),
 
     define({ method: 'get', path: '/visitors/invitations/:id/pass', tag: 'Visitor passes', summary: 'Show the current QR pass of an invitation',
@@ -273,7 +295,8 @@ export function invitationRoutes(config: Config, limit: Limiter) {
             visitorCount: body.visitorCount ?? data.invitation.guestCount ?? 1, vehicleNumber: body.vehicleNumber ?? data.invitation.vehicleNumber ?? undefined,
             source: 'PASS', passId: data.pass._id, invitationId: data.invitation._id, createdBy: identity.claims.sub, status: 'CHECKED_IN',
             decisionBy: data.invitation.invitedBy, decidedAt: data.invitation.createdAt ?? now, approvalExpiresAt: consumed.expiresAt,
-            approvalRequestCount: 0, checkedInAt: now, checkInGateId: gateId, lastGateActorId: identity.claims.sub });
+            company: data.invitation.company ?? undefined, expectedDepartureAt: data.invitation.expectedDepartureAt ?? undefined,
+            approvalRequestCount: 0, checkedInAt: now, checkInGateId: gateId, checkedInBy: identity.claims.sub, lastGateActorId: identity.claims.sub });
         } catch (error) {
           await VisitorPass.updateOne({ _id: consumed._id }, { $inc: { useCount: -1 }, $unset: { consumedAt: 1 } });
           throw error;

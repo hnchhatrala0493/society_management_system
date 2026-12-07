@@ -141,7 +141,7 @@ function Field({ name, label, errors, hint, children }: { name: string; label: s
   </div>;
 }
 
-function FlatPicker({ society, sessionId, value, onChange }: Scope & { value: string; onChange: (value: string) => void }) {
+export function FlatPicker({ society, sessionId, value, onChange }: Scope & { value: string; onChange: (value: string) => void }) {
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   useEffect(() => {

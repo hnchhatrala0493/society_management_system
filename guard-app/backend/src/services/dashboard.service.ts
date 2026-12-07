@@ -34,7 +34,7 @@ export class DashboardService {
     const [totalStaff, cabEntries, expectedVisitors] = await Promise.all([
       DomesticStaff.countDocuments({ societyId, status: 'ACTIVE' }),
       Visitor.countDocuments({ ...gate, category: categoryFilter('Cab'), createdAt: today }),
-      VisitorInvitation.countDocuments({ societyId, status: { $in: ['PENDING', 'ACCEPTED'] }, validFrom: { $lt: end }, expiresAt: { $gt: now } } as never),
+      VisitorInvitation.countDocuments({ societyId, $or: [{ status: 'PENDING' }, { status: 'ACCEPTED', maxUses: { $gt: 1 } }], validFrom: { $lt: end }, expiresAt: { $gt: now } } as never),
     ]);
     return {
       date: start.toISOString(), timezone,

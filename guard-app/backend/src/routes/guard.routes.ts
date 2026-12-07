@@ -85,14 +85,14 @@ function originalRoutes(s: Services): AnyRoute[] {
     route({ method: 'get', path: '/visitors', tag: 'Visitors', access: 'assignment', module: 'visitors', query: visitorV.visitorListQuery, response: visitorPage, summary: 'List visitors', handler: visitors.list }),
     route({ method: 'get', path: '/visitors/pending', tag: 'Visitors', access: 'assignment', module: 'visitors', query: visitorV.categoryPageQuery, response: visitorPage, summary: 'Awaiting resident approval', handler: visitors.pending }),
     route({ method: 'get', path: '/visitors/approved', tag: 'Visitors', access: 'assignment', module: 'visitors', query: visitorV.categoryPageQuery, response: visitorPage, summary: 'Approved, ready for check-in', handler: visitors.approved }),
-    route({ method: 'get', path: '/visitors/inside', tag: 'Visitors', access: 'assignment', module: 'visitors', query: visitorV.categoryPageQuery, response: visitorPage, summary: 'Currently inside (society-wide)', handler: visitors.inside }),
+    route({ method: 'get', path: '/visitors/inside', tag: 'Visitors', access: 'assignment', module: 'visitors', query: visitorV.insideQuery, response: visitorPage, summary: 'Currently inside (society-wide)', handler: visitors.inside }),
     route({ method: 'get', path: '/visitors/history', tag: 'Visitors', access: 'assignment', module: 'visitors', query: visitorV.historyQuery, response: visitorPage, summary: 'Completed, denied, cancelled and expired', handler: visitors.history }),
     route({ method: 'get', path: '/visitors/:id', tag: 'Visitors', access: 'assignment', module: 'visitors', params: P, response: doc.visitor, summary: 'Visitor detail', handler: visitors.get }),
     route({ method: 'patch', path: '/visitors/:id', tag: 'Visitors', access: 'assignment', module: 'visitors', params: P, body: visitorV.updateVisitorBody, response: doc.visitor,
       summary: 'Update visitor details', description: 'All fields while pending; only notes after the resident decision.', handler: visitors.update }),
     route({ method: 'post', path: '/visitors/:id/check-in', tag: 'Visitors', access: 'assignment', module: 'visitors', params: P, response: doc.visitor,
       summary: 'Check in an approved visitor', description: 'Atomic: requires an unexpired resident approval at the guard\'s gate. Duplicate check-in returns 409.', handler: visitors.checkIn }),
-    route({ method: 'post', path: '/visitors/:id/check-out', tag: 'Visitors', access: 'assignment', module: 'visitors', params: P, response: doc.visitor, summary: 'Check out', handler: visitors.checkOut }),
+    route({ method: 'post', path: '/visitors/:id/check-out', tag: 'Visitors', access: 'assignment', module: 'visitors', params: P, body: visitorV.checkOutBody, response: doc.visitor, summary: 'Check out', handler: visitors.checkOut }),
     route({ method: 'post', path: '/visitors/:id/cancel', tag: 'Visitors', access: 'assignment', module: 'visitors', params: P, body: visitorV.cancelBody, response: doc.visitor, summary: 'Cancel a visit before entry', handler: visitors.cancel }),
 
     // 10. Resident approval
@@ -116,7 +116,7 @@ function originalRoutes(s: Services): AnyRoute[] {
     route({ method: 'get', path: '/deliveries', tag: 'Deliveries and parcels', access: 'assignment', module: 'visitors', query: visitorV.visitorListQuery, response: visitorPage, summary: 'List deliveries', handler: deliveries.list }),
     route({ method: 'get', path: '/deliveries/:id', tag: 'Deliveries and parcels', access: 'assignment', module: 'visitors', params: P, response: doc.visitor, summary: 'Delivery detail', handler: deliveries.get }),
     route({ method: 'post', path: '/deliveries/:id/check-in', tag: 'Deliveries and parcels', access: 'assignment', module: 'visitors', params: P, response: doc.visitor, summary: 'Check in approved delivery', handler: deliveries.checkIn }),
-    route({ method: 'post', path: '/deliveries/:id/check-out', tag: 'Deliveries and parcels', access: 'assignment', module: 'visitors', params: P, response: doc.visitor, summary: 'Check out delivery', handler: deliveries.checkOut }),
+    route({ method: 'post', path: '/deliveries/:id/check-out', tag: 'Deliveries and parcels', access: 'assignment', module: 'visitors', params: P, body: visitorV.checkOutBody, response: doc.visitor, summary: 'Check out delivery', handler: deliveries.checkOut }),
     route({ method: 'post', path: '/parcels', tag: 'Deliveries and parcels', access: 'assignment', module: 'deliveries', body: op.createParcelBody, response: doc.parcel, successStatus: 201,
       summary: 'Record parcel dropped at the gate', description: 'Residents of the flat are notified; appears in their pending deliveries.', handler: parcels.create }),
     route({ method: 'get', path: '/parcels/pending', tag: 'Deliveries and parcels', access: 'assignment', module: 'deliveries', query: op.parcelListQuery, response: doc.page(doc.parcel), summary: 'Parcels awaiting collection', handler: parcels.pending }),
@@ -126,7 +126,7 @@ function originalRoutes(s: Services): AnyRoute[] {
     // 13. Cabs and vehicles
     route({ method: 'post', path: '/cabs', tag: 'Cabs and vehicles', access: 'assignment', module: 'visitors', body: visitorV.createCabBody, response: doc.visitor, successStatus: 201, summary: 'Register cab (requests approval)', handler: cabs.create }),
     route({ method: 'get', path: '/cabs', tag: 'Cabs and vehicles', access: 'assignment', module: 'visitors', query: visitorV.visitorListQuery, response: visitorPage, summary: 'List cabs', handler: cabs.list }),
-    route({ method: 'post', path: '/cabs/:id/check-out', tag: 'Cabs and vehicles', access: 'assignment', module: 'visitors', params: P, response: doc.visitor, summary: 'Check out cab', handler: cabs.checkOut }),
+    route({ method: 'post', path: '/cabs/:id/check-out', tag: 'Cabs and vehicles', access: 'assignment', module: 'visitors', params: P, body: visitorV.checkOutBody, response: doc.visitor, summary: 'Check out cab', handler: cabs.checkOut }),
     route({ method: 'post', path: '/vehicles/check-in', tag: 'Cabs and vehicles', access: 'assignment', body: op.vehicleCheckInBody, response: doc.vehicleVisit, successStatus: 201,
       summary: 'Vehicle entry', description: 'Allowed for a registered resident vehicle, or a vehicle linked to an approved visitor.', handler: vehicles.checkIn }),
     route({ method: 'post', path: '/vehicles/:id/check-out', tag: 'Cabs and vehicles', access: 'assignment', params: P, response: doc.vehicleVisit, summary: 'Vehicle exit', handler: vehicles.checkOut }),
@@ -147,7 +147,7 @@ function originalRoutes(s: Services): AnyRoute[] {
       summary: 'Register service provider / contractor', handler: services.create }),
     route({ method: 'get', path: '/service-providers/visits', tag: 'Service providers', access: 'assignment', module: 'visitors', query: visitorV.visitorListQuery, response: visitorPage, summary: 'List service visits', handler: services.list }),
     route({ method: 'post', path: '/service-providers/visits/:id/check-in', tag: 'Service providers', access: 'assignment', module: 'visitors', params: P, response: doc.visitor, summary: 'Check in', handler: services.checkIn }),
-    route({ method: 'post', path: '/service-providers/visits/:id/check-out', tag: 'Service providers', access: 'assignment', module: 'visitors', params: P, response: doc.visitor, summary: 'Check out', handler: services.checkOut }),
+    route({ method: 'post', path: '/service-providers/visits/:id/check-out', tag: 'Service providers', access: 'assignment', module: 'visitors', params: P, body: visitorV.checkOutBody, response: doc.visitor, summary: 'Check out', handler: services.checkOut }),
 
     // 16. Shifts and attendance
     route({ method: 'get', path: '/shifts/today', tag: 'Shifts and attendance', access: 'guard', response: z.object({ date: z.iso.datetime(), shifts: z.array(doc.shift) }), summary: "Today's shifts", handler: shifts.today }),

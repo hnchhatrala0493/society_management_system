@@ -5,13 +5,15 @@ export type Selection = { assignment: Assignment | null; assignments: Assignment
 export type AttendanceState = { state: 'NOT_STARTED' | 'ON_DUTY' | 'ON_BREAK' | 'COMPLETED'; attendanceId: string | null; startedAt: string | null;
   endedAt: string | null; breakMinutes: number; workedMinutes: number; onBreakSince: string | null };
 export type Statistics = { todaysVisitors: number; pendingApprovals: number; readyForCheckIn: number; rejectedVisitors: number; visitorsInside: number;
-  completedVisits: number; deliveries: number; staffAttendance: { present: number; checkedInToday: number; totalActive: number }; vehiclesInside: number;
+  completedVisits: number; expectedVisitors: number; deliveries: number; staffAttendance: { present: number; checkedInToday: number; totalActive: number }; vehiclesInside: number;
   pendingParcelCollections: number; currentShift: AttendanceState & { shiftId: string } };
 export type Activity = { type: 'VISITOR' | 'PARCEL' | 'STAFF'; id: string; title: string; subtitle: string; status: string; at: string };
 /** A visitor as returned by the Guard API (shared visitors collection). */
 export type ApiVisitor = { id: string; flatId: string; flat: { id: string; label: string }; name: string; category: string; purpose: string;
   mobileNumber: string | null; vehicleNumber: string | null; status: string; approvalStatus: string; visitStatus: string;
-  approvalExpiresAt: string | null; entryTime: string | null; exitTime: string | null; createdAt: string };
+  approvalExpiresAt: string | null; entryTime: string | null; exitTime: string | null; createdAt: string;
+  visitorCount: number; company: string | null; durationMinutes: number | null; entryType: 'INVITATION' | 'WALK_IN';
+  preCheckout: { status: 'NOT_REQUESTED' | 'REQUESTED' | 'CONFIRMED_BY_GUARD' | 'CANCELLED'; expectedDepartureAt: string | null; note: string | null } };
 export type Profile = { guardId: string; userId: string; fullName: string | null; mobileNumber: string | null; employeeCode: string | null;
   securityAgency: string | null; supervisor: { id: string; name: string } | null; accountStatus: string };
 export type Dashboard = { profile: Profile; assignment: Assignment; statistics: Statistics; pendingApprovals: ApiVisitor[]; recentActivity: Activity[] };

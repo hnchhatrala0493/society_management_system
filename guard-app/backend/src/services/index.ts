@@ -5,6 +5,7 @@ import { CredentialService } from './credential.service';
 import { DashboardService } from './dashboard.service';
 import { DeviceService } from './device.service';
 import { DirectoryService } from './directory.service';
+import { EventService } from './event.service';
 import { IncidentService } from './incident.service';
 import { notificationService } from './notification.service';
 import { createOtpProvider, type OtpProvider } from './otp-provider';
@@ -37,10 +38,10 @@ export function createServices(env: Env, overrides: { otpProvider?: OtpProvider;
   const incidents = new IncidentService(visitors);
   const shifts = new ShiftService(assignments);
   const dashboard = new DashboardService(shifts);
-  const passes = new PassService(visitors);
+  const passes = new PassService(visitors, env.QR_VALIDATION_MINUTES);
   return {
     env, tokens, limiter, assignments, auth, credentials, devices, society, visitors, parcels, staff, vehicles, incidents, shifts, dashboard,
-    passes, directory: new DirectoryService(), profile: new ProfileService(assignments, visitors),
+    passes, directory: new DirectoryService(), events: new EventService(), profile: new ProfileService(assignments, visitors),
     reports: new ReportService(dashboard, staff), storage: new StorageService(env), notifications: notificationService,
     sync: new SyncService({ visitors, parcels, staff, vehicles, incidents, society, passes }),
   };

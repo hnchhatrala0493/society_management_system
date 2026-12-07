@@ -9,16 +9,19 @@ import { Details, Entry, Scanner, VisitorCard, VisitorList, type Draft } from '.
 import { GuardBadge, GuardButton, GuardCard, GuardConfirm, GuardEmpty, GuardField, GuardHeader, GuardHero, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle, guardStyles, useGuardPalette, type IconName } from './ui';
 import { getTimeBasedGreeting } from '../utils/getTimeBasedGreeting';
 import { LiveGateVisits } from './live-visits';
-import { LiveAttendance, LiveHandover, LiveIncidents, LiveNotifications, LiveParcels, LiveProfile, LiveScanner, LiveShift, LiveStaff, LiveVehicles } from './live-operations';
+import { LiveExpected, LiveScanner } from './live-scanner';
+import { LiveAttendance, LiveHandover, LiveIncidents, LiveNotifications, LiveParcels, LiveProfile, LiveShift, LiveStaff } from './live-operations';
+import { LiveEvents } from './live-events';
+import { LiveVehicles } from './live-vehicles';
 
 const tabs = [
   ['Home', 'home-outline'], ['Visitors', 'people-outline'], ['Scan QR', 'qr-code-outline'], ['History', 'time-outline'], ['More', 'grid-outline'],
 ] as const satisfies readonly [string, IconName][];
-type Screen = (typeof tabs)[number][0] | 'New visitor' | 'Visitor details' | 'Visitor exit' | 'My Shift' |
-  'Attendance' | 'Shift Handover' | 'Incident Report' | 'Flat Directory' | 'Notifications' | 'My Profile' | 'Settings' | 'Help & Support' | 'About' | 'AI Guard Assistant' | 'Parcels';
+type Screen = (typeof tabs)[number][0] | 'New visitor' | 'Visitor details' | 'Visitor exit' | 'Expected visitors' | 'My Shift' |
+  'Attendance' | 'Shift Handover' | 'Incident Report' | 'Flat Directory' | 'Notifications' | 'My Profile' | 'Settings' | 'Help & Support' | 'About' | 'AI Guard Assistant' | 'Parcels' | 'Event Entry';
 type MenuItem = [Screen, Category | 'All'];
 const quick: { title: string; screen: Screen; icon: IconName; tint: string; category?: Category }[] = [
-  { title: 'Guest Entry', screen: 'New visitor', icon: 'person-add-outline', tint: '#DCEFFF', category: 'Guest' },
+  { title: 'Manual Entry', screen: 'New visitor', icon: 'person-add-outline', tint: '#DCEFFF', category: 'Guest' },
   { title: 'Scan QR Pass', screen: 'Scan QR', icon: 'scan-outline', tint: '#D9F7ED' },
   { title: 'Delivery Entry', screen: 'New visitor', icon: 'cube-outline', tint: '#FFF0D5', category: 'Delivery' },
   { title: 'Cab Entry', screen: 'New visitor', icon: 'car-outline', tint: '#EAE5FC', category: 'Cab' },
@@ -27,7 +30,7 @@ const quick: { title: string; screen: Screen; icon: IconName; tint: string; cate
   { title: 'Vehicle Entry', screen: 'New visitor', icon: 'car-sport-outline', tint: '#D9F7ED', category: 'Vehicle' },
   { title: 'Visitor Exit', screen: 'Visitor exit', icon: 'exit-outline', tint: '#FFF0D5' },
 ];
-const operational: Screen[] = ['Visitors', 'Scan QR', 'History', 'New visitor', 'Visitor details', 'Visitor exit', 'Attendance', 'Shift Handover', 'Incident Report', 'Flat Directory', 'Notifications'];
+const operational: Screen[] = ['Visitors', 'Expected visitors', 'Scan QR', 'History', 'New visitor', 'Visitor details', 'Visitor exit', 'Attendance', 'Shift Handover', 'Incident Report', 'Flat Directory', 'Notifications', 'Event Entry'];
 const format = (date: number | string, timezone?: string | null) => {
   const value = new Date(date);
   try { return value.toLocaleString(undefined, { timeZone: timezone || undefined }); }
@@ -149,19 +152,22 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
     }
     switch (screen) {
       case 'Scan QR': return <LiveScanner key={key} enabled={Boolean(assignment?.settings.qrVisitorPassEnabled) && modules.includes('visitors')} />;
+      case 'Expected visitors': return modules.includes('visitors') && assignment?.settings.qrVisitorPassEnabled ? <LiveExpected key={key} onScan={() => open('Scan QR')} />
+        : <GuardEmpty title="Visitor invitations are not enabled" copy="Your society has not enabled resident QR visitor passes." />;
       case 'My Shift': return <LiveShift key={key} onChanged={onChanged} />;
       case 'Attendance': return <LiveAttendance key={key} />;
       case 'Shift Handover': return <LiveHandover key={key} />;
       case 'Incident Report': return <LiveIncidents key={key} />;
       case 'Notifications': return <LiveNotifications key={key} />;
       case 'My Profile': return <LiveProfile key={key} />;
+      case 'Event Entry': return <LiveEvents key={key} />;
       case 'Parcels': return modules.includes('deliveries') ? <LiveParcels key={key} /> : <GuardEmpty title="Parcels are not enabled" copy="Your society has not enabled parcel management." />;
       default: return undefined;
     }
   })();
   const alertLabel = t('Notifications') + (preview && visits.some(item => !read.includes(item.id)) ? ' •' : '');
   return <GuardTheme theme={preferences.theme}>
-    <GuardHeader title={t(screen === 'Home' ? 'Gate dashboard' : screen)} back={tabs.some(([label]) => screen === label) ? undefined : () => open('Home')}
+    <GuardHeader title={t(screen === 'Home' ? 'Gate dashboard' : screen === 'Visitors' && category === 'Vehicle' ? 'Vehicles' : screen)} back={tabs.some(([label]) => screen === label) ? undefined : () => open('Home')}
       action={<GuardButton label={alertLabel} icon="notifications-outline" iconOnly secondary onPress={() => open('Notifications')} />} />
     <GuardScroll key={screen + category} refresh={onRefresh ? <RefreshControl refreshing={Boolean(busy)} onRefresh={onRefresh} /> : undefined}>
       {preview && <GuardNotice text="Development preview · Sample records only. Never use this workspace to authorize real entry." />}
@@ -186,10 +192,10 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
             ['Staff attendance', visits.filter(row => row.category === 'Domestic staff' && row.entered).length],
           ].map(([label, count]) => <View key={label} style={{ width: '31.6%' }}><GuardCard><Text style={{ color: '#526783', backgroundColor: '#E4F4F5', padding: 4, borderRadius: 5, fontSize: 12, fontWeight: '700' }}>{label}</Text><GuardTitle>{count}</GuardTitle></GuardCard></View>)}</View>
             : stats ? <View style={[guardStyles.wrap, { justifyContent: 'space-between' }]}>{([
-              [t('Visitors'), stats.todaysVisitors, 'Visitors'], [t('Pending approvals'), stats.pendingApprovals, 'Visitors'], [t('Inside'), stats.visitorsInside, 'Visitor exit'],
-              [t('Completed'), stats.completedVisits, 'History'], ['Parcels', stats.pendingParcelCollections, 'Parcels'], ['Staff inside', stats.staffAttendance.present, 'Visitors'],
+              ['Expected', stats.expectedVisitors, 'Expected visitors'], [t('Visitors'), stats.todaysVisitors, 'Visitors'], [t('Pending approvals'), stats.pendingApprovals, 'Visitors'], [t('Inside'), stats.visitorsInside, 'Visitor exit'],
+              [t('Completed'), stats.completedVisits, 'History'], ['Parcels', stats.pendingParcelCollections, 'Parcels'], ['Staff inside', stats.staffAttendance.present, 'Visitors'], ['Vehicles inside', stats.vehiclesInside, 'Visitors'],
             ] as const).map(([label, count, target]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label + ' ' + count} style={{ width: '31.6%' }}
-              onPress={() => open(target, label === 'Staff inside' ? 'Domestic staff' : 'All')}><GuardCard>
+              onPress={() => open(target, label === 'Staff inside' ? 'Domestic staff' : label === 'Vehicles inside' ? 'Vehicle' : 'All')}><GuardCard>
               <Text style={{ color: '#526783', backgroundColor: '#E4F4F5', padding: 4, borderRadius: 5, fontSize: 12, fontWeight: '700' }}>{label}</Text><GuardTitle>{count}</GuardTitle></GuardCard></Pressable>)}</View>
               : <GuardEmpty title="Statistics unavailable" copy="Pull down to refresh." />}
           <GuardTitle>{t('Quick actions')}</GuardTitle><QuickActions onSelect={setPage} />
@@ -220,6 +226,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
             ['Deliveries', 'Delivery'], ['Domestic Staff', 'Domestic staff'], ['Cabs', 'Cab'], ['Vehicles', 'Vehicle'], ['Service Providers', 'Service provider'],
           ] as const).map(([title, kind]) => <GuardButton label={title} key={title} secondary onPress={() => open('Visitors', kind)} />)}
           <GuardButton label="Parcel Management" secondary onPress={() => open(preview ? 'Visitors' : 'Parcels', 'Delivery')} />
+          <GuardButton label="Event Entry" secondary onPress={() => open('Event Entry')} />
           <GuardButton label="Flat Directory" secondary onPress={() => open('Flat Directory')} /></View></GuardCard>
           <GuardCard><GuardTitle>Duty management</GuardTitle><View style={guardStyles.wrap}>{(['My Shift', 'Attendance', 'Shift Handover', 'Incident Report'] as const).map(item =>
             <GuardButton key={item} label={t(item)} secondary onPress={() => open(item)} />)}</View></GuardCard>

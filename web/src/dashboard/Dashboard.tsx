@@ -1,13 +1,21 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Activity, Building2, CalendarDays, CarFront, ChevronRight, CircleMinus, Moon, PackageOpen, Sun, TrendingDown, TrendingUp, UsersRound, Wrench } from 'lucide-react';
+import { Activity, CalendarDays, CarFront, ChevronRight, CircleMinus, Moon, PackageOpen, Sun, TrendingDown, TrendingUp, UsersRound, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import scene from '../../society.webp';
-import { dayPart, initials, localTime, roleLabel } from '../format';
+import { dayPart, localTime, roleLabel } from '../format';
 import type { Bootstrap, Society } from '../types';
 import type { Activity as Item, Dashboard as DashboardData, Event, Notice, Approval } from './types';
 import { navigation } from './navigation';
 import { OperationalRecords } from './OperationalRecords';
+import { VisitorReport } from './VisitorReport';
 import { ResidentRequests } from './ResidentRequests';
+import { ServiceDirectory } from './ServiceDirectory';
+import { NoticeManagement } from './NoticeManagement';
+import { AmenityManagement } from './AmenityManagement';
+import { BillingManagement } from './BillingManagement';
+import { EventManagement } from './EventManagement';
+import { InitialAvatar } from '../components/InitialAvatar';
+import { ParkingManagement } from './ParkingManagement';
 import { QuickActions } from './QuickActions';
 import { availableActions } from './quick-actions';
 
@@ -36,8 +44,8 @@ export function ActivityList({ title, description, children, empty, path }: { ti
     {children ? <ul className="activity-list">{children}</ul> : <p className="empty-line">{empty ?? 'No records to display.'}</p>}
   </section>;
 }
-function ActivityRow({ title, detail, status, icon, category }: { title: string; detail?: string | null; status?: string; icon?: ReactNode; category?: string | null }) {
-  return <li><span className="activity-icon">{icon ?? <Building2 size={17} />}</span>
+function ActivityRow({ title, detail, status, icon, category, single }: { single?: boolean;  title: string; detail?: string | null; status?: string; icon?: ReactNode; category?: string | null }) {
+  return <li>{icon ? <span className="activity-icon">{icon}</span> : <InitialAvatar name={title} single={single} size={38} />}
     <div><strong>{title}</strong>{detail && <small>{detail}</small>}</div>
     {status ? <StatusBadge status={status} /> : category && <span className="activity-category">{category}</span>}</li>;
 }
@@ -86,18 +94,17 @@ function RecordList({ title, rows, timezone, path, empty, visitor }: { title: st
   return <ActivityList title={title} path={path} empty={empty}>
     {rows.length ? rows.map(row => <ActivityRow key={row.id} title={row.title ?? (row.category || 'Record ' + row.id.slice(-5))}
       detail={[row.flatNumber && 'Flat ' + row.flatNumber, row.purpose ?? row.priority, localTime(row.checkedInAt ?? row.createdAt, timezone)].filter(Boolean).join(' · ')}
-      icon={visitor && row.title ? <span>{initials(row.title)}</span> : undefined} status={row.status} />) : null}
+      single={!visitor} status={row.status} />) : null}
   </ActivityList>;
 }
 function NoticeList({ rows, timezone, path }: { rows: Notice[]; timezone: string; path?: string }) {
   return <ActivityList title="Recent Notices" path={path} empty="No active notices have been published.">
-    {rows.length ? rows.map(row => <ActivityRow key={row.id} title={row.title ?? 'Published notice'} detail={[row.category, localTime(row.publishedAt, timezone)].filter(Boolean).join(' · ')} status={row.status} />) : null}
+    {rows.length ? rows.map(row => <ActivityRow key={row.id} single title={row.title ?? 'Published notice'} detail={[row.category, localTime(row.publishedAt, timezone)].filter(Boolean).join(' · ')} status={row.status} />) : null}
   </ActivityList>;
 }
 function EventList({ rows, timezone, path }: { rows: Event[]; timezone: string; path?: string }) {
   return <ActivityList title="Upcoming Events" path={path} empty="There are no upcoming published events.">
-    {rows.length ? rows.map(row => <ActivityRow key={row.id} title={row.title} icon={row.image?.startsWith('https://')
-      ? <img src={row.image} alt="" referrerPolicy="no-referrer" /> : <CalendarDays size={17} />}
+    {rows.length ? rows.map(row => <ActivityRow key={row.id} single title={row.title} icon={row.image?.startsWith('https://') ? <img src={row.image} alt="" referrerPolicy="no-referrer" /> : undefined}
       detail={[localTime(row.startsAt, timezone), row.venue].filter(Boolean).join(' · ')} />) : null}
   </ActivityList>;
 }
@@ -153,7 +160,6 @@ export function Dashboard({ data, administrator, society, sessionId }: {
 
 export function Workspace({ data, society, sessionId, path }: { data: DashboardData; society: Society; sessionId: string; path: string }) {
   const title = navigation(society).find(item => item.path === path)?.label ?? 'Workspace';
-  const total = path === '/amenities' ? data.metrics.amenityBookings : data.metrics.registeredVehicles;
   return <div className="dashboard-flow">
     <header className="workspace-heading"><h1>{title}</h1><p>{society.name}</p></header>
     {path === '/reports' && <>
@@ -167,15 +173,17 @@ export function Workspace({ data, society, sessionId, path }: { data: DashboardD
       </div>
     </>}
     {path === '/visitors' && <><Chart data={data} society={society} sessionId={sessionId} /><RecordList title="Today's Visitors" visitor rows={data.recentVisitors ?? []} timezone={society.timezone} empty="No visitor records for today." />
-        <OperationalRecords key={society.id} society={society} type="visitors" /></>}
+        <VisitorReport key={society.id} society={society} /></>}
     {path === '/residents' && <>{data.occupancy && <Occupancy value={data.occupancy} />}<ResidentRequests key={'requests-' + society.id} society={society} />
         <OperationalRecords key={society.id} society={society} type="residents" /></>}
     {path === '/deliveries' && <OperationalRecords key={society.id} society={society} type="deliveries" />}
     {path === '/maintenance' && <OperationalRecords key={society.id} society={society} type="maintenance" />}
+    {path === '/service-directory' && <ServiceDirectory key={society.id} society={society} />}
     {path === '/guards' && <OperationalRecords key={society.id} society={society} type="guards" />}
-    {path === '/notices' && <NoticeList rows={data.notices ?? []} timezone={society.timezone} />}
-    {path === '/events' && <EventList rows={data.events ?? []} timezone={society.timezone} />}
-    {(path === '/amenities' || path === '/parking') && <section className="panel occupancy"><div className="panel-heading">
-      <h2>{path === '/amenities' ? 'Upcoming Bookings' : 'Active Registrations'}</h2></div><div className="occupancy-total"><strong>{total?.toLocaleString('en-IN') ?? '—'}</strong></div></section>}
+    {path === '/notices' && <NoticeManagement key={society.id} society={society} />}
+    {path === '/parking' && <ParkingManagement key={society.id} society={society} sessionId={sessionId} />}
+    {path === '/events' && (society.permissions.includes('events:manage') ? <EventManagement key={society.id} society={society} /> : <EventList rows={data.events ?? []} timezone={society.timezone} />)}
+    {path === '/billing' && <BillingManagement key={society.id} society={society} />}
+    {path === '/amenities' && <AmenityManagement key={society.id} society={society} />}
   </div>;
 }
