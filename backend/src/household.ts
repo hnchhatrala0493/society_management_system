@@ -2,6 +2,7 @@ import { HttpError } from './http.js';
 import { allows, authorityFor } from './access/authority.js';
 import { Society, SocietyMembership } from './resident/models.js';
 import { membershipContext, type Identity } from './resident/service.js';
+import { rulesOf } from './society-settings/rules.js';
 
 /*
  * The resident's active flat and what they may manage in it. Society, block and flat always come from the approved
@@ -17,7 +18,8 @@ export async function activeFlat(identity: Identity, module?: 'notices' | 'parki
   if (!active) throw new HttpError(403, 'MEMBERSHIP_REQUIRED', 'An approved membership is required');
   if (module) {
     const society = await Society.findById(active.society.id).select('moduleConfig').lean();
-    if ((society?.moduleConfig as Record<string, boolean> | undefined)?.[module] === false) throw new HttpError(403, 'MODULE_DISABLED', 'This feature is switched off for your society');
+    const rules = module === 'events' || module === 'notices' ? await rulesOf(active.society.id) : null;
+    if ((society?.moduleConfig as Record<string, boolean> | undefined)?.[module] === false || (module === 'events' && !rules!.events.enabled) || (module === 'notices' && !rules!.noticeBoard.enabled)) throw new HttpError(403, 'MODULE_DISABLED', 'This feature is switched off for your society');
   }
   return { userId: identity.claims.sub, societyId: active.society.id, blockId: active.block.id, flatId: active.flat.id, flat: active.flat.formattedNumber,
     membershipId: active.id, residentType: active.residentType };

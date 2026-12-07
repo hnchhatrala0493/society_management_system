@@ -176,6 +176,7 @@ function LoadingSkeleton() {
 }
 
 const SocietySettings = lazy(() => import('../setup/SocietySettings'));
+const SocietySettingsPage = lazy(() => import('../society-settings/SocietySettingsPage'));
 
 export default function SocietyAdminLayout(props: Props) {
   const { society, administrator, sessionId, switching } = props;
@@ -188,7 +189,9 @@ export default function SocietyAdminLayout(props: Props) {
   const setupPath = directSetup || /^\/setup(?:\/|$)/.test(location.pathname);
   const pagePath = ({ '/admin/dashboard': '/overview', '/admin/residents': '/residents', '/admin/visitors': '/visitors' } as Record<string, string>)[location.pathname] ?? location.pathname;
   const current = modules.find(item => item.path === pagePath);
-  const data = useQuery({ queryKey: ['society', sessionId, society.id, 'dashboard', society.permissionVersion], enabled: !switching && !setupPath,
+  // The server checks the role again for every request.
+  const settingsPage = location.pathname === '/admin/society-settings' && society.role === 'SOCIETY_ADMIN';
+  const data = useQuery({ queryKey: ['society', sessionId, society.id, 'dashboard', society.permissionVersion], enabled: !switching && !setupPath && !settingsPage,
     queryFn: async ({ signal }) => {
       const overview = await request<DashboardData & { society: { id: string } }>('/admin/dashboard/overview', { signal });
       if (overview.society.id !== society.id) {
@@ -225,6 +228,7 @@ export default function SocietyAdminLayout(props: Props) {
         {links.filter(link => link.group === group).map(link => <NavLink key={link.path} to={({'/overview': '/admin/dashboard', '/residents': '/admin/residents', '/visitors': '/admin/visitors'} as Record<string, string>)[link.path] ?? link.path}
           title={link.label} onClick={() => setDrawer(false)}><link.icon size={19} strokeWidth={1.75} /><span>{link.label}</span></NavLink>)}
       </div>)}
+      {society.role === 'SOCIETY_ADMIN' && <div className="nav-group"><NavLink to="/admin/society-settings" title="Society Settings" onClick={() => setDrawer(false)}><Settings size={19} strokeWidth={1.75} /><span>Society Settings</span></NavLink></div>}
       {props.canSetup && <details className="nav-group setup-nav" open={setupPath || undefined}>
         <summary title="Society Setup"><Building2 size={19} /><span>Society Setup</span><ChevronDown size={14} /></summary>
 
@@ -242,8 +246,8 @@ export default function SocietyAdminLayout(props: Props) {
       <TopNavbar {...props} unread={notificationCount} toggle={toggle} collapsed={collapsed} />
       <main className="workspace">
         <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/overview">Dashboard</Link><ChevronRight size={13} />
-          <span aria-current="page">{setupPath ? 'Society Setup' : sessions ? 'Active Sessions' : current?.label ?? 'Workspace'}</span></nav>
-        {switching ? <LoadingSkeleton /> : setupPath && props.canSetup ? <Suspense fallback={<LoadingSkeleton />}>{location.pathname === '/admin/society/settings' && props.manageActive ? <SocietySettings societyId={society.id} /> : directSetup && props.manageActive ? <SocietySetup platformAdmin={false} societyId={society.id} defaultTab={location.pathname === '/admin/flats' ? 'flats' : 'overview'} /> : <SocietySetup platformAdmin={false} />}</Suspense> : sessions ? <Sessions sessionId={sessionId} society={society} /> : profile ? <Profile administrator={administrator} society={society} />
+          <span aria-current="page">{settingsPage ? 'Society Settings' : setupPath ? 'Society Setup' : sessions ? 'Active Sessions' : current?.label ?? 'Workspace'}</span></nav>
+        {switching ? <LoadingSkeleton /> : settingsPage ? <Suspense fallback={<LoadingSkeleton />}><SocietySettingsPage key={society.id} society={society} sessionId={sessionId} /></Suspense> : setupPath && props.canSetup ? <Suspense fallback={<LoadingSkeleton />}>{location.pathname === '/admin/society/settings' && props.manageActive ? <SocietySettings societyId={society.id} /> : directSetup && props.manageActive ? <SocietySetup platformAdmin={false} societyId={society.id} defaultTab={location.pathname === '/admin/flats' ? 'flats' : 'overview'} /> : <SocietySetup platformAdmin={false} />}</Suspense> : sessions ? <Sessions sessionId={sessionId} society={society} /> : profile ? <Profile administrator={administrator} society={society} />
           : !allowed ? <section className="panel error-panel"><h1>Workspace unavailable</h1><p>This page is outside your society permissions.</p><Link className="button outline" to="/overview">Return to overview</Link></section>
           : !dashboard && data.isPending ? <LoadingSkeleton />
           : !dashboard || data.isError ? <section className="panel error-panel"><h1>Dashboard unavailable</h1><p role="alert">{errorMessage(data.error)}</p>

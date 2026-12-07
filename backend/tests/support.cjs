@@ -13,6 +13,7 @@ const { vehicleModels } = require('../dist/vehicles/models.js');
 const { billingModels } = require('../dist/billing/models.js');
 const { eventModels } = require('../dist/events/models.js');
 const { amenityModels } = require('../dist/amenities/models.js');
+const { societySettingModels } = require('../dist/society-settings/models.js');
 const { FamilyMember } = require('../dist/family/models.js');
 const { ResidentMedia } = require('../dist/media.js');
 const { testConfig } = require('./environment.cjs');
@@ -26,7 +27,7 @@ async function startHarness(overrides = {}) {
   await mongoose.connect(config.MONGODB_URI, { dbName: database, serverSelectionTimeoutMS: 4000, autoIndex: false });
   const redis = new Redis(config.REDIS_URL, { lazyConnect: true, connectTimeout: 4000, maxRetriesPerRequest: 1 });
   await redis.connect();
-  await Promise.all([User, Session, Device, DeviceCredential, CredentialCode, ...residentModels, ...platformModels, ...locationModels, ...vehicleModels, ...billingModels, ...eventModels, ...amenityModels, FamilyMember, ResidentMedia].map(model => model.createIndexes()));
+  await Promise.all([User, Session, Device, DeviceCredential, CredentialCode, ...residentModels, ...platformModels, ...locationModels, ...vehicleModels, ...billingModels, ...eventModels, ...amenityModels, ...societySettingModels, FamilyMember, ResidentMedia].map(model => model.createIndexes()));
   const codes = new Map();
   const app = createApp(config, redis, { mode: 'local', send: async (mobile, otp) => { codes.set(mobile, otp); } },
     async () => true, pino({ level: 'silent' }));
@@ -55,7 +56,7 @@ async function startHarness(overrides = {}) {
   /** A request builder bound to an account's bearer token: as(account).get(path). */
   function as(account) {
     const bind = method => path => api[method](path).set('Authorization', 'Bearer ' + account.accessToken);
-    return { get: bind('get'), post: bind('post'), patch: bind('patch'), delete: bind('delete') };
+    return { get: bind('get'), post: bind('post'), put: bind('put'), patch: bind('patch'), delete: bind('delete') };
   }
   async function close() {
     redis.disconnect();

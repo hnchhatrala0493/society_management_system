@@ -17,6 +17,7 @@ export const CommunityEvent = model('CommunityEvent', new Schema({
   description: String, eventType: { type: String, enum: eventTypes }, endsAt: Date, rsvpOpensAt: Date, rsvpClosesAt: Date, capacity: count, maxPerFlat: count, guestsAllowed: Boolean,
   tokensEnabled: Boolean, /** One scan admits the whole flat; otherwise people of a flat may arrive separately. */ singleEntry: Boolean,
   feeMinor: count, instructions: String, /** Places taken. Changed only together with the capacity check, so it can never exceed capacity. */ reserved: count,
+  /** Hours before the start until which an RSVP can be cancelled: the society's setting when the event was made. */ rsvpCancelHours: count,
   createdBy: user, publishedAt: Date, cancelledAt: Date, cancelReason: String, completedAt: Date,
 }, opts).index({ societyId: 1, status: 1, startsAt: 1 }));
 

@@ -8,6 +8,7 @@ import { emit, flatResidentIds, notify, rooms } from '../core/events.js';
 import { conflict, cursorQuery, define, notFound, page, type Limiter } from '../core/routes.js';
 import { HttpError } from '../http.js';
 import { audit, VisitorInvitation, VisitorInvitationPhoto, VisitorPass } from '../platform/models.js';
+import { rulesOf } from '../society-settings/rules.js';
 import { sniffImage } from '../residents/onboarding.js';
 import { Visitor } from '../resident/models.js';
 import { categories, flatLabels, guardAssignment, invitationStatus, invitationView, mobile, newPassToken, openToken, passDigest,
@@ -101,8 +102,21 @@ type Scope = Awaited<ReturnType<typeof residentFlat>>;
 type InvitationFields = { validFrom: Date; expiresAt: Date; guestName: string; guestMobile?: string; guestCount: number; purpose?: string; category: string;
   vehicleNumber?: string; visitorType: typeof types[number]; maxUses: number; company?: string; instructions?: string; expectedArrivalAt?: Date; expectedDepartureAt?: Date };
 
+/** The society may shorten a pass, never lengthen it: the limits of validateWindow still apply. */
+async function latestEnd(societyId: string, type: typeof types[number], from: Date) {
+  const { qrValidityHours, frequentPassDays } = (await rulesOf(societyId)).visitors;
+  const hours = type === 'FREQUENT' ? frequentPassDays && frequentPassDays * 24 : qrValidityHours;
+  return hours ? new Date(from.getTime() + hours * HOUR) : null;
+}
+const earlier = (a: Date, b: Date | null) => b && b < a ? b : a;
+
 /** Stores an invitation for the resident's own flat. The scope always comes from the membership, never from the request. */
-export async function addInvitation(actorId: string, scope: Scope, fields: InvitationFields) {
+export async function addInvitation(actorId: string, scope: Scope, input: InvitationFields) {
+  const { visitors } = await rulesOf(scope.societyId);
+  if (!visitors.invitationsEnabled) throw new HttpError(403, 'INVITATIONS_DISABLED', 'Your society has switched visitor invitations off');
+  if (visitors.maxGuests && input.guestCount > visitors.maxGuests) throw conflict('TOO_MANY_GUESTS', 'Your society allows up to ' + visitors.maxGuests + ' guests per invitation');
+  // Early arrival does not use up the validity: it counts from the expected arrival.
+  const fields = { ...input, expiresAt: earlier(input.expiresAt, await latestEnd(scope.societyId, input.visitorType, input.expectedArrivalAt ?? input.validFrom)) };
   validateWindow(fields.visitorType, fields.validFrom, fields.expiresAt);
   if (await VisitorInvitation.countDocuments({ societyId: scope.societyId, flatId: scope.flatId, status: 'PENDING', expiresAt: { $gt: new Date() } }) >= 50) {
     throw conflict('TOO_MANY_INVITATIONS', 'Cancel some open invitations first');
@@ -116,6 +130,9 @@ export async function addInvitation(actorId: string, scope: Scope, fields: Invit
 
 export async function issuePass(config: Config, actorId: string, scope: Scope, row: { _id: Types.ObjectId; status: string; expiresAt: Date; maxUses?: number | null }) {
   if ((await settingsOf(scope.societyId)).qrVisitorPassEnabled === false) throw new HttpError(403, 'PASS_DISABLED', 'QR visitor passes are disabled for this society');
+  if ((await rulesOf(scope.societyId)).visitors.guestPhotoRequired && !await VisitorInvitationPhoto.exists({ invitationId: row._id })) {
+    throw conflict('GUEST_PHOTO_REQUIRED', 'Your society asks for a photo of the guest. Add it to get the QR pass');
+  }
   if (invitationStatus(row) !== 'INVITED') throw conflict('INVALID_STATUS', 'Passes can be issued only for open invitations');
   await VisitorPass.updateMany({ invitationId: row._id, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } });
   const token = newPassToken();
@@ -178,8 +195,9 @@ export function invitationRoutes(config: Config, limit: Limiter) {
         const row = await loadInvitation(params.id!, scope);
         if (invitationStatus(row) !== 'INVITED') throw conflict('INVALID_STATUS', 'Only an open, unused invitation can be edited');
         const { validUntil, ...fields } = body;
-        const until = validUntil ? new Date(validUntil) : row.expiresAt;
-        if (validUntil) validateWindow((row.visitorType ?? 'ONE_TIME') as typeof types[number], new Date(Math.max(row.validFrom.getTime(), Date.now())), until);
+        const visitorType = (row.visitorType ?? 'ONE_TIME') as typeof types[number];
+        const until = validUntil ? earlier(new Date(validUntil), await latestEnd(scope.societyId, visitorType, row.expectedArrivalAt ?? row.validFrom)) : row.expiresAt;
+        if (validUntil) validateWindow(visitorType, new Date(Math.max(row.validFrom.getTime(), Date.now())), until);
         const updated = await VisitorInvitation.findOneAndUpdate({ _id: row._id, societyId: scope.societyId, flatId: scope.flatId, status: 'PENDING' },
           { $set: { ...fields, expiresAt: until } }, { returnDocument: 'after', runValidators: true }).lean();
         if (!updated) throw conflict('INVALID_STATUS', 'Only an open, unused invitation can be edited');

@@ -5,6 +5,7 @@ import { conflict, cursorQuery, define, isDuplicate, notFound, page } from '../c
 import { audit, Floor, Gate, SecurityGuard, settingDefaults, SocietySettings } from '../platform/models.js';
 import { Block, Flat, Society, SocietyMembership, validTimezone } from '../resident/models.js';
 import { authorizedFlat, memberships } from '../resident/service.js';
+import { recordChange, requireSocietyAdmin } from '../society-settings/service.js';
 import { describeMemberships, formatFlat } from '../residents/views.js';
 
 const label = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}<>]+$/u);
@@ -55,9 +56,9 @@ const floorView = (row: { _id: unknown; societyId: unknown; blockId: unknown; fl
 
 async function settingsFor(societyId: string) {
   const row = await SocietySettings.findOne({ societyId }).lean();
-  const { _id, __v, createdAt, updatedAt, societyId: _society, ...values } = (row ?? {}) as Record<string, unknown>;
-  void _id; void __v; void createdAt; void updatedAt; void _society;
-  return { ...settingDefaults, defaultLanguage: 'en', timezone: 'Asia/Kolkata', ...values };
+  const values: Record<string, unknown> = { ...settingDefaults, defaultLanguage: 'en', timezone: 'Asia/Kolkata' };
+  for (const key of Object.keys(values)) values[key] = (row as Record<string, unknown> | null)?.[key] ?? values[key];
+  return values;
 }
 async function loadBlock(id: string) {
   const row = await Block.findById(objectId.parse(id)).lean();
@@ -119,18 +120,20 @@ export function societyRoutes() {
         return societyView(row as SocietyDoc);
       } }),
 
-    define({ method: 'get', path: '/societies/:id/settings', tag: 'Societies', summary: 'Society settings', roles: 'Society staff',
+    define({ method: 'get', path: '/societies/:id/settings', tag: 'Societies', summary: 'Feature switches of a society', roles: 'SOCIETY_ADMIN',
       run: async ({ identity, params }) => {
         const id = objectId.parse(params.id);
-        await requirePermission(identity.claims.sub, id, 'settings:read');
+        await requireSocietyAdmin(identity.claims.sub, id);
         return settingsFor(id);
       } }),
 
-    define({ method: 'patch', path: '/societies/:id/settings', tag: 'Societies', summary: 'Change society settings', roles: 'SOCIETY_ADMIN, SUPER_ADMIN',
+    define({ method: 'patch', path: '/societies/:id/settings', tag: 'Societies', summary: 'Change the feature switches of a society', roles: 'SOCIETY_ADMIN',
       body: settingsInput, run: async ({ identity, params, body }) => {
         const id = objectId.parse(params.id);
-        await requirePermission(identity.claims.sub, id, 'settings:update');
-        await SocietySettings.updateOne({ societyId: id }, { $set: body }, { upsert: true, runValidators: true });
+        await requireSocietyAdmin(identity.claims.sub, id);
+        const before = await settingsFor(id);
+        await SocietySettings.updateOne({ societyId: id }, { $set: { ...body, updatedBy: identity.claims.sub } }, { upsert: true, runValidators: true });
+        await recordChange({ id: identity.claims.sub, societyId: id, source: 'RESIDENT_APP' }, { key: 'switches', title: 'Feature switches' }, before, { ...before, ...body });
         await audit({ societyId: id, actorId: identity.claims.sub, action: 'society.settings_updated', resourceType: 'SocietySettings', changedFields: Object.keys(body) });
         return settingsFor(id);
       } }),

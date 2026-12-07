@@ -8,6 +8,7 @@ import { FamilyMember } from '../family/models.js';
 import { HttpError } from '../http.js';
 import { withMedia } from '../media.js';
 import { Block, Flat, SocietyMembership } from '../resident/models.js';
+import { rulesOf } from '../society-settings/rules.js';
 import {
   approvalStatuses, EvBooking, ownershipTypes, ParkingAssignment, ParkingSlot, policyDefaults, tagStatuses, tagTypes, Vehicle, VehiclePolicy, VehicleTag, vehicleTypes, VehicleVisit,
 } from './models.js';
@@ -180,10 +181,20 @@ export async function listVehicles(scope: FlatScope, query: { status?: string })
   const rows = await Vehicle.find({ ...scope, ...alive, ...(query.status && { status: query.status }) } as never).sort({ createdAt: 1 }).lean();
   return vehicleViews(rows as unknown as VehicleRow[]);
 }
+const typeNames: Record<string, string> = { TWO_WHEELER: 'two-wheelers', FOUR_WHEELER: 'four-wheelers' };
+/** Counts only when something is added: vehicles registered before the limit was lowered stay. */
+async function checkFlatLimit(scope: FlatScope, policy: typeof policyDefaults, type?: string | null, exceptId?: unknown) {
+  const limit = type === 'TWO_WHEELER' ? policy.maxTwoWheelersPerFlat : type === 'FOUR_WHEELER' ? policy.maxFourWheelersPerFlat : null;
+  if (limit === null) return;
+  const held = await Vehicle.countDocuments({ societyId: scope.societyId, flatId: scope.flatId, vehicleType: type, status: 'ACTIVE', approvalStatus: { $ne: 'REJECTED' }, ...alive, ...(exceptId ? { _id: { $ne: exceptId } } : {}) } as never);
+  if (held >= limit) throw conflict('FLAT_LIMIT_REACHED', 'Your society allows up to ' + limit + ' ' + typeNames[type!] + ' per flat');
+}
 const MAX_VEHICLES = 20;
 export async function createVehicle(actor: Actor, scope: FlatScope & { blockId: string; flat: string }, input: VehicleInput) {
-  const policy = await policyOf(scope.societyId);
+  const [policy, rules] = await Promise.all([policyOf(scope.societyId), rulesOf(scope.societyId)]);
+  if (!rules.vehicles.registrationEnabled) throw new HttpError(403, 'VEHICLE_REGISTRATION_DISABLED', 'Your society has switched vehicle registration off');
   const number = normalizeRegistration(input.registrationNumber, policy.registrationFormat);
+  await checkFlatLimit(scope, policy, input.vehicleType);
   if (await Vehicle.countDocuments({ societyId: scope.societyId, flatId: scope.flatId, ...alive } as never) >= MAX_VEHICLES) throw conflict('TOO_MANY_VEHICLES', 'A flat can list at most ' + MAX_VEHICLES + ' vehicles');
   await Promise.all([assertFree(scope.societyId, number), checkFamily(scope, input.familyMemberId)]);
   const details = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null && value !== undefined && value !== ''));
@@ -204,6 +215,7 @@ export async function updateVehicle(actor: Actor, scope: FlatScope & { flat: str
   const renamed = number !== undefined && number !== compactNumber(row.registrationNumber);
   const retyped = input.vehicleType !== undefined && input.vehicleType !== row.vehicleType && Boolean(row.vehicleType);
   const again = renamed || retyped || row.approvalStatus === 'REJECTED';
+  if (retyped || row.approvalStatus === 'REJECTED') await checkFlatLimit(scope, policy, input.vehicleType ?? row.vehicleType, row._id);
   const status = row.approvalStatus === 'REJECTED' ? 'ACTIVE' : row.status;
   if (number && status === 'ACTIVE' && again) await assertFree(scope.societyId, number, row._id);
   else if (again && status === 'ACTIVE') await assertFree(scope.societyId, compactNumber(row.registrationNumber), row._id);

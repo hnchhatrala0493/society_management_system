@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { Notification, SocietyMembership } from '../resident/models.js';
+import { notificationAllowed } from '../society-settings/rules.js';
 
 /**
  * Domain events. Every event becomes an in-app Notification for its recipients; a realtime transport
@@ -28,7 +29,7 @@ export async function flatResidentIds(societyId: string | Types.ObjectId, flatId
 
 export async function notify(userIds: string[], societyId: string, note: { title: string; message: string; type: string; resourceType?: string; resourceId?: string },
   app: 'resident' | 'guard' = 'resident') {
-  if (!userIds.length) return;
+  if (!userIds.length || (app === 'resident' && !await notificationAllowed(societyId, note.type))) return;
   const data = note.resourceType ? { resourceType: note.resourceType, resourceId: note.resourceId, app } : undefined;
   const rows = await Notification.insertMany(userIds.map(userId => ({ userId, societyId, title: note.title, message: note.message, type: note.type, data })));
   for (const row of rows) emit([rooms.user(String(row.userId))], 'notification:new', { id: String(row._id), title: row.title, type: row.type });

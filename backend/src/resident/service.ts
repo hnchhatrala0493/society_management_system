@@ -1,9 +1,10 @@
-import { Types } from 'mongoose';
+import { model, Types } from 'mongoose';
 import { HttpError, unauthorized } from '../http.js';
 import { Session, User } from '../auth/models.js';
 import { liveSession } from '../auth/repository.js';
 import type { AuthService } from '../auth/service.js';
 import { noticesFor } from '../notices/visibility.js';
+import { rulesOf } from '../society-settings/rules.js';
 import { Block, Delivery, Flat, MaintenanceRequest, Notice, NoticeRead, Notification, openRequestStatuses, roles, Society, SocietyMembership, Visitor } from './models.js';
 
 export type Identity = Awaited<ReturnType<AuthService['authenticate']>>;
@@ -107,12 +108,12 @@ export async function residentDashboard(identity: Identity) {
   const { active, nextAction, allowed } = await membershipContext(identity);
   if (!active || nextAction !== 'DASHBOARD') return { nextAction, memberships: allowed };
   const scope = { societyId: active.society.id, flatId: active.flat.id };
-  const society = await Society.findById(scope.societyId).select('moduleConfig').lean();
+  const [society, rules, societyAdmin] = await Promise.all([Society.findById(scope.societyId).select('moduleConfig').lean(), rulesOf(scope.societyId), model('AdminGrant').exists({ userId: identity.claims.sub, societyId: scope.societyId, role: 'SOCIETY_ADMIN', status: 'APPROVED' } as never)]);
   const modules = society?.moduleConfig as Record<string, boolean> | undefined;
   const [pendingVisitorCount, pendingDeliveryCount, unreadNoticeCount, activeMaintenanceRequestCount, unreadNotificationCount] = await Promise.all([
     modules?.visitors === false ? 0 : Visitor.countDocuments({ ...scope, status: 'PENDING' }),
     modules?.deliveries === false ? 0 : Delivery.countDocuments({ ...scope, status: 'PENDING' }),
-    modules?.notices === false ? 0 : Notice.aggregate<{ count: number }>([
+    modules?.notices === false || !rules.noticeBoard.enabled ? 0 : Notice.aggregate<{ count: number }>([
       { $match: noticesFor({ societyId: scope.societyId, blockId: active.block.id, residentType: active.residentType }) },
       { $lookup: { from: NoticeRead.collection.name, localField: '_id', foreignField: 'noticeId',
         pipeline: [{ $match: { societyId: new Types.ObjectId(scope.societyId), userId: identity.user._id } }, { $limit: 1 }], as: 'reads' } },
@@ -124,6 +125,8 @@ export async function residentDashboard(identity: Identity) {
   return {
     nextAction, resident: { id: identity.claims.sub, fullName: identity.user.fullName, avatar: identity.user.avatar ?? null, type: active.residentType },
     society: active.society, block: active.block, flat: active.flat, membershipId: active.id, memberships: allowed,
+    /** Shows the Society Settings entry of the app. The settings API checks the role itself. */
+    canManageSociety: Boolean(societyAdmin),
     counts: { pendingVisitorCount, pendingDeliveryCount, unreadNoticeCount, activeMaintenanceRequestCount, unreadNotificationCount },
   };
 }

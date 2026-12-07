@@ -5,6 +5,7 @@ import { codeDelivery } from '../../../backend/src/auth/delivery';
 import { Device, Session, User } from '../../../backend/src/auth/models';
 import { assertMobileSchemaReady } from '../../../backend/src/mobile-migration';
 import { residentModels } from '../../../backend/src/resident/models';
+import { societySettingModels } from '../../../backend/src/society-settings/models';
 import { prepareSocietyServices } from '../../../backend/src/society-services/models';
 import { describeMongoTarget, describeRedisTarget, diagnoseMongoError, diagnoseRedisError } from '../../../backend/src/dependency-diagnostics';
 import { AdminGrant } from './access';
@@ -70,7 +71,7 @@ export async function initializePortal(env: NodeJS.ProcessEnv, logger: Logger) {
     }
     logger.info('Portal connected to MongoDB and Redis');
     await assertMobileSchemaReady();
-    await Promise.all([User, Session, Device, AdminGrant, DemoRequest, BrandingAsset, PlatformSetting, SocietyRoleBaseline, SocietyRoleRevision, ...residentModels, ...dashboardModels, ...setupModels].map(model => model.createIndexes()));
+    await Promise.all([User, Session, Device, AdminGrant, DemoRequest, BrandingAsset, PlatformSetting, SocietyRoleBaseline, SocietyRoleRevision, ...residentModels, ...dashboardModels, ...setupModels, ...societySettingModels].map(model => model.createIndexes()));
     await prepareSocietyServices();
     await seedRoleRegistry();
     const app = createApp(config, redis, codeDelivery(config, 'Admin Web'), logger, createInvitationProvider(config));

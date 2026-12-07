@@ -12,6 +12,7 @@ import { maskMobile, normalizeMobile } from '../utils/phone';
 import type { Assignment } from './assignment.service';
 import { audit } from './audit.service';
 import { notify } from './notification.service';
+import { societyRules } from './society-rules';
 import { filter as q } from '../utils/query';
 
 export type GuardContext = { userId: string; sessionId: string; assignment: Assignment };
@@ -185,6 +186,9 @@ export class VisitorService {
     const residents = await this.verifyFlat(societyId, input.flatId);
     await this.verifyUpload(societyId, input.photoKey, ['visitor-photo']);
     const mobile = input.mobileNumber ? normalizeMobile(input.countryCode ?? '+91', input.mobileNumber).e164 : undefined;
+    if (!mobile && ['guest', 'family', 'friend'].includes(input.category.toLowerCase()) && (await societyRules(societyId)).visitors?.walkInMobileRequired) {
+      throw errors.invalid('MOBILE_REQUIRED', 'Your society asks for the mobile number of every guest');
+    }
     const id = new Types.ObjectId(deterministicId('guard-visitor', societyId, ctx.userId, input.clientRequestId));
     const now = new Date();
     const request = input.requestApproval !== false;

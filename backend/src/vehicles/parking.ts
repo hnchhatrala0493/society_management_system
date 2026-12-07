@@ -4,6 +4,7 @@ import { objectId } from '../auth/schemas.js';
 import { flatResidentIds, notify } from '../core/events.js';
 import { saveMedia, withMedia } from '../media.js';
 import { Block, Flat } from '../resident/models.js';
+import { rulesOf } from '../society-settings/rules.js';
 import { ParkingAssignment, ParkingSlot, ParkingViolation, slotCategories, Vehicle, VehiclePolicy, VehicleVisit, violationStatuses } from './models.js';
 import {
   alive, bad, compactNumber, conflict, displayStatus, duplicate, flatLabels, flatResidents, iso, loadVehicle, looseNumber, matchFlats, missing, ownerOf, searchedFlats, slotLocations, namesOf, pageOf, policyOf, societyAdmins, tellAdmins, tellFlat, type Actor,
@@ -84,9 +85,18 @@ async function checkMapping(societyId: string, input: { blockId?: string | null;
   if (input.blockId && !await Block.exists({ _id: input.blockId, societyId, status: 'ACTIVE' })) throw bad('BLOCK_NOT_FOUND', 'blockId', 'Block unavailable in this society');
   if (input.flatId && !await Flat.exists({ _id: input.flatId, societyId, status: 'ACTIVE' })) throw bad('FLAT_NOT_FOUND', 'flatId', 'Flat unavailable in this society');
 }
+async function checkRules(societyId: string, input: { location?: string | null; visitor?: boolean }, row?: { location?: string | null; visitor?: boolean | null }) {
+  const { areas, visitorParkingAvailable, slotManagementEnabled } = (await rulesOf(societyId)).parking;
+  if (!row && !slotManagementEnabled) throw conflict('SLOTS_DISABLED', 'Slot allocation is switched off in Society Settings');
+  if (input.visitor && !row?.visitor && !visitorParkingAvailable) throw bad('VISITOR_PARKING_DISABLED', 'visitor', 'Visitor parking is switched off in Society Settings');
+  // A slot keeps the area it already has.
+  const named = input.location ?? '';
+  if (areas.length && named !== (row?.location ?? null) && (named || !row) && !areas.some(area => area.toLowerCase() === named.toLowerCase())) throw bad('UNKNOWN_AREA', 'location', 'Choose one of your parking areas: ' + areas.join(', '));
+}
 const nameTaken = (error: unknown) => duplicate(error) ? conflict('SLOT_EXISTS', 'A parking slot with this name already exists') : error;
 export async function createSlot(actor: Actor, input: z.infer<typeof parkingSchemas.slotCreate>) {
   await checkMapping(actor.societyId, input);
+  await checkRules(actor.societyId, input);
   const details = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null));
   const row = new ParkingSlot({ ...details, societyId: actor.societyId });
   try { await row.save(); } catch (error) { throw nameTaken(error); }
@@ -96,6 +106,7 @@ export async function createSlot(actor: Actor, input: z.infer<typeof parkingSche
 export async function updateSlot(actor: Actor, id: string, input: z.infer<typeof parkingSchemas.slotUpdate>) {
   const row = await loadSlot(actor.societyId, id);
   await checkMapping(actor.societyId, input);
+  await checkRules(actor.societyId, input, row);
   const held = await ParkingAssignment.find({ slotId: row._id, status: 'ACTIVE' }).select('space flatId').lean();
   if (held.length && (input.status === 'INACTIVE' || input.visitor || (input.capacity !== undefined && held.some(item => item.space > input.capacity!)) || (input.flatId && held.some(item => String(item.flatId) !== input.flatId)))) {
     throw conflict('SLOT_OCCUPIED', 'Release the vehicles in this slot first');
@@ -109,6 +120,7 @@ export async function updateSlot(actor: Actor, id: string, input: z.infer<typeof
 /** Assigns an approved vehicle; a vehicle that already has a slot is moved. */
 export async function assignSlot(actor: Actor, slotId: string, input: z.infer<typeof parkingSchemas.assign>) {
   const [slot, vehicle, policy] = await Promise.all([loadSlot(actor.societyId, slotId), loadVehicle({ societyId: actor.societyId }, input.vehicleId), policyOf(actor.societyId)]);
+  if (!(await rulesOf(actor.societyId)).parking.slotManagementEnabled) throw conflict('SLOTS_DISABLED', 'Slot allocation is switched off in Society Settings');
   if (displayStatus(vehicle) !== 'APPROVED') throw conflict('VEHICLE_NOT_APPROVED', 'Only an approved, active vehicle can get a parking slot');
   if (slot.status !== 'ACTIVE') throw conflict('SLOT_INACTIVE', 'This parking slot is not in use');
   if (slot.visitor) throw conflict('VISITOR_SLOT', 'Visitor parking cannot be allocated to a resident');

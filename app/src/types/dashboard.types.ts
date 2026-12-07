@@ -16,6 +16,8 @@ export type ResidentDashboard = {
   counts: { pendingVisitorCount: number; pendingDeliveryCount: number; unreadNoticeCount: number;
     activeMaintenanceRequestCount: number; unreadNotificationCount: number };
   memberships: Membership[];
+  /** Society Admin of the active society. */
+  canManageSociety?: boolean;
 };
 export type DashboardResult = ResidentDashboard | {
   nextAction: 'COMPLETE_PROFILE' | 'SELECT_SOCIETY' | 'SELECT_MEMBERSHIP' | 'PENDING_APPROVAL';

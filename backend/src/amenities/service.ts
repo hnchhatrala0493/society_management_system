@@ -4,8 +4,10 @@ import { User } from '../auth/models.js';
 import { objectId } from '../auth/schemas.js';
 import { notify } from '../core/events.js';
 import { localDay, localTime, shiftDay, societyZone, weekday, zonedInstant } from '../core/zoned.js';
+import { HttpError } from '../http.js';
 import { withMedia } from '../media.js';
 import { SocietyMembership } from '../resident/models.js';
+import { rulesOf, type Rules } from '../society-settings/rules.js';
 import { bad, conflict, duplicate, flatLabels, iso, missing, pageOf, searchedFlats, tellAdmins, type Actor } from '../vehicles/service.js';
 import { Amenity, AmenityBooking, bookingStatuses } from './models.js';
 
@@ -40,7 +42,7 @@ export const amenitySchemas = {
 
 type AmenityRow = { _id: Types.ObjectId; societyId: Types.ObjectId; name: string; status: string; description?: string | null; location?: string | null; openDays?: number[] | null; opensAt?: string | null; closesAt?: string | null; slotMinutes?: number | null; maxPersons?: number | null; bookingsPerSlot?: number | null;
   maxActivePerFlat?: number | null; feeMinor?: number | null; depositMinor?: number | null; advanceDays?: number | null; cancelHours?: number | null; cancellationPolicy?: string | null; rules?: string | null; approvalRequired?: boolean | null; blockedDates?: string[] | null };
-type BookingRow = { _id: Types.ObjectId; societyId: Types.ObjectId; userId: Types.ObjectId; amenityId: Types.ObjectId; flatId?: Types.ObjectId | null; startsAt: Date; endsAt: Date; status: string; persons?: number | null; purpose?: string | null; notes?: string | null; feeMinor?: number | null; depositMinor?: number | null;
+type BookingRow = { cancelHours?: number | null; _id: Types.ObjectId; societyId: Types.ObjectId; userId: Types.ObjectId; amenityId: Types.ObjectId; flatId?: Types.ObjectId | null; startsAt: Date; endsAt: Date; status: string; persons?: number | null; purpose?: string | null; notes?: string | null; feeMinor?: number | null; depositMinor?: number | null;
   slotKeys?: string[] | null; adminRemarks?: string | null; rejectionReason?: string | null; cancelReason?: string | null; decidedAt?: Date | null; createdAt?: Date };
 
 /* ------------------------------------------------------------------ amenities */
@@ -57,8 +59,18 @@ export async function loadAmenity(societyId: string, id: string, active = false)
   if (!row) throw missing('Amenity');
   return row;
 }
-export const amenityDetail = async (societyId: string, id: string, active = false) => (await views([await loadAmenity(societyId, id, active)]))[0]!;
-export const listAmenities = async (societyId: string, active = false) => ({ items: await views(await Amenity.find({ societyId, ...(active && { status: 'ACTIVE' }) } as never).sort({ name: 1 }).limit(200).lean() as unknown as AmenityRow[]) });
+/** What residents see and book by: the amenity's own rules within the society's. Past bookings are not affected. */
+const within = (row: AmenityRow, rules: Rules['amenities']): AmenityRow => ({ ...row, approvalRequired: rules.approvalRequired || row.approvalRequired, advanceDays: Math.min(row.advanceDays ?? 30, rules.maxAdvanceDays ?? 365), cancelHours: Math.max(row.cancelHours ?? 0, rules.minCancelHours),
+  maxActivePerFlat: Math.min(row.maxActivePerFlat ?? 3, rules.maxActivePerFlat ?? 50) });
+async function residentViews(societyId: string, rows: AmenityRow[]) {
+  const { amenities } = await rulesOf(societyId);
+  return (await views(rows.map(row => within(row, amenities)))).map(view => ({ ...view, bookable: view.bookable && amenities.bookingEnabled }));
+}
+export const amenityDetail = async (societyId: string, id: string, active = false) => { const row = await loadAmenity(societyId, id, active); return (active ? await residentViews(societyId, [row]) : await views([row]))[0]!; };
+export async function listAmenities(societyId: string, active = false) {
+  const rows = await Amenity.find({ societyId, ...(active && { status: 'ACTIVE' }) } as never).sort({ name: 1 }).limit(200).lean() as unknown as AmenityRow[];
+  return { items: active ? await residentViews(societyId, rows) : await views(rows) };
+}
 
 const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 const hhmm = (value: number) => String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
@@ -112,8 +124,8 @@ function dayProblem(row: AmenityRow, date: string, today: string) {
   return null;
 }
 export async function amenitySlots(societyId: string, id: string, date: string) {
-  const [row, zone] = await Promise.all([loadAmenity(societyId, id, true), societyZone(societyId)]);
-  const problem = !configured(row) ? 'Booking is not set up for this amenity yet' : dayProblem(row, date, localDay(zone));
+  const [found, zone, { amenities: rules }] = await Promise.all([loadAmenity(societyId, id, true), societyZone(societyId), rulesOf(societyId)]), row = within(found, rules);
+  const problem = !rules.bookingEnabled ? 'Your society has switched amenity booking off' : !configured(row) ? 'Booking is not set up for this amenity yet' : dayProblem(row, date, localDay(zone));
   if (problem) return { date, message: problem, slots: [] };
   const now = new Date(), times = slotTimes(row).map(slot => ({ ...slot, startsAt: zonedInstant(date, slot.startTime, zone), endsAt: zonedInstant(date, slot.endTime, zone) }));
   const bookings = await overlappingBookings(row, times[0]!.startsAt, times.at(-1)!.endsAt), spaces = row.bookingsPerSlot ?? 1;
@@ -132,7 +144,7 @@ async function bookingViews(rows: BookingRow[], zone: string) {
   const labels = await flatLabels(rows.flatMap(row => flatOf(row) ?? []));
   return rows.map(row => {
     const amenity = amenities.find(item => item._id.equals(row.amenityId)), status = shownStatus(row), flat = flatOf(row);
-    const cancelUntil = new Date(+row.startsAt - (amenity?.cancelHours ?? 0) * 3600_000);
+    const cancelUntil = new Date(+row.startsAt - Math.max(amenity?.cancelHours ?? 0, row.cancelHours ?? 0) * 3600_000);
     return { id: String(row._id), amenityId: String(row.amenityId), amenity: amenity?.name ?? 'Amenity', location: amenity?.location ?? '', date: localDay(zone, row.startsAt), startTime: localTime(zone, row.startsAt), endTime: localTime(zone, row.endsAt), startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), status,
       resident: users.find(item => item._id.equals(row.userId))?.fullName ?? 'Resident', flat: flat ? labels.get(String(flat)) ?? null : null, persons: row.persons ?? null, purpose: row.purpose ?? null, notes: row.notes ?? '', feeMinor: row.feeMinor ?? 0, depositMinor: row.depositMinor ?? 0, adminRemarks: row.adminRemarks ?? null,
       rejectionReason: row.rejectionReason ?? null, cancelReason: row.cancelReason ?? null, cancelUntil: cancelUntil.toISOString(), canCancel: ['PENDING', 'APPROVED'].includes(status) && new Date() < cancelUntil, cancellationPolicy: amenity?.cancellationPolicy ?? '', decidedAt: iso(row.decidedAt), createdAt: iso(row.createdAt) };
@@ -163,7 +175,8 @@ export async function adminBookings(societyId: string, query: z.infer<typeof ame
 
 const when = (date: string, start: string, end: string) => date + ', ' + start + '–' + end;
 export async function createBooking(actor: Actor, home: { userId: string; societyId: string; flatId: string }, amenityId: string, input: z.infer<typeof amenitySchemas.book>) {
-  const [row, zone] = await Promise.all([loadAmenity(home.societyId, amenityId, true), societyZone(home.societyId)]);
+  const [found, zone, { amenities: rules }] = await Promise.all([loadAmenity(home.societyId, amenityId, true), societyZone(home.societyId), rulesOf(home.societyId)]), row = within(found, rules);
+  if (!rules.bookingEnabled) throw new HttpError(403, 'BOOKING_DISABLED', 'Your society has switched amenity booking off');
   if (!configured(row)) throw conflict('NOT_BOOKABLE', 'Booking is not set up for this amenity yet');
   const problem = dayProblem(row, input.date, localDay(zone));
   if (problem) throw bad('INVALID_DATE', 'date', problem);
@@ -179,7 +192,7 @@ export async function createBooking(actor: Actor, home: { userId: string; societ
   const approved = row.approvalRequired === false;
   for (const space of freeSpaces(row.bookingsPerSlot ?? 1, startsAt, endsAt, await overlappingBookings(row, startsAt, endsAt))) {
     const booking = new AmenityBooking({ societyId: home.societyId, userId: home.userId, flatId: home.flatId, amenityId: row._id, startsAt, endsAt, status: approved ? 'APPROVED' : 'PENDING', persons: input.persons, purpose: input.purpose, notes: input.notes, feeMinor: row.feeMinor ?? 0, depositMinor: row.depositMinor ?? 0,
-      slotKeys: slotKeysFor(startsAt, endsAt, space), termsAcceptedAt: now, history: [{ action: approved ? 'BOOKED' : 'REQUESTED', at: now, by: home.userId }] });
+      ...(rules.minCancelHours > 0 && { cancelHours: rules.minCancelHours }), slotKeys: slotKeysFor(startsAt, endsAt, space), termsAcceptedAt: now, history: [{ action: approved ? 'BOOKED' : 'REQUESTED', at: now, by: home.userId }] });
     try { await booking.save(); } catch (error) { if (duplicate(error)) continue; throw error; } // another request took this space
     await actor.audit('amenity.booking.created', 'AmenityBooking', booking.id);
     await tellAdmins(home.societyId, approved ? 'Amenity booked' : 'Amenity booking to approve', row.name + ' · ' + when(input.date, slot.startTime, slot.endTime), 'AMENITY_BOOKING', 'AmenityBooking', booking._id);

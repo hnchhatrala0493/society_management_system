@@ -6,6 +6,7 @@ import { publish, rooms } from '../sockets/publisher';
 import { errors } from '../utils/http';
 import { pageResult, skip, type PageInput } from '../utils/pagination';
 import { pushForNotifications } from './push.service';
+import { residentDelivery } from './society-rules';
 
 type Category = 'visitorUpdates' | 'deliveries' | 'shiftReminders' | 'announcements';
 const categoryOf = (type: string): Category | undefined => ({
@@ -23,6 +24,8 @@ export async function notify(input: { userIds: (string | Types.ObjectId)[]; soci
   app: 'guard' | 'resident'; resourceType?: string; resourceId?: string }) {
   const userIds = [...new Set(input.userIds.map(String))];
   if (!userIds.length) return [];
+  const wanted = input.app === 'resident' ? await residentDelivery(input.societyId, input.type) : { inbox: true, push: true };
+  if (!wanted.inbox) return [];
   const rows = await Notification.insertMany(userIds.map(userId => ({
     userId, societyId: input.societyId, title: input.title, message: input.message, type: input.type, isRead: false,
     data: { resourceType: input.resourceType, resourceId: input.resourceId, app: input.app },
@@ -35,6 +38,7 @@ export async function notify(input: { userIds: (string | Types.ObjectId)[]; soci
     const mutedIds = new Set(muted.map(row => String(row.userId)));
     pushTo = userIds.filter(id => !mutedIds.has(id));
   }
+  if (!wanted.push) pushTo = [];
   const pushIds = new Set(pushTo);
   void pushForNotifications(pushTo, input.app, { title: input.title, body: input.message,
     data: { type: input.type, ...(input.resourceType ? { resourceType: input.resourceType } : {}), ...(input.resourceId ? { resourceId: input.resourceId } : {}) } },

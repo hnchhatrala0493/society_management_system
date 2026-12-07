@@ -9,7 +9,7 @@ export type RouteContext<B = unknown, Q = unknown> = {
   req: Request; res: Response; identity: Identity; body: B; query: Q; params: Record<string, string>;
 };
 export type RouteDefinition = {
-  method: 'get' | 'post' | 'patch' | 'delete';
+  method: 'get' | 'post' | 'put' | 'patch' | 'delete';
   path: string;
   summary: string;
   tag: string;

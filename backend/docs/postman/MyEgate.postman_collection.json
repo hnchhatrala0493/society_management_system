@@ -8502,6 +8502,443 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET society/settings",
+      "request": {
+        "method": "GET",
+        "description": "All settings of your active society\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/society/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET society/settings/history",
+      "request": {
+        "method": "GET",
+        "description": "Who changed which setting, with the earlier and the new value\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/history",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "history"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/general",
+      "request": {
+        "method": "PUT",
+        "description": "Save the general settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/general",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "general"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/maintenance",
+      "request": {
+        "method": "PUT",
+        "description": "Save the maintenance settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/maintenance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "maintenance"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/visitors",
+      "request": {
+        "method": "PUT",
+        "description": "Save the visitors settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/visitors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "visitors"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/vehicles",
+      "request": {
+        "method": "PUT",
+        "description": "Save the vehicles settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/vehicles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "vehicles"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/parking",
+      "request": {
+        "method": "PUT",
+        "description": "Save the parking settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/parking",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "parking"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/amenities",
+      "request": {
+        "method": "PUT",
+        "description": "Save the amenities settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/amenities",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "amenities"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/events",
+      "request": {
+        "method": "PUT",
+        "description": "Save the events settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "events"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/notifications",
+      "request": {
+        "method": "PUT",
+        "description": "Save the notifications settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/notifications",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "notifications"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/notice-board",
+      "request": {
+        "method": "PUT",
+        "description": "Save the notice-board settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/notice-board",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "notice-board"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/security",
+      "request": {
+        "method": "PUT",
+        "description": "Save the security settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/security",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "security"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
     }
   ]
 }

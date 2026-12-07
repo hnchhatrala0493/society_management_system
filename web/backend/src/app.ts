@@ -28,6 +28,7 @@ import { residentOnboardingAdminRoutes } from './resident-onboarding-admin';
 import { societyServiceAdminRoutes } from './society-services-admin';
 import { noticeAdminRoutes } from './notices-admin';
 import { communityAdminRoutes } from './community-admin';
+import { societySettingsAdminRoutes } from './society-settings-admin';
 import { vehicleAdminRoutes, vehiclePlatformRoutes } from './vehicles-admin';
 import { visitorReportRoutes } from './visitor-reports';
 import { locationAdminRoutes, locationChoiceRoutes } from './location-admin';
@@ -345,7 +346,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     ...guardManagementRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS),
     ...residentOnboardingAdminRoutes(operationalIdentity), ...locationAdminRoutes(actorFor), ...locationChoiceRoutes(actorFor),
     ...societyServiceAdminRoutes(operationalIdentity), ...visitorReportRoutes(operationalIdentity),
-    ...noticeAdminRoutes(operationalIdentity), ...vehicleAdminRoutes(operationalIdentity), ...communityAdminRoutes(operationalIdentity), ...vehiclePlatformRoutes(actorFor));
+    ...noticeAdminRoutes(operationalIdentity), ...societySettingsAdminRoutes(operationalIdentity), ...vehicleAdminRoutes(operationalIdentity), ...communityAdminRoutes(operationalIdentity), ...vehiclePlatformRoutes(actorFor));
 
   for (const route of routes) app[route.method]('/api/v1' + route.path, async (req, res) => {
     if (route.method !== 'get' && (!config.CORS_ORIGINS.includes(req.get('origin') ?? '') || req.get('X-MyEgate-Portal') !== '1')) {

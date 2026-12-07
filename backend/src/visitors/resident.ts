@@ -7,6 +7,7 @@ import { notify } from '../core/events.js';
 import { conflict, define, notFound, type Limiter } from '../core/routes.js';
 import { audit, Gate, VisitorInvitation, VisitorInvitationPhoto, VisitorPass } from '../platform/models.js';
 import { Visitor, visitorStatuses, type VisitorRecord } from '../resident/models.js';
+import { rulesOf } from '../society-settings/rules.js';
 import { dayBounds } from '../security/routes.js';
 import { mobile, onDutyGuardIds, passDigest, phrase, residentFlat, vehicle, visitorView } from './common.js';
 import { addInvitation, cancelInvitation, issuePass, loadInvitation, passFor } from './invitations.js';
@@ -180,7 +181,7 @@ export function residentVisitorRoutes(config: Config, limit: Limiter) {
           // Entry policy is the server's decision: one entry per invitation. Reusable passes are issued through /visitors/invitations (FREQUENT).
           visitorType: 'ONE_TIME', maxUses: 1 });
         const pass = await issuePass(config, identity.claims.sub, scope, row).catch(error => {
-          if (error instanceof Error && 'code' in error && error.code === 'PASS_DISABLED') return null;
+          if (error instanceof Error && 'code' in error && (error.code === 'PASS_DISABLED' || error.code === 'GUEST_PHOTO_REQUIRED')) return null;
           throw error;
         });
         return { ...invitationOut(row, scope, { inside: [], visited: [], used: [] }), qr: pass && qrOut(pass) };
@@ -255,6 +256,7 @@ export function residentVisitorRoutes(config: Config, limit: Limiter) {
       summary: 'Tell the gate when a visitor inside will leave. The visit stays open until a guard records the exit', run: async ({ identity, params, body }) => {
         const scope = await residentFlat(identity, 'visitors:invite');
         await limit('visitor-pre-checkout', identity.claims.sub, 30, 3600);
+        if (!(await rulesOf(scope.societyId)).visitors.preCheckoutEnabled) throw conflict('PRE_CHECKOUT_DISABLED', 'Your society has switched this off. Tell the guard at the gate');
         const existing = await loadVisit(params.id!, scope);
         const now = new Date(), departure = new Date(body.expectedDepartureAt);
         if (departure.getTime() < now.getTime() - MINUTE || departure.getTime() > now.getTime() + 30 * DAY) {

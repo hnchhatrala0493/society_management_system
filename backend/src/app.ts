@@ -31,6 +31,7 @@ import { vehicleRoutes } from './vehicles/routes.js';
 import { amenityRoutes } from './amenities/routes.js';
 import { billingRoutes } from './billing/routes.js';
 import { eventRoutes } from './events/routes.js';
+import { societySettingsRoutes } from './society-settings/routes.js';
 import { societyServiceRoutes } from './society-services/routes.js';
 import { societyRoutes } from './societies/routes.js';
 import { appRoutes, publicAppRoutes } from './app-info/routes.js';
@@ -96,7 +97,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   });
   app.use(cors({
     origin: (origin, callback) => callback(null, Boolean(origin && config.CORS_ORIGINS.includes(origin))),
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type'],
     exposedHeaders: ['X-Request-Id'],
   }));
@@ -118,7 +119,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   const residentAuth = residentAuthRoutes(new ResidentAuthService(config, service, credentials, challenges, redis), service, challenges, logger, ensureDataServices);
   const limit = challenges.limit.bind(challenges);
   const publicApp = publicAppRoutes(config);
-  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...residentOnboardingRoutes(limit), ...locationRoutes(limit), ...societyServiceRoutes(), ...noticeRoutes(), ...familyRoutes(), ...vehicleRoutes(limit), ...billingRoutes(), ...eventRoutes(), ...amenityRoutes(), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
+  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...residentOnboardingRoutes(limit), ...locationRoutes(limit), ...societyServiceRoutes(), ...societySettingsRoutes(), ...noticeRoutes(), ...familyRoutes(), ...vehicleRoutes(limit), ...billingRoutes(), ...eventRoutes(), ...amenityRoutes(), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
     ...invitationRoutes(config, limit), ...visitRoutes(config, limit), ...residentVisitorRoutes(config, limit), ...securityRoutes()],
     { auth: service, connect: ensureDataServices, limit });
   const spec = openApi([

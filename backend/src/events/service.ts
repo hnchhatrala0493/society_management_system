@@ -7,6 +7,7 @@ import { notify } from '../core/events.js';
 import { HttpError } from '../http.js';
 import { withMedia } from '../media.js';
 import { SocietyMembership } from '../resident/models.js';
+import { rulesOf, type Rules } from '../society-settings/rules.js';
 import { bad, conflict, duplicate, flatLabels, iso, missing, pageOf, searchedFlats, type Actor } from '../vehicles/service.js';
 import { CommunityEvent, EventRsvp, eventStatuses, eventTypes } from './models.js';
 
@@ -41,7 +42,7 @@ export const eventSchemas = {
 };
 type RsvpInput = z.infer<typeof eventSchemas.rsvp>;
 export type EventRow = { _id: Types.ObjectId; societyId: Types.ObjectId; title: string; venue?: string | null; image?: string | null; startsAt: Date; endsAt?: Date | null; status: string; description?: string | null; eventType?: string | null; rsvpOpensAt?: Date | null;
-  rsvpClosesAt?: Date | null; capacity?: number | null; maxPerFlat?: number | null; guestsAllowed?: boolean | null; tokensEnabled?: boolean | null; singleEntry?: boolean | null; feeMinor?: number | null; instructions?: string | null; reserved?: number | null; publishedAt?: Date | null; cancelReason?: string | null };
+  rsvpClosesAt?: Date | null; capacity?: number | null; maxPerFlat?: number | null; guestsAllowed?: boolean | null; tokensEnabled?: boolean | null; singleEntry?: boolean | null; feeMinor?: number | null; instructions?: string | null; reserved?: number | null; rsvpCancelHours?: number | null; publishedAt?: Date | null; cancelReason?: string | null };
 type RsvpRow = { _id: Types.ObjectId; eventId: Types.ObjectId; flatId: Types.ObjectId; userId: Types.ObjectId; adults: number; children: number; guests: number; guestNames?: string[] | null; total: number; notes?: string | null; status: string; amountMinor: number; paymentStatus: string;
   paymentReference?: string | null; token?: string | null; tokenStatus?: string | null; checkedIn: number; checkIns: { at: Date; persons: number }[]; cancelReason?: string | null; createdAt?: Date; updatedAt?: Date };
 
@@ -95,8 +96,18 @@ function checked(row: { startsAt: Date; endsAt?: Date | null; rsvpOpensAt?: Date
 }
 const dated = (input: Record<string, unknown>) => Object.fromEntries(Object.entries(input).map(([key, value]) => [key, (dates as readonly string[]).includes(key) && typeof value === 'string' ? new Date(value) : value]));
 
+/** The society's rules bind what is new; an event keeps what it was made with. */
+function checkRules(rules: Rules['events'], input: { guestsAllowed?: boolean; tokensEnabled?: boolean; maxPerFlat?: number }, row?: EventRow) {
+  if (input.guestsAllowed && !row?.guestsAllowed && !rules.guestsAllowed) throw bad('GUESTS_NOT_ALLOWED', 'guestsAllowed', 'Society Settings do not allow guests at events');
+  if (input.tokensEnabled && !row?.tokensEnabled && !rules.tokensEnabled) throw bad('TOKENS_DISABLED', 'tokensEnabled', 'Society Settings do not allow entry tokens');
+  if (input.maxPerFlat && rules.maxPerFlat && input.maxPerFlat > Math.max(rules.maxPerFlat, row?.maxPerFlat ?? 0)) throw bad('TOO_MANY_PERSONS', 'maxPerFlat', 'Society Settings allow up to ' + rules.maxPerFlat + ' persons per flat');
+}
+const switchedOff = () => conflict('EVENTS_DISABLED', 'Events are switched off in Society Settings');
 export async function createEvent(actor: Actor, input: z.infer<typeof eventSchemas.create>) {
-  const values = { description: '', guestsAllowed: false, tokensEnabled: true, singleEntry: true, feeMinor: 0, instructions: '', maxPerFlat: Math.min(10, input.capacity ?? 10), rsvpClosesAt: input.startsAt, ...input };
+  const { events: rules } = await rulesOf(actor.societyId);
+  if (!rules.enabled) throw switchedOff();
+  checkRules(rules, input);
+  const values = { description: '', guestsAllowed: false, tokensEnabled: rules.tokensEnabled, singleEntry: true, feeMinor: 0, instructions: '', maxPerFlat: Math.min(rules.maxPerFlat ?? 10, 10, input.capacity ?? 10), ...input, rsvpClosesAt: rules.rsvpRequired ? input.rsvpClosesAt ?? input.startsAt : undefined, rsvpOpensAt: rules.rsvpRequired ? input.rsvpOpensAt : undefined, ...(rules.rsvpCancelHours > 0 && { rsvpCancelHours: rules.rsvpCancelHours }) };
   const row = new CommunityEvent({ ...dated({ ...values, rsvpOpensAt: values.rsvpOpensAt ?? undefined, capacity: values.capacity ?? undefined }), societyId: actor.societyId, status: 'DRAFT', reserved: 0, createdBy: actor.id });
   checked(row as never);
   await row.save();
@@ -106,6 +117,7 @@ export async function createEvent(actor: Actor, input: z.infer<typeof eventSchem
 export async function updateEvent(actor: Actor, id: string, input: z.infer<typeof eventSchemas.update>) {
   const row = await loadEvent(actor.societyId, id);
   if (row.status === 'CANCELLED' || row.status === 'COMPLETED') throw conflict('EVENT_CLOSED', 'A cancelled or completed event cannot be changed');
+  checkRules((await rulesOf(actor.societyId)).events, input, row);
   const changes = dated(input), next = { ...row, ...changes } as EventRow;
   checked(next);
   if ('feeMinor' in input && input.feeMinor !== (row.feeMinor ?? 0) && await EventRsvp.exists({ eventId: row._id, status: 'CONFIRMED' })) throw conflict('EVENT_HAS_RSVPS', 'The fee cannot change after residents have registered');
@@ -125,6 +137,7 @@ async function tellRegistered(event: EventRow, title: string, message: string, t
 export async function publishEvent(actor: Actor, id: string) {
   const row = await loadEvent(actor.societyId, id);
   if (row.status !== 'DRAFT') throw conflict('INVALID_STATUS', 'Only a draft can be published');
+  if (!(await rulesOf(actor.societyId)).events.enabled) throw switchedOff();
   if (phaseOf(row) === 'PAST') throw conflict('INVALID_TIME', 'This event is already over');
   const saved = await CommunityEvent.findOneAndUpdate({ _id: row._id, societyId: actor.societyId, status: 'DRAFT' }, { $set: { status: 'PUBLISHED', publishedAt: new Date() } }, { returnDocument: 'after' }).lean() as unknown as EventRow | null;
   if (!saved) throw conflict('INVALID_STATUS', 'Only a draft can be published');
@@ -270,6 +283,7 @@ export async function updateRsvp(actor: Actor, home: Home, id: string, input: Rs
 export async function cancelRsvp(actor: Actor, home: Home, id: string) {
   const event = await visibleEvent(home.societyId, id), row = await activeRsvp(home, id), problem = rsvpProblem(event);
   if (problem) throw new HttpError(409, problem[0], problem[1]);
+  if (event.rsvpCancelHours && Date.now() > +event.startsAt - event.rsvpCancelHours * HOUR) throw conflict('CANCELLATION_CLOSED', 'An RSVP can be cancelled until ' + event.rsvpCancelHours + ' hours before the event');
   const saved = await EventRsvp.updateOne({ _id: row._id, status: 'CONFIRMED', checkedIn: 0, total: row.total } as never, { $set: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Cancelled by the resident', ...(row.token && { tokenStatus: 'INVALID' }) } });
   if (!saved.modifiedCount) throw conflict('RSVP_CHANGED', 'This RSVP just changed. Reload and try again');
   await release(event._id, row.total);

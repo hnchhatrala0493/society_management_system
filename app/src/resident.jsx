@@ -339,8 +339,12 @@ export function PickerField({ mode, label, placeholder, value, onChange, onBlur 
 }
 
 export function ResidentProfileLinks() {
+  const { data } = useResidentDashboard();
+  // Only decides what is shown: the server checks the role for every settings request.
+  const canManageSociety = data?.nextAction === 'DASHBOARD' && data.canManageSociety === true;
   return <>
     <Row title="Switch Society" icon="swap-horizontal-outline" onPress={() => router.push('/switch-society')} />
+    {canManageSociety && <Row title="Society Settings" subtitle={data.society.name} icon="settings-outline" onPress={() => router.push('/resident/settings')} />}
     <Row title="Login & Security" icon="shield-checkmark-outline" onPress={() => router.push('/security')} />
     <Row title="Family Members" icon="people-outline" onPress={() => router.push('/resident/family')} />
     <Row title="My Vehicles" icon="car-outline" onPress={() => router.push('/resident/vehicles')} />

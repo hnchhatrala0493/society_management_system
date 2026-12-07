@@ -6,6 +6,7 @@ import { notify } from '../core/events.js';
 import { HttpError } from '../http.js';
 import { detectFile } from '../media.js';
 import { Block, Flat, Notice, NoticeAttachment, NoticeRead, SocietyMembership } from '../resident/models.js';
+import { rulesOf } from '../society-settings/rules.js';
 import { liveNotices, noticesFor, type Reader } from './visibility.js';
 
 /*
@@ -153,14 +154,25 @@ async function audienceMembers(societyId: string, row: Row) {
 }
 async function announce(societyId: string, row: Row) {
   if (adminView(row).state !== 'PUBLISHED') return;
+  const { notify: wanted } = (await rulesOf(societyId)).noticeBoard;
+  if (wanted === 'NONE' || (wanted === 'IMPORTANT' && !['IMPORTANT', 'URGENT'].includes(row.priority ?? ''))) return;
   const people = [...new Set((await audienceMembers(societyId, row)).map(member => String(member.userId)))];
   await notify(people, societyId, { title: row.priority === 'URGENT' ? 'Urgent notice' : 'New notice', message: row.title ?? 'A notice was published',
     type: 'NOTICE_PUBLISHED', resourceType: 'Notice', resourceId: String(row._id) });
 }
 
+/** The society may narrow who publishes; the permission itself is checked by the route. Society Admins always may. */
+async function checkPublishing(actor: NoticeActor) {
+  const { noticeBoard } = await rulesOf(actor.societyId);
+  if (!noticeBoard.enabled) throw new HttpError(409, 'NOTICE_BOARD_DISABLED', 'The notice board is switched off in Society Settings');
+  if (actor.role !== 'SOCIETY_ADMIN' && !noticeBoard.publishingRoles.includes(actor.role)) throw new HttpError(403, 'PUBLISHING_NOT_ALLOWED', 'Your society does not let your role publish notices');
+  return noticeBoard;
+}
 export async function createNotice(actor: NoticeActor, input: z.infer<typeof noticeSchemas.create>, recordId?: Types.ObjectId) {
+  if (input.status === 'PUBLISHED') await checkPublishing(actor);
   const publishAt = input.publishAt ? new Date(input.publishAt) : new Date();
-  const expiryAt = input.expiryAt ? new Date(input.expiryAt) : undefined;
+  const { defaultExpiryDays } = (await rulesOf(actor.societyId)).noticeBoard;
+  const expiryAt = input.expiryAt ? new Date(input.expiryAt) : defaultExpiryDays ? new Date(publishAt.getTime() + defaultExpiryDays * 86_400_000) : undefined;
   checkDates(publishAt, expiryAt);
   const blocks = await checkAudience(actor.societyId, input.targetAudience, input.targetBlockIds);
   const row = (await Notice.create({ ...(recordId && { _id: recordId }), societyId: actor.societyId, title: input.title, body: input.description, category: input.category, priority: input.priority,
@@ -201,6 +213,7 @@ async function move(actor: NoticeActor, noticeId: string, from: string[], set: F
 }
 /** Publishes now, or at a later time. A draft with a planned future time keeps it unless another time is given. */
 export async function publishNotice(actor: NoticeActor, noticeId: string, input: { publishAt?: string }) {
+  await checkPublishing(actor);
   const current = await load(actor.societyId, noticeId);
   const planned = current.status === 'DRAFT' && current.publishedAt > new Date() ? current.publishedAt : new Date();
   const publishAt = input.publishAt ? new Date(input.publishAt) : planned;

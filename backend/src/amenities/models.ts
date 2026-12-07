@@ -26,7 +26,7 @@ const history = new Schema({ action: { type: String, required: true }, at: { typ
 export const AmenityBooking = model('AmenityBooking', new Schema({
   societyId, userId: { ...user, required: true }, amenityId: { type: oid, ref: 'Amenity', required: true }, startsAt: { type: Date, required: true }, endsAt: { type: Date, required: true },
   status: { type: String, enum: bookingStatuses, required: true },
-  flatId: { type: oid, ref: 'Flat' }, persons: count, purpose: String, notes: String, feeMinor: count, depositMinor: count, slotKeys: { type: [String], default: undefined }, termsAcceptedAt: Date,
+  flatId: { type: oid, ref: 'Flat' }, persons: count, purpose: String, notes: String, feeMinor: count, depositMinor: count, slotKeys: { type: [String], default: undefined }, termsAcceptedAt: Date, /** The society's cancellation notice when it was booked. */ cancelHours: count,
   adminRemarks: String, rejectionReason: String, cancelReason: String, decidedBy: user, decidedAt: Date, history: { type: [history], default: undefined },
 }, opts).index({ societyId: 1, status: 1, startsAt: 1 })
   .index({ amenityId: 1, slotKeys: 1 }, { unique: true, name: 'amenity_slot', partialFilterExpression: { slotKeys: { $exists: true } } })

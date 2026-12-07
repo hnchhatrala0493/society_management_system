@@ -5,6 +5,8 @@ import { objectId } from '../../../../backend/src/auth/schemas';
 import { HttpError } from '../../../../backend/src/http';
 import { User } from '../../../../backend/src/auth/models';
 import { Block, Flat, Society, SocietyMembership, residentTypes } from '../../../../backend/src/resident/models';
+import { rulesOf } from '../../../../backend/src/society-settings/rules';
+import { recordChange } from '../../../../backend/src/society-settings/service';
 import { AdminGrant, forbidden, type Permission } from '../access';
 import { Amenity, AuditLog, EmergencyContact, Floor, Gate, ParkingSlot, SocietyCommittee, SocietyDocument } from './models';
 import * as schemas from './schemas';
@@ -195,6 +197,7 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
     { method: 'post', path: '/admin/societies/:id/committee', body: schemas.committeeEntry, output: ok, run: async (req, actor) => {
       const id = await writeable(actor, req), entry = schemas.committeeEntry.parse(req.body);
       if (entry.position === 'ADMINISTRATOR' && !actor.platform) throw forbidden();
+      if (!actor.platform && !(await rulesOf(id)).security.committeeRoles.includes(entry.position)) throw new HttpError(409, 'ROLE_NOT_APPROVED', 'Your society settings do not allow inviting this role');
       await setup.invite(id, entry);
       await setup.audit(actor, id, 'committee.invited');
     } },
@@ -335,10 +338,12 @@ export function setupRoutes(actorFor: (req: Request) => Promise<setup.Actor>, co
         const current = await SocietySettings.findOne({ societyId: society.id }).select('-_id -__v').lean();
         return settingsResponse(current, society, locks);
       }
+      const before = settingsResponse(await SocietySettings.findOne({ societyId: society.id }).select('-_id -__v').lean(), society, locks) as Record<string, unknown>;
       const settings = await SocietySettings.findOneAndUpdate({ societyId: society.id },
         { $set: changes, ...(!changes.timezone ? { $setOnInsert: { timezone: society.timezone ?? 'Asia/Kolkata' } } : {}) },
         { upsert: true, returnDocument: 'after', runValidators: true }).select('-_id -__v').lean();
       await setup.audit(actor, society.id, 'society.settings.updated', society.id, Object.keys(changes));
+      await recordChange({ id: actor.id, societyId: society.id, source: 'ADMIN_WEB' }, { key: 'switches', title: 'Feature switches' }, before, changes);
       return settingsResponse(settings, society, locks);
     } },
     residentList('/admin/residents', 'directory'),

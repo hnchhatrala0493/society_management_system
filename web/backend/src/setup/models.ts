@@ -1,5 +1,6 @@
 import { model, Schema } from 'mongoose';
 import { Amenity } from '../../../../backend/src/amenities/models';
+import { settingsSchemaFields } from '../../../../backend/src/society-settings/config';
 import { ParkingSlot } from '../../../../backend/src/vehicles/models';
 
 const opts = { timestamps: true, strict: 'throw' } as const;
@@ -38,7 +39,7 @@ export const settingDefaults = {
 export const SocietySettings = model('SocietySettings', new Schema({
   societyId, ...Object.fromEntries(Object.entries(settingDefaults).map(([key, value]) => [key, { type: Boolean, default: value }])),
   defaultLanguage: { type: String, default: 'en' }, timezone: { type: String, default: 'Asia/Kolkata' },
-  /** Guard policy: gate operations need an attendance check-in (Guard API ATTENDANCE_REQUIRED). Set from guard management. */
-  guardAttendanceRequired: Boolean,
+  /** Society settings, and guardAttendanceRequired (Guard API ATTENDANCE_REQUIRED; also set from guard management). */
+  ...settingsSchemaFields(Schema.Types.ObjectId),
 }, opts).index({ societyId: 1 }, { unique: true }));
 export const setupModels = [Floor, Gate, ParkingSlot, Amenity, EmergencyContact, SocietyCommittee, SocietyDocument, AuditLog, SocietySettings];
