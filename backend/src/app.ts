@@ -27,6 +27,7 @@ import { residentOnboardingRoutes } from './resident-onboarding/routes.js';
 import { locationRoutes } from './locations/routes.js';
 import { familyRoutes } from './family/routes.js';
 import { noticeRoutes } from './notices/routes.js';
+import { dailyHelpRoutes } from './daily-help/routes.js';
 import { vehicleRoutes } from './vehicles/routes.js';
 import { amenityRoutes } from './amenities/routes.js';
 import { billingRoutes } from './billing/routes.js';
@@ -38,6 +39,7 @@ import { appRoutes, publicAppRoutes } from './app-info/routes.js';
 import { securityRoutes } from './security/routes.js';
 import { invitationRoutes } from './visitors/invitations.js';
 import { residentVisitorRoutes } from './visitors/resident.js';
+import { pushDeviceRoutes } from './push-devices.js';
 import { visitRoutes } from './visitors/visits.js';
 
 function securityHeaders(res: Response, production: boolean, docs = false) {
@@ -119,8 +121,8 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   const residentAuth = residentAuthRoutes(new ResidentAuthService(config, service, credentials, challenges, redis), service, challenges, logger, ensureDataServices);
   const limit = challenges.limit.bind(challenges);
   const publicApp = publicAppRoutes(config);
-  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...residentOnboardingRoutes(limit), ...locationRoutes(limit), ...societyServiceRoutes(), ...societySettingsRoutes(), ...noticeRoutes(), ...familyRoutes(), ...vehicleRoutes(limit), ...billingRoutes(), ...eventRoutes(), ...amenityRoutes(), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
-    ...invitationRoutes(config, limit), ...visitRoutes(config, limit), ...residentVisitorRoutes(config, limit), ...securityRoutes()],
+  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...residentOnboardingRoutes(limit), ...locationRoutes(limit), ...societyServiceRoutes(), ...societySettingsRoutes(), ...noticeRoutes(), ...familyRoutes(), ...vehicleRoutes(limit), ...dailyHelpRoutes(limit), ...billingRoutes(), ...eventRoutes(), ...amenityRoutes(), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
+    ...invitationRoutes(config, limit), ...visitRoutes(config, limit), ...residentVisitorRoutes(config, limit), ...pushDeviceRoutes(), ...securityRoutes()],
     { auth: service, connect: ensureDataServices, limit });
   const spec = openApi([
     ...auth.definitions.map(route => ({ ...route, path: '/auth' + route.path, tag: 'Authentication' })),

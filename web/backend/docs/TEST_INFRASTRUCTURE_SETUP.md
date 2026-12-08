@@ -19,7 +19,7 @@ These are dedicated disposable instances for one operator on a trusted local mac
 Set only test variables in the current shell, after verifying container ownership and port mapping. Do not add these values to either application .env file. Inject authenticated test URLs through an approved secret source without echoing them.
 
 ```powershell
-$env:TEST_MONGODB_URI = 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:27018/'
+$env:TEST_MONGODB_URI = 'mongodb://127.0.0.1:27018/'
 $env:TEST_REDIS_URL = 'redis://127.0.0.1:6380'
 ```
 

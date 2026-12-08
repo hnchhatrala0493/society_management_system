@@ -39,6 +39,8 @@ export const DeviceToken = model('DeviceToken', new Schema({
   platform: { type: String, enum: ['ios', 'android', 'web'], required: true },
   deviceId: { type: String, required: true },
   societyId: ref('Society'),
+  /** The session that registered the token. Push stops when it ends. */
+  sessionId: ref('Session'),
   lastSeenAt: { type: Date, required: true },
   revokedAt: Date,
 }, options('devicetokens'))

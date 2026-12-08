@@ -44,6 +44,13 @@ export const onboarding = {
     '/societies/search' + query({ q: q.trim(), limit: '20' }), { signal }),
   blocks: (societyId: string, signal?: AbortSignal) => apiRequest<{ items: BlockOption[] }>('/onboarding/societies/' + societyId + '/blocks', { signal }),
   flats: (blockId: string, signal?: AbortSignal) => apiRequest<{ items: FlatOption[] }>('/onboarding/blocks/' + blockId + '/flats', { signal }),
+  societyBlocks: (societyId: string, signal?: AbortSignal) => apiRequest<{ items: BlockOption[] }>('/societies/' + societyId + '/blocks', { signal }),
+  societyFlats: (societyId: string, blockId: string, signal?: AbortSignal) =>
+    apiRequest<{ items: (FlatOption & { formattedNumber: string })[] }>('/societies/' + societyId + '/blocks/' + blockId + '/flats', { signal }),
+  /** Another society or flat, for someone who already lives in one. */
+  requestMembership: (body: { societyId: string; blockId: string; flatId: string; residentType: 'OWNER' | 'TENANT' }) => post<JoinRequest>('/resident/memberships/request', body),
+  request: (id: string, signal?: AbortSignal) => apiRequest<JoinRequest>('/resident-onboarding/requests/' + id, { signal }),
+  myRequests: (signal?: AbortSignal) => apiRequest<{ items: { id: string; status: RequestStatus; decisionReason: string | null; society: { name: string | null }; flat: { formattedNumber: string } | null }[] }>('/residents/join-requests/me', { signal }),
   submit: (body: { societyId: string; blockId: string; flatId: string; residentType: 'OWNER' | 'TENANT' }) => post<JoinRequest>('/resident-onboarding/requests', body),
   myRequest: (signal?: AbortSignal) => apiRequest<{ request: JoinRequest | null }>('/resident-onboarding/my-request', { signal }),
   provideInformation: (id: string, response: string) => post<JoinRequest>('/resident-onboarding/requests/' + id + '/provide-information', { response }),

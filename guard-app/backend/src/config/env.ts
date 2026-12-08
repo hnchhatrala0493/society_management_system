@@ -73,6 +73,10 @@ const baseSchema = z.object({
   STORAGE_BUCKET: optionalText,
   UPLOAD_DIR: z.string().trim().default('uploads'),
   AWS_REGION: optionalText,
+  /** Only for S3-compatible providers other than AWS (Cloudflare R2, Backblaze B2, DigitalOcean Spaces, MinIO...). */
+  S3_ENDPOINT: optionalText,
+  /** 1 = https://endpoint/bucket/key addresses, which MinIO needs. */
+  S3_FORCE_PATH_STYLE: flag('0'),
   AWS_ACCESS_KEY_ID: optionalText,
   AWS_SECRET_ACCESS_KEY: optionalText,
   REDIS_URL: optionalText,
@@ -162,6 +166,14 @@ const schema = baseSchema.superRefine((value, ctx) => {
   if (value.STORAGE_PROVIDER === 's3') {
     if (!value.STORAGE_BUCKET) issue('STORAGE_BUCKET', 'Required for S3 storage');
     if (!value.AWS_REGION) issue('AWS_REGION', 'Required for S3 storage');
+    if (Boolean(value.AWS_ACCESS_KEY_ID) !== Boolean(value.AWS_SECRET_ACCESS_KEY)) issue('AWS_SECRET_ACCESS_KEY', 'Set both storage keys or neither');
+    if (value.S3_ENDPOINT) {
+      let url: URL | undefined;
+      try { url = new URL(value.S3_ENDPOINT); } catch { /* reported below */ }
+      if (!url || url.username || url.search || !(url.protocol === 'https:' || (url.protocol === 'http:' && !production))) issue('S3_ENDPOINT', 'Use the HTTPS endpoint of the provider');
+      // The default AWS credential chain means nothing to another provider.
+      if (!value.AWS_ACCESS_KEY_ID) issue('AWS_ACCESS_KEY_ID', 'Required with S3_ENDPOINT');
+    }
   }
   if (production && value.CORS_ORIGINS.some(origin => !origin.startsWith('https://'))) issue('CORS_ORIGINS', 'Production origins must use HTTPS');
   if (production && (value.DEMO_MODE || value.DEMO_OTP_ENABLED)) issue('DEMO_OTP_ENABLED', 'Demo mode and fixed OTPs are never allowed in production');
@@ -215,7 +227,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // Same variable names as the central backend, so one .env can configure every MyEgate API.
   if (!input.OTP_PROVIDER_API_KEY && source.OTP_PROVIDER === 'msg91') input.OTP_PROVIDER_API_KEY = source.MSG91_AUTH_KEY;
   input.OTP_PROVIDER_TEMPLATE_ID ||= source.MSG91_TEMPLATE_ID;
-  if (!input.STORAGE_BUCKET) input.STORAGE_BUCKET = source.AWS_S3_BUCKET;
+  // S3_* names are accepted for the storage settings too.
+  input.STORAGE_BUCKET ||= source.AWS_S3_BUCKET || source.S3_BUCKET;
+  input.AWS_REGION ||= source.S3_REGION;
+  input.AWS_ACCESS_KEY_ID ||= source.S3_ACCESS_KEY_ID;
+  input.AWS_SECRET_ACCESS_KEY ||= source.S3_SECRET_ACCESS_KEY;
   for (const key of Object.keys(input)) if (input[key] === '') delete input[key];
   const result = schema.safeParse(input);
   if (!result.success) {

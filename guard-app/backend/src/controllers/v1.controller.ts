@@ -121,7 +121,7 @@ export const v1Controller = (s: Services) => ({
   registerPushToken: async ({ identity, body }: In<typeof v.pushTokenBody>) => {
     const { assignment } = await s.assignments.resolve(identity.userId, identity.sessionId, identity.activeShiftId);
     const row = await DeviceToken.findOneAndUpdate({ token: body.token }, {
-      $set: { userId: identity.userId, app: 'guard', platform: body.platform, deviceId: body.deviceId, lastSeenAt: new Date(), ...(assignment ? { societyId: assignment.societyId } : {}) },
+      $set: { userId: identity.userId, sessionId: identity.sessionId, app: 'guard', platform: body.platform, deviceId: body.deviceId, lastSeenAt: new Date(), ...(assignment ? { societyId: assignment.societyId } : {}) },
       $unset: { revokedAt: 1 },
     }, { upsert: true, returnDocument: 'after' }).lean();
     return { data: { id: String(row!._id), platform: row!.platform, deviceId: row!.deviceId }, status: 201, message: 'Device registered for notifications' };
@@ -136,7 +136,7 @@ export const v1Controller = (s: Services) => ({
       appVersion: body.appVersion ?? sessionDevice.appVersion, model: body.model }, scope);
     if (body.token) {
       const token = await DeviceToken.findOneAndUpdate({ token: body.token }, {
-        $set: { userId: identity.userId, app: 'guard', platform: body.platform, deviceId: body.deviceId, lastSeenAt: new Date(), ...(scope ? { societyId: scope.societyId } : {}) },
+        $set: { userId: identity.userId, sessionId: identity.sessionId, app: 'guard', platform: body.platform, deviceId: body.deviceId, lastSeenAt: new Date(), ...(scope ? { societyId: scope.societyId } : {}) },
         $unset: { revokedAt: 1 },
       }, { upsert: true, returnDocument: 'after' }).lean();
       // Original contract: `id` is the push registration, deletable with DELETE /devices/:id.

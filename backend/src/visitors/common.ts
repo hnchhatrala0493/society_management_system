@@ -73,7 +73,7 @@ type VisitorRow = { _id: Types.ObjectId; societyId: Types.ObjectId; flatId: Type
   fullName?: string | null; mobileNumber?: string | null; purpose?: string | null; category?: string | null; visitorType?: string | null;
   vehicleNumber?: string | null; visitorCount?: number | null; source?: string | null; approvalExpiresAt?: Date | null; decidedAt?: Date | null;
   checkedInAt?: Date | null; checkedOutAt?: Date | null; gateId?: Types.ObjectId | null; invitationId?: Types.ObjectId | null;
-  company?: string | null; expectedDepartureAt?: Date | null; preCheckoutStatus?: string | null; preCheckoutNote?: string | null;
+  company?: string | null; vehicleType?: string | null; rejectionReason?: string | null; expectedDepartureAt?: Date | null; preCheckoutStatus?: string | null; preCheckoutNote?: string | null;
   preCheckoutRequestedAt?: Date | null; preCheckoutConfirmedAt?: Date | null };
 
 /** Minutes between server-recorded entry and exit; null until the guard records the exit. */
@@ -94,7 +94,7 @@ export function visitorView(row: VisitorRow, labels: Map<string, string>) {
     invitationId: row.invitationId ? String(row.invitationId) : null, createdAt: row.createdAt.toISOString(),
     approvalExpiresAt: row.approvalExpiresAt?.toISOString() ?? null, decidedAt: row.decidedAt?.toISOString() ?? null,
     checkedInAt: row.checkedInAt?.toISOString() ?? null, checkedOutAt: row.checkedOutAt?.toISOString() ?? null, durationMinutes: durationMinutes(row),
-    company: row.company ?? null,
+    company: row.company ?? null, vehicleType: row.vehicleType ?? null, rejectionReason: row.rejectionReason ?? null,
     preCheckout: { status: row.preCheckoutStatus ?? 'NOT_REQUESTED', expectedDepartureAt: row.expectedDepartureAt?.toISOString() ?? null,
       note: row.preCheckoutNote ?? null, requestedAt: row.preCheckoutRequestedAt?.toISOString() ?? null, confirmedAt: row.preCheckoutConfirmedAt?.toISOString() ?? null },
   };

@@ -2,10 +2,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { CardLink, Confirm } from './components/household';
 import { apiConfigured } from './services/api';
+import { onboarding } from './services/onboarding';
 import { getMySocieties, hasUnsavedWork, switchSociety, type MySociety } from './services/societies';
 import { gradients } from './theme';
-import { Badge, Button, Frame, Glyph, Header, Icon, color, s } from './ui';
+import { Badge, Button, Frame, Glyph, Header, Row, color, s } from './ui';
 
 const roles = { OWNER: 'Owner', TENANT: 'Tenant', FAMILY_MEMBER: 'Family Member' };
 const reasons: Record<NonNullable<MySociety['unavailableReason']>, [badge: string, text: string]> = {
@@ -17,25 +19,24 @@ const reasons: Record<NonNullable<MySociety['unavailableReason']>, [badge: strin
 const place = (item: MySociety) => [item.city, item.state].filter(Boolean).join(', ');
 const home = (item: MySociety) => [item.blockName, item.flatNumber && 'Flat ' + item.flatNumber].filter(Boolean).join(' · ');
 
-type State = { items?: MySociety[]; error?: string; loading: boolean };
+type Declined = Awaited<ReturnType<typeof onboarding.myRequests>>['items'];
+type State = { items?: MySociety[]; declined?: Declined; error?: string; loading: boolean };
 
 export function SwitchSocietyScreen() {
   const [state, setState] = useState<State>({ loading: apiConfigured });
-  const [busyId, setBusyId] = useState('');
-  const [confirmId, setConfirmId] = useState('');
-  const [problem, setProblem] = useState<{ id: string; text: string }>();
+  const [target, setTarget] = useState<MySociety>();
   const controller = useRef<AbortController | null>(null);
-  const running = useRef(false);
 
   const load = useCallback(async () => {
     if (!apiConfigured) return;
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
-    setState(current => ({ items: current.items, loading: true }));
+    setState(current => ({ items: current.items, declined: current.declined, loading: true }));
     try {
-      const { items } = await getMySocieties(request.signal);
-      if (!request.signal.aborted) setState({ items, loading: false });
+      // Declined requests are extra: the societies are shown without them when they cannot be loaded.
+      const [{ items }, requests] = await Promise.all([getMySocieties(request.signal), onboarding.myRequests(request.signal).catch(() => ({ items: [] }))]);
+      if (!request.signal.aborted) setState({ items, declined: requests.items.filter(row => row.status === 'REJECTED'), loading: false });
     } catch (error) {
       if (!request.signal.aborted) setState({ loading: false, error: error instanceof Error ? error.message : 'Could not load your societies.' });
     }
@@ -45,21 +46,9 @@ export function SwitchSocietyScreen() {
     return () => controller.current?.abort();
   }, [load]));
 
-  async function change(item: MySociety, confirmed = false) {
-    if (running.current) return;
-    setProblem(undefined);
-    if (!confirmed && hasUnsavedWork()) { setConfirmId(item.membershipId); return; }
-    running.current = true;
-    setConfirmId('');
-    setBusyId(item.membershipId);
-    try {
-      await switchSociety(item);
-      router.dismissTo('/home');
-    } catch (error) {
-      setProblem({ id: item.membershipId, text: (error instanceof Error ? error.message : 'Please try again.') });
-      setBusyId('');
-      void load();
-    } finally { running.current = false; }
+  async function change(item: MySociety) {
+    try { await switchSociety(item); } catch (error) { void load(); throw error; }
+    router.dismissTo('/home');
   }
 
   const items = state.items ?? [];
@@ -79,42 +68,49 @@ export function SwitchSocietyScreen() {
         {current && <>
           <Text accessibilityRole="header" style={s.section}>Current society</Text>
           <LinearGradient colors={gradients.visit} style={[s.card, w.current]} accessible accessibilityLabel={'Current society, ' + [current.societyName, place(current), home(current), roles[current.residentType]].filter(Boolean).join(', ')}>
-            <Details item={current} end={<Icon name="checkmark-circle" size={26} />} />
+            <Details item={current} />
+            <View style={w.badges}><Badge status="Current Society" /><Badge status="Approved" /></View>
           </LinearGradient>
         </>}
         {available.length > 0 ? <>
           <Text accessibilityRole="header" style={s.section}>{current ? 'Other societies' : 'Choose your society'}</Text>
           {available.map(item => <View key={item.membershipId} style={s.card}>
             <Details item={item} />
-            {problem?.id === item.membershipId && <Text accessibilityRole="alert" style={s.error}>
-              {(current ? 'You are still in ' + current.societyName + '. ' : 'Your society was not changed. ') + problem.text}</Text>}
-            {confirmId === item.membershipId ? <View style={w.confirm}>
-              <Text accessibilityRole="alert" style={s.body}>You have unsaved changes. Switching will discard them.</Text>
-              <Button label="Switch anyway" onPress={() => void change(item, true)} />
-              <Button label="Keep editing" variant="ghost" onPress={() => { setConfirmId(''); router.back(); }} />
-            </View> : <SwitchButton item={item} busy={busyId === item.membershipId} disabled={Boolean(busyId)} onPress={() => void change(item)} />}
+            <View style={w.badges}><Badge status="Approved" /></View>
+            <SwitchButton item={item} onPress={() => setTarget(item)} />
           </View>)}
         </> : current && <Text style={s.body}>This is your only approved society. Others appear here after their society office approves you.</Text>}
         {blocked.length > 0 && <>
           <Text accessibilityRole="header" style={s.section}>Not available yet</Text>
           {blocked.map(item => {
             const [badge, text] = reasons[item.unavailableReason ?? 'PENDING'];
-            return <View key={item.membershipId} style={[s.card, w.blocked]}>
-              <Details item={item} /><Badge status={badge} /><Text style={s.small}>{text}</Text>
-            </View>;
+            const content = <><Details item={item} /><Badge status={badge} /><Text style={s.small}>{text}</Text></>;
+            // Only a request has a status to follow.
+            return item.membershipStatus === 'PENDING' || item.membershipStatus === 'NEEDS_INFORMATION'
+              ? <CardLink key={item.membershipId} label={[item.societyName, home(item), badge, 'View request'].filter(Boolean).join(', ')} onPress={() => router.push(`/society-request/${item.membershipId}`)}>
+                {content}<Text style={s.link}>{item.membershipStatus === 'PENDING' ? 'View request' : 'Reply to the society office'}</Text></CardLink>
+              : <View key={item.membershipId} style={[s.card, w.blocked]}>{content}</View>;
           })}
         </>}
+        {Boolean(state.declined?.length) && <>
+          <Text accessibilityRole="header" style={s.section}>Not approved</Text>
+          {state.declined!.map(row => <Row key={row.id} icon="close-circle-outline" tint="#b63243" title={[row.society.name, row.flat?.formattedNumber].filter(Boolean).join(' · ')}
+            subtitle={row.decisionReason ?? 'Your request was not approved'} onPress={() => router.push(`/society-request/${row.id}`)} />)}
+        </>}
+        {items.some(item => item.canSwitch) && <Row icon="add-circle-outline" title="Add Society" subtitle="Ask to join another society with your registered mobile number" onPress={() => router.push('/add-society')} />}
       </>}
+    {target && <Confirm title={'Switch to ' + target.societyName + '?'} action="Switch Society" danger={false} run={() => change(target)} onClose={() => setTarget(undefined)}
+      text={'MyEgate will show ' + [target.societyName, home(target)].filter(Boolean).join(', ') + ' instead' + (current ? ' of ' + current.societyName : '') + '.' + (hasUnsavedWork() ? ' You have unsaved changes; switching will discard them.' : '')} />}
   </Frame>;
 }
 
 /** Names the society for screen readers, since several cards carry the same button. */
-function SwitchButton({ item, busy, disabled, onPress }: { item: MySociety; busy: boolean; disabled: boolean; onPress: () => void }) {
-  return <Button label={busy ? 'Switching…' : 'Switch to ' + item.societyName + (item.isActiveSociety && item.flatNumber ? ', Flat ' + item.flatNumber : '')}
-    icon={busy ? undefined : 'swap-horizontal'} variant="outline" disabled={disabled} onPress={onPress} />;
+function SwitchButton({ item, onPress }: { item: MySociety; onPress: () => void }) {
+  return <Button label={'Switch to ' + item.societyName + (item.isActiveSociety && item.flatNumber ? ', Flat ' + item.flatNumber : '')}
+    icon="swap-horizontal" variant="outline" onPress={onPress} />;
 }
 
-function Details({ item, end }: { item: MySociety; end?: ReactNode }) {
+function Details({ item }: { item: MySociety }) {
   const [broken, setBroken] = useState(false);
   return <View style={w.row}>
     {item.societyLogo?.startsWith('https://') && !broken
@@ -125,7 +121,6 @@ function Details({ item, end }: { item: MySociety; end?: ReactNode }) {
       {place(item) ? <Text style={s.small}>{place(item)}</Text> : null}
       <Text style={w.home}>{[home(item), roles[item.residentType]].filter(Boolean).join(' · ')}</Text>
     </View>
-    {end}
   </View>;
 }
 
@@ -143,7 +138,7 @@ const w = StyleSheet.create({
   copy: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontSize: 17, fontWeight: '800', color: color.ink },
   home: { fontSize: 14, fontWeight: '600', color: color.primary },
-  confirm: { gap: 8 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   message: { alignItems: 'center', paddingVertical: 34 },
   center: { textAlign: 'center' },
   stretch: { alignSelf: 'stretch' },

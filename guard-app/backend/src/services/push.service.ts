@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { DeviceToken } from '../models/guard';
-import { BackgroundJob, Notification } from '../models/shared';
+import { BackgroundJob, Notification, Session, User } from '../models/shared';
 import { logger } from '../config/logger';
 
 const EXPO_URL = 'https://exp.host/--/api/v2/push/send';
@@ -18,6 +18,22 @@ export function configurePush(options: { accessToken?: string; enabled?: boolean
 /** Waits for fire-and-forget pushes (tests and graceful shutdown). */
 export async function flushPushes() { await Promise.allSettled([...inFlight]); }
 
+/** Resident App pushes that carry Approve and Reject buttons (app/src/push.ts uses the same names). */
+const approvalTypes = ['VISITOR_REQUESTED', 'DELIVERY_REQUEST'];
+/** Guard App notification channel (guard-app/src/push.ts uses the same name). */
+const guardPush = { channelId: 'gate-alerts' };
+const approvalPush = { categoryId: 'visitor-approval', channelId: 'visitor-requests', ttl: 15 * 60 };
+
+/** Visitor details must not reach a phone whose session was signed out, revoked or has expired. */
+async function signedIn<T extends { sessionId?: Types.ObjectId | null }>(tokens: T[]) {
+  const ids = tokens.flatMap(row => row.sessionId ? [row.sessionId] : []);
+  if (!ids.length) return tokens;
+  const sessions = await Session.find({ _id: { $in: ids }, revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } }).select('userId authVersion').lean();
+  const users = await User.find({ _id: { $in: sessions.map(row => row.userId) }, status: 'active' }).select('authVersion').lean();
+  const live = new Set(sessions.filter(row => users.some(user => user._id.equals(row.userId) && (user.authVersion ?? 0) === row.authVersion)).map(row => String(row._id)));
+  return tokens.filter(row => !row.sessionId || live.has(String(row.sessionId)));
+}
+
 type Message = { title: string; body: string; data?: Record<string, string> };
 type Result = { sent: number; failed: boolean };
 
@@ -28,7 +44,8 @@ type Result = { sent: number; failed: boolean };
  */
 export async function sendPush(userIds: string[], app: 'guard' | 'resident', message: Message): Promise<Result> {
   if (!enabled || !userIds.length) return { sent: 0, failed: false };
-  const tokens = await DeviceToken.find({ userId: { $in: userIds }, app, revokedAt: { $exists: false } }).select('token').lean();
+  const tokens = await signedIn(await DeviceToken.find({ userId: { $in: userIds }, app, revokedAt: { $exists: false } }).select('token sessionId').lean());
+  const extra = app === 'guard' ? guardPush : approvalTypes.includes(message.data?.type ?? '') ? approvalPush : {};
   let sent = 0, failed = false;
   for (let index = 0; index < tokens.length; index += 100) {
     const chunk = tokens.slice(index, index + 100);
@@ -36,7 +53,7 @@ export async function sendPush(userIds: string[], app: 'guard' | 'resident', mes
       const response = await fetch(EXPO_URL, {
         method: 'POST', signal: AbortSignal.timeout(5000),
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {}) },
-        body: JSON.stringify(chunk.map(row => ({ to: row.token, title: message.title, body: message.body, data: message.data ?? {}, sound: 'default', priority: 'high' }))),
+        body: JSON.stringify(chunk.map(row => ({ to: row.token, title: message.title, body: message.body, data: message.data ?? {}, sound: 'default', priority: 'high', ...extra }))),
       });
       if (response.status >= 500 || response.status === 429) { failed = true; continue; }
       const result = await response.json().catch(() => null) as { data?: { status: string; details?: { error?: string } }[] } | null;

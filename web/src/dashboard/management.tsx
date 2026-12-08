@@ -59,7 +59,7 @@ export const Pick = ({ label, value, onChange, options }: { label: string; value
   <label className="service-select"><span className="sr-only">{label}</span><select aria-label={label} value={value} onChange={event => onChange(event.target.value)}>{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>;
 
 const tones: Record<string, string> = { AVAILABLE: 'success', OCCUPIED: 'warning', APPROVED: 'success', PUBLISHED: 'success', ACTIVE: 'success', RESOLVED: 'success', COMPLETED: 'success', INSIDE: 'success', PAID: 'success', CONFIRMED: 'success', PARTIALLY_PAID: 'info', DUE: 'warning', OVERDUE: 'danger', CANCELLED: 'danger', PENDING: 'warning', OPEN: 'warning', SCHEDULED: 'warning', ASSIGNED: 'info', BOOKED: 'info',
-  CHARGING: 'info', DRAFT: 'info', BLOCKED: 'danger', REJECTED: 'danger', LOST: 'danger', URGENT: 'danger', IMPORTANT: 'warning' };
+  CHARGING: 'info', DRAFT: 'info', BLOCKED: 'danger', SUSPENDED: 'danger', REJECTED: 'danger', LOST: 'danger', URGENT: 'danger', IMPORTANT: 'warning' };
 export const Status = ({ value }: { value: string }) => <span className={'lead-status lead-status-' + (tones[value] ?? 'muted')}>{value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ')}</span>;
 
 export function Drawer({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {

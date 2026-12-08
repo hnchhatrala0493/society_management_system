@@ -1,15 +1,18 @@
 import { Types } from 'mongoose';
 import { z } from 'zod';
+import { allows, authorityFor } from '../access/authority.js';
 import { objectId } from '../auth/schemas.js';
 import { User } from '../auth/models.js';
 import type { Config } from '../config.js';
+import type { Identity } from '../resident/service.js';
 import { notify } from '../core/events.js';
 import { conflict, define, notFound, type Limiter } from '../core/routes.js';
-import { audit, Gate, VisitorInvitation, VisitorInvitationPhoto, VisitorPass } from '../platform/models.js';
-import { Visitor, visitorStatuses, type VisitorRecord } from '../resident/models.js';
+import { audit, Gate, SecurityGuard, VisitorInvitation, VisitorInvitationPhoto, VisitorPass } from '../platform/models.js';
+import { readMedia, withMedia } from '../media.js';
+import { Society, Visitor, visitorStatuses, type VisitorRecord } from '../resident/models.js';
 import { rulesOf } from '../society-settings/rules.js';
 import { dayBounds } from '../security/routes.js';
-import { mobile, onDutyGuardIds, passDigest, phrase, residentFlat, vehicle, visitorView } from './common.js';
+import { flatLabels, mobile, onDutyGuardIds, passDigest, phrase, requireVisitorsModule, residentFlat, vehicle, visitorView } from './common.js';
 import { addInvitation, cancelInvitation, issuePass, loadInvitation, passFor } from './invitations.js';
 
 /*
@@ -138,6 +141,16 @@ async function loadVisit(id: string, scope: Scope) {
 }
 const visitOut = async (row: Visit, scope: Scope) => (await visitsOut([row], scope)).get(String(row._id))!;
 
+/** A gate request for any flat the caller belongs to: a push may concern a flat other than the active one. Anything else is "not found". */
+async function loadRequest(identity: Identity, id: string) {
+  const row = await Visitor.findById(objectId.parse(id)).lean<Visit>();
+  if (!row) throw notFound('Visit');
+  const flatId = String(row.flatId), authority = await authorityFor(identity.claims.sub, String(row.societyId));
+  if (!authority.flatIds.includes(flatId) || !allows(authority, 'visitors:read', flatId)) throw notFound('Visit');
+  await requireVisitorsModule(String(row.societyId));
+  return { row, mayDecide: allows(authority, 'visitors:approve', flatId) };
+}
+
 const qrOut = (pass: NonNullable<Awaited<ReturnType<typeof passFor>>>) => {
   const code = pass.token ? passDigest(pass.token).slice(0, 10).toUpperCase() : null;
   return { qrData: pass.qrData, entryCode: code && code.slice(0, 5) + '-' + code.slice(5), expiresAt: pass.expiresAt, used: pass.consumed };
@@ -250,6 +263,24 @@ export function residentVisitorRoutes(config: Config, limit: Limiter) {
     define({ method: 'get', path: '/resident/visitors/visits/:id', tag, roles, summary: 'One visit to your flat', run: async ({ identity, params }) => {
       const scope = await residentFlat(identity, 'visitors:read');
       return visitOut(await loadVisit(params.id!, scope), scope);
+    } }),
+
+    define({ method: 'get', path: '/resident/visitors/requests/:id', tag, roles: 'Approved resident of the visitor\'s flat',
+      summary: 'A visitor asking to enter: who, why, which gate and guard. Decide with /visitors/{id}/approve or /reject', run: async ({ identity, params, res }) => {
+        const { row, mayDecide } = await loadRequest(identity, params.id!);
+        const [labels, society, gate, guard, photos] = await Promise.all([flatLabels([row.flatId]), Society.findById(row.societyId).select('name').lean(),
+          row.gateId ? Gate.findById(row.gateId).select('name').lean() : null, row.guardId ? SecurityGuard.findById(row.guardId).select('userId').lean() : null, withMedia('VISITOR', [row._id])]);
+        const guardUser = guard && await User.findById(guard.userId).select('fullName').lean();
+        const view = visitorView(row, labels);
+        res.set('Cache-Control', 'private, no-store');
+        return { ...view, visitorType: typeOf(row.category), society: society?.name ?? null, gate: gate?.name ?? null, guardName: guardUser?.fullName ?? null,
+          requestedAt: (row.approvalRequestedAt ?? row.createdAt).toISOString(), hasPhoto: photos.has(String(row._id)), canDecide: mayDecide && view.status === 'PENDING' };
+      } }),
+
+    define({ method: 'get', path: '/resident/visitors/requests/:id/photo', tag, roles: 'Approved resident of the visitor\'s flat', summary: 'The photo the guard took', run: async ({ identity, params, res }) => {
+      const { row } = await loadRequest(identity, params.id!);
+      const { mime, content } = await readMedia('VISITOR', String(row.societyId), String(row._id));
+      res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).type(mime).send(content);
     } }),
 
     define({ method: 'post', path: '/resident/visitors/visits/:id/pre-checkout', tag, roles, body: preCheckoutInput, message: 'The gate has been told',

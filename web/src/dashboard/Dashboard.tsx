@@ -15,6 +15,7 @@ import { AmenityManagement } from './AmenityManagement';
 import { BillingManagement } from './BillingManagement';
 import { EventManagement } from './EventManagement';
 import { InitialAvatar } from '../components/InitialAvatar';
+import { DailyHelpManagement } from './DailyHelpManagement';
 import { ParkingManagement } from './ParkingManagement';
 import { QuickActions } from './QuickActions';
 import { availableActions } from './quick-actions';
@@ -181,6 +182,7 @@ export function Workspace({ data, society, sessionId, path }: { data: DashboardD
     {path === '/service-directory' && <ServiceDirectory key={society.id} society={society} />}
     {path === '/guards' && <OperationalRecords key={society.id} society={society} type="guards" />}
     {path === '/notices' && <NoticeManagement key={society.id} society={society} />}
+    {path === '/daily-help' && <DailyHelpManagement key={society.id} society={society} />}
     {path === '/parking' && <ParkingManagement key={society.id} society={society} sessionId={sessionId} />}
     {path === '/events' && (society.permissions.includes('events:manage') ? <EventManagement key={society.id} society={society} /> : <EventList rows={data.events ?? []} timezone={society.timezone} />)}
     {path === '/billing' && <BillingManagement key={society.id} society={society} />}

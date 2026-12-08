@@ -1,9 +1,9 @@
 import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { z } from 'zod';
-import { User } from '../auth/models.js';
+import { Session, User } from '../auth/models.js';
 import { objectId } from '../auth/schemas.js';
 import { HttpError } from '../http.js';
-import { Block, Flat, membershipStatuses, Notification, openRequestStatuses, roles, SocietyMembership } from '../resident/models.js';
+import { Block, Flat, membershipStatuses, Notification, openRequestStatuses, roles, Society, SocietyMembership } from '../resident/models.js';
 import { formatFlat } from '../residents/views.js';
 
 /*
@@ -38,6 +38,17 @@ export async function transactional<T>(work: (session?: ClientSession) => Promis
     if (code === 20 || code === 263) return work(); // IllegalOperation (standalone server), OperationNotSupportedInTransaction
     throw error;
   } finally { await session.endSession(); }
+}
+
+/**
+ * A session that never chose a membership uses the only one there is. Before a resident gets a second one, this pins their
+ * sessions to the first, so that an approval does not take them out of the society they are using.
+ */
+export async function keepCurrentHome(userId: string) {
+  const homes = await SocietyMembership.find({ userId, status: 'APPROVED', $or: [{ moveOutDate: null }, { moveOutDate: { $gt: new Date() } }] }).select('societyId flatId').lean();
+  const [home] = homes;
+  if (!home || homes.length > 1 || !await Society.exists({ _id: home.societyId, status: 'ACTIVE' }) || !await Flat.exists({ _id: home.flatId, status: 'ACTIVE' })) return;
+  await Session.updateMany({ userId, revokedAt: { $exists: false }, expiresAt: { $gt: new Date() }, activeMembershipId: { $exists: false } }, { $set: { activeMembershipId: home._id } });
 }
 
 const note = (max: number) => z.string().trim().min(1).max(max).regex(/^(?:[^\p{Cc}<>]|[\n\r\t])+$/u, 'Remove control characters and angle brackets');
@@ -228,6 +239,7 @@ export async function approveRequest(reviewer: Reviewer, id: string, input: z.in
       societyId: reviewer.societyId, flatId: row.flatId, status: 'APPROVED', residentType: 'OWNER', _id: { $ne: row._id } }).session(session ?? null)) {
       throw new HttpError(409, 'FLAT_HAS_OWNER', 'This flat already has an approved owner. Confirm to add another owner, or approve as tenant.');
     }
+    await keepCurrentHome(String(row.userId));
     const now = new Date();
     const updated = await SocietyMembership.findOneAndUpdate({ _id: row._id, societyId: reviewer.societyId, status: { $in: open } }, {
       $set: { status: 'APPROVED', residentType: body.residentType, requestedResidentType: row.requestedResidentType ?? row.residentType, role: roles[body.residentType], approvedAt: now, approvedBy: reviewer.id,

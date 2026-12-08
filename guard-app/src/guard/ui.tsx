@@ -90,12 +90,12 @@ export function GuardEmpty({ title, copy, icon = 'file-tray-outline' }: { title:
   const c = useGuardPalette();
   return <GuardCard><Ionicons name={icon} size={30} color={c.teal} /><GuardTitle>{title}</GuardTitle><GuardText muted>{copy}</GuardText></GuardCard>;
 }
-export function GuardConfirm({ title, copy, confirm, onCancel, onConfirm }: {
-  title: string; copy: string; confirm: string; onCancel: () => void; onConfirm: () => void;
+export function GuardConfirm({ title, copy, confirm, cancel = 'Cancel', onCancel, onConfirm }: {
+  title: string; copy: string; confirm: string; cancel?: string; onCancel: () => void; onConfirm: () => void;
 }) {
   return <Modal transparent visible onRequestClose={onCancel}><View style={guardStyles.overlay} accessibilityViewIsModal>
     <View style={guardStyles.centered}><GuardCard><GuardTitle>{title}</GuardTitle><GuardText>{copy}</GuardText>
-      <View style={guardStyles.wrap}><GuardButton label="Cancel" secondary onPress={onCancel} /><GuardButton label={confirm} onPress={onConfirm} /></View>
+      <View style={guardStyles.wrap}><GuardButton label={cancel} secondary onPress={onCancel} /><GuardButton label={confirm} onPress={onConfirm} /></View>
     </GuardCard></View>
   </View></Modal>;
 }

@@ -9,7 +9,7 @@ import { AdminGrant, audit, SocietySettings } from '../platform/models.js';
 import { Block, Flat, Notification, openRequestStatuses, roles, Society, SocietyMembership } from '../resident/models.js';
 import { memberships, profile, updateProfile, type Identity } from '../resident/service.js';
 import { formatFlat } from '../residents/views.js';
-import { transactional } from './review.js';
+import { keepCurrentHome, transactional } from './review.js';
 
 /*
  * First-time resident onboarding: find a society by location, pick block and flat, submit a request, follow its status,
@@ -37,6 +37,8 @@ const schemas = {
   cities: z.strictObject({ stateId }),
   societies: z.strictObject({ cityId, countryId: countryId.optional(), stateId: stateId.optional(), search: z.string().trim().max(60).optional() }),
   submit: z.strictObject({ societyId: objectId, blockId: objectId, flatId: objectId, residentType }),
+  /** Another society or flat for an existing resident. The office confirms the type, so leaving it out asks for the lesser one. */
+  another: z.strictObject({ societyId: objectId, blockId: objectId, flatId: objectId, residentType: residentType.default('TENANT') }),
   provide: z.strictObject({ response: text(1000) }),
   cancel: z.strictObject({ reason: text(500).optional() }),
   profile: z.strictObject({ fullName: text(100), email: z.email().max(254).optional() }),
@@ -89,7 +91,8 @@ type Located = { _id: Types.ObjectId; name: string; country: string; state: stri
 async function listedSocieties(filter: Record<string, unknown> = {}) {
   const closed = (await SocietySettings.find({ residentRegistrationEnabled: false }).select('societyId').lean()).map(row => row.societyId);
   return Society.aggregate<Located>([
-    { $match: { status: 'ACTIVE', _id: { $nin: closed }, ...filter } },
+    // $and: a filter on _id must not replace the exclusion.
+    { $match: { $and: [{ status: 'ACTIVE', _id: { $nin: closed } }, filter] } },
     { $project: { name: 1, country: { $toUpper: { $ifNull: ['$country', { $ifNull: ['$addressDetails.country', 'IN'] }] } },
       state: { $trim: { input: { $ifNull: ['$state', { $ifNull: ['$addressDetails.state', ''] }] } } },
       city: { $trim: { input: { $ifNull: ['$city', { $ifNull: ['$addressDetails.city', ''] }] } } } } },
@@ -167,7 +170,66 @@ async function notifyAdmins(societyId: Types.ObjectId | string, title: string, m
     data: { resourceType: 'SocietyMembership', resourceId, app: 'ADMIN' } })));
 }
 
-/** Runs work in a transaction when the deployment supports one (replica set or Atlas); otherwise runs it directly. */
+const MAX_OPEN_REQUESTS = 3;
+/**
+ * Creates (or reopens) a PENDING membership for the signed-in account. Someone new to MyEgate has one open request at a time;
+ * with `another`, a resident who already has a home may have a few, one per flat.
+ */
+async function submitRequest(identity: Identity, body: z.infer<typeof schemas.submit>, another = false) {
+  const listed = await listedSocieties({ _id: new mongoose.Types.ObjectId(body.societyId) });
+  if (!listed.length) throw notFound('Society');
+  const block = await Block.findOne({ _id: body.blockId, societyId: body.societyId, status: 'ACTIVE' }).select('_id').lean();
+  if (!block) throw new HttpError(404, 'BLOCK_NOT_FOUND', 'This block is not part of the selected society');
+  const flat = await Flat.findOne({ _id: body.flatId, societyId: body.societyId, blockId: body.blockId, status: 'ACTIVE' }).select('_id').lean();
+  if (!flat) throw new HttpError(404, 'FLAT_NOT_FOUND', 'This flat is not part of the selected block. Contact your society office to add it.');
+  const userId = identity.claims.sub;
+  const allowed = await memberships(userId);
+  if (allowed.some(row => row.flat.id === body.flatId)) throw conflict('ALREADY_MEMBER', 'You are already a resident of this flat');
+  const several = another && allowed.length > 0;
+  const open = await SocietyMembership.find({ userId, status: { $in: [...openRequestStatuses] } }).select('requestReference flatId').lean();
+  if (several) {
+    if (open.some(row => String(row.flatId) === body.flatId)) throw conflict('ALREADY_REQUESTED', 'You already have a request for this flat');
+    if (open.length >= MAX_OPEN_REQUESTS) throw conflict('TOO_MANY_REQUESTS', 'You already have ' + open.length + ' requests waiting. Withdraw one before sending another.');
+    await keepCurrentHome(userId);
+  } else if (open[0]) throw conflict('REQUEST_ALREADY_OPEN', 'You already have a request in progress (' + (open[0].requestReference ?? 'see My request') + '). Check its status or withdraw it first.');
+  // Open keys left on requests decided through other flows are released before claiming a new one.
+  await SocietyMembership.updateMany({ onboardingOpenKey: userId, status: { $nin: [...openRequestStatuses] } }, { $unset: { onboardingOpenKey: '' } });
+
+  const now = new Date();
+  const key = { userId, societyId: body.societyId, flatId: body.flatId };
+  const entry = { status: 'PENDING' as const, at: now, by: userId };
+  let created: MembershipRow | null = null;
+  for (let attempt = 0; attempt < 3 && !created; attempt++) {
+    const fields = { residentType: body.residentType, requestedResidentType: body.residentType, role: roles[body.residentType], status: 'PENDING' as const, requestedAt: now,
+      source: 'SELF_ONBOARDING' as const, requestReference: reference(), onboardingOpenKey: several ? userId + ':' + body.flatId : userId };
+    try {
+      created = await transactional(async session => {
+        // A flat the resident left, or a declined or withdrawn request, is reopened in place (one record per resident and flat).
+        const reopened = await SocietyMembership.findOneAndUpdate({ ...key, status: { $in: ['REJECTED', 'CANCELLED', 'INACTIVE'] } }, {
+          $set: fields, $push: { statusHistory: entry },
+          $unset: { decisionReason: '', approvedAt: '', approvedBy: '', moveOutDate: '', reviewedAt: '', reviewedBy: '',
+            requestedInformation: '', informationRequestedAt: '', informationResponse: '', informationProvidedAt: '', onboardingCompletedAt: '' },
+        }, { returnDocument: 'after', runValidators: true, session }).lean<MembershipRow>();
+        if (reopened) return reopened;
+        if (await SocietyMembership.exists(key).session(session ?? null)) throw conflict('ALREADY_REQUESTED', 'You already have a request or membership for this flat');
+        const [row] = await SocietyMembership.create([{ ...key, ...fields, statusHistory: [entry] }], { session });
+        return row!.toObject() as unknown as MembershipRow;
+      });
+    } catch (error) {
+      if (isDuplicate(error, 'requestReference')) continue;
+      if (isDuplicate(error, 'onboardingOpenKey')) throw conflict('REQUEST_ALREADY_OPEN', 'You already have a request in progress. Check its status or withdraw it first.');
+      if (isDuplicate(error)) throw conflict('ALREADY_REQUESTED', 'You already have a request or membership for this flat');
+      throw error;
+    }
+  }
+  if (!created) throw new HttpError(503, 'TRY_AGAIN', 'Could not submit the request. Try again.');
+  const id = String(created._id);
+  await audit({ societyId: body.societyId, actorId: userId, action: 'resident.onboarding_submitted', resourceType: 'SocietyMembership', resourceId: id });
+  await notifyAdmins(body.societyId, 'New resident request', 'A resident asked to join a flat (' + created.requestReference + '). Review it in Resident Requests.',
+    'RESIDENT_REQUEST_SUBMITTED', id);
+  return describe(created, identity.user.mobileNumber);
+}
+
 async function completionView(identity: Identity) {
   const user = await User.findById(identity.claims.sub);
   if (!user) throw notFound('Account');
@@ -235,52 +297,14 @@ export function residentOnboardingRoutes(limit: Limiter) {
       summary: 'Submit a request to join a flat. The society, block and flat are checked against each other on the server',
       body: schemas.submit, output: requestView, run: async ({ identity, body }) => {
         await limit('onboarding-request', identity.claims.sub, 10, 3600);
-        const listed = await listedSocieties({ _id: new mongoose.Types.ObjectId(body.societyId) });
-        if (!listed.length) throw notFound('Society');
-        const block = await Block.findOne({ _id: body.blockId, societyId: body.societyId, status: 'ACTIVE' }).select('_id').lean();
-        if (!block) throw new HttpError(404, 'BLOCK_NOT_FOUND', 'This block is not part of the selected society');
-        const flat = await Flat.findOne({ _id: body.flatId, societyId: body.societyId, blockId: body.blockId, status: 'ACTIVE' }).select('_id').lean();
-        if (!flat) throw new HttpError(404, 'FLAT_NOT_FOUND', 'This flat is not part of the selected block. Contact your society office to add it.');
-        const userId = identity.claims.sub;
-        if ((await memberships(userId)).some(row => row.flat.id === body.flatId)) throw conflict('ALREADY_MEMBER', 'You are already a resident of this flat');
-        const open = await SocietyMembership.findOne({ userId, status: { $in: [...openRequestStatuses] } }).select('requestReference').lean();
-        if (open) throw conflict('REQUEST_ALREADY_OPEN', 'You already have a request in progress (' + (open.requestReference ?? 'see My request') + '). Check its status or withdraw it first.');
-        // Open keys left on requests decided through other flows are released before claiming a new one.
-        await SocietyMembership.updateMany({ onboardingOpenKey: userId, status: { $nin: [...openRequestStatuses] } }, { $unset: { onboardingOpenKey: '' } });
+        return submitRequest(identity, body);
+      } }),
 
-        const now = new Date();
-        const key = { userId, societyId: body.societyId, flatId: body.flatId };
-        const entry = { status: 'PENDING' as const, at: now, by: userId };
-        let created: MembershipRow | null = null;
-        for (let attempt = 0; attempt < 3 && !created; attempt++) {
-          const fields = { residentType: body.residentType, requestedResidentType: body.residentType, role: roles[body.residentType], status: 'PENDING' as const, requestedAt: now,
-            source: 'SELF_ONBOARDING' as const, requestReference: reference(), onboardingOpenKey: userId };
-          try {
-            created = await transactional(async session => {
-              // A flat the resident left, or a declined or withdrawn request, is reopened in place (one record per resident and flat).
-              const reopened = await SocietyMembership.findOneAndUpdate({ ...key, status: { $in: ['REJECTED', 'CANCELLED', 'INACTIVE'] } }, {
-                $set: fields, $push: { statusHistory: entry },
-                $unset: { decisionReason: '', approvedAt: '', approvedBy: '', moveOutDate: '', reviewedAt: '', reviewedBy: '',
-                  requestedInformation: '', informationRequestedAt: '', informationResponse: '', informationProvidedAt: '', onboardingCompletedAt: '' },
-              }, { returnDocument: 'after', runValidators: true, session }).lean<MembershipRow>();
-              if (reopened) return reopened;
-              if (await SocietyMembership.exists(key).session(session ?? null)) throw conflict('ALREADY_REQUESTED', 'You already have a request or membership for this flat');
-              const [row] = await SocietyMembership.create([{ ...key, ...fields, statusHistory: [entry] }], { session });
-              return row!.toObject() as unknown as MembershipRow;
-            });
-          } catch (error) {
-            if (isDuplicate(error, 'requestReference')) continue;
-            if (isDuplicate(error, 'onboardingOpenKey')) throw conflict('REQUEST_ALREADY_OPEN', 'You already have a request in progress. Check its status or withdraw it first.');
-            if (isDuplicate(error)) throw conflict('ALREADY_REQUESTED', 'You already have a request or membership for this flat');
-            throw error;
-          }
-        }
-        if (!created) throw new HttpError(503, 'TRY_AGAIN', 'Could not submit the request. Try again.');
-        const id = String(created._id);
-        await audit({ societyId: body.societyId, actorId: userId, action: 'resident.onboarding_submitted', resourceType: 'SocietyMembership', resourceId: id });
-        await notifyAdmins(body.societyId, 'New resident request', 'A resident asked to join a flat (' + created.requestReference + '). Review it in Resident Requests.',
-          'RESIDENT_REQUEST_SUBMITTED', id);
-        return describe(created, identity.user.mobileNumber);
+    define({ method: 'post', path: '/resident/memberships/request', tag: TAG, status: 201, message: 'Your request has been submitted successfully. Society Admin will review your request.',
+      summary: 'Ask to join another society or flat with the account already signed in. The membership stays PENDING until the society office approves it',
+      body: schemas.another, output: requestView, run: async ({ identity, body }) => {
+        await limit('onboarding-request', identity.claims.sub, 10, 3600);
+        return submitRequest(identity, body, true);
       } }),
 
     define({ method: 'get', path: '/resident-onboarding/my-request', tag: TAG, summary: 'My open request, or my latest one',

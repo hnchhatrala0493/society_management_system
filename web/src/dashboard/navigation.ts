@@ -1,7 +1,7 @@
-import { BellRing, BookUser, Building2, CalendarDays, CarFront, ChartNoAxesColumn, ClipboardCheck, LayoutDashboard, PackageOpen, ReceiptIndianRupee, ShieldCheck, Users, UsersRound, Wrench } from 'lucide-react';
+import { BellRing, BookUser, Building2, CalendarDays, CarFront, ChartNoAxesColumn, ClipboardCheck, HandHelping, LayoutDashboard, PackageOpen, ReceiptIndianRupee, ShieldCheck, Users, UsersRound, Wrench } from 'lucide-react';
 import type { Society } from '../types';
 
-const icons = { BellRing, BookUser, Building2, CalendarDays, CarFront, ChartNoAxesColumn, ClipboardCheck, LayoutDashboard,
+const icons = { BellRing, BookUser, Building2, CalendarDays, CarFront, ChartNoAxesColumn, ClipboardCheck, HandHelping, LayoutDashboard,
   PackageOpen, ReceiptIndianRupee, ShieldCheck, Users, UsersRound, Wrench };
 
 export const navigation = (society: Society) => (society.navigation ?? []).flatMap(item => {

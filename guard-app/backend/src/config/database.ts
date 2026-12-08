@@ -20,6 +20,8 @@ const sharedIndexes: [mongoose.Model<never>, Record<string, 1 | -1>, mongoose.mo
   [Parcel as never, { societyId: 1, status: 1, createdAt: -1 }, { name: 'guard_parcel_status' }],
   [StaffAttendance as never, { societyId: 1, staffId: 1 }, { name: 'guard_staff_open', unique: true, partialFilterExpression: { open: true } }],
   [StaffAttendance as never, { societyId: 1, inAt: -1 }, { name: 'guard_staff_in' }],
+  // Same name and definition as in the Resident API, so whichever service starts first creates it.
+  [StaffAttendance as never, { societyId: 1, personKey: 1 }, { name: 'daily_help_person_open', unique: true, partialFilterExpression: { open: true, personKey: { $exists: true } } }],
   [GuardAttendance as never, { guardId: 1 }, { name: 'guard_attendance_open', unique: true, partialFilterExpression: { open: true } }],
   [GuardAttendance as never, { societyId: 1, shiftId: 1 }, { name: 'guard_attendance_shift', unique: true }],
   [BackgroundJob as never, { idempotencyKey: 1 }, { name: 'guard_job_key', unique: true }],

@@ -112,6 +112,9 @@ export const SocietyMembership = model('SocietyMembership', new Schema({
   approvedBy: ref('User'), approvedAt: Date, moveInDate: Date, moveOutDate: Date,
 }, options('societymemberships')));
 
+/** Role overrides written by the platform (backend/src/access). The gate reads them to know which residents may approve visitors. */
+export const RoleOverride = model('RoleOverride', new Schema({ code: String, permissions: [new Schema({ code: String, scope: String }, { _id: false })] }, { ...options('roles'), strict: false }));
+
 /** Shared in-app notification inbox (resident and guard users). */
 export const Notification = model('Notification', new Schema({
   userId: ref('User', true), societyId: ref('Society', true),
@@ -137,7 +140,7 @@ export const Visitor = model('Visitor', new Schema({
   source: { type: String, enum: ['GATE', 'PASS', 'SYNC'] },
   passId: ref('VisitorPass'), invitationId: ref('VisitorInvitation'),
   createdBy: ref('User'), approvalRequestedAt: Date, approvalRequestCount: Number,
-  cancelledAt: Date, cancelReason: String, checkInGateId: ref('Gate'), checkOutGateId: ref('Gate'),
+  cancelledAt: Date, cancelReason: String, rejectionReason: String, checkInGateId: ref('Gate'), checkOutGateId: ref('Gate'),
   guardDecisionNotifiedAt: Date,
   // Escalation and expiry bookkeeping (status is never changed by either).
   escalatedAt: Date, escalationCount: Number, expiryNotifiedAt: Date,
@@ -245,6 +248,10 @@ export const DomesticStaff = model('DomesticStaff', new Schema({
   societyId: ref('Society', true), name: { type: String, required: true, trim: true }, category: { type: String, required: true },
   status: activeStatus,
   flatIds: { type: [{ type: oid, ref: 'Flat' }], default: undefined }, mobileNumber: String, photo: String,
+  // Written by the Resident and Admin APIs (backend/src/daily-help/models.ts); read-only here.
+  flatId: ref('Flat'), helperType: String, otherWorkType: String, approvalStatus: { type: String, enum: ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'] },
+  workingDays: { type: [String], default: undefined }, preferredArrivalTime: String, preferredDepartureTime: String,
+  qrKey: { type: String, select: false }, qrExpiresAt: Date,
 }, options('domesticstaff')));
 
 export const StaffAttendance = model('StaffAttendance', new Schema({
@@ -252,6 +259,9 @@ export const StaffAttendance = model('StaffAttendance', new Schema({
   inAt: { type: Date, required: true }, outAt: Date,
   guardId: ref('SecurityGuard'), checkedInBy: ref('User'), checkedOutBy: ref('User'), checkOutGateId: ref('Gate'),
   open: Boolean, clientRequestId: String,
+  /** Every registration of the same person at check-in, and their flats; personKey backs "one open visit per person". */
+  flatId: ref('Flat'), flatIds: { type: [oid], default: undefined }, linkedStaffIds: { type: [oid], default: undefined }, personKey: String,
+  entryMethod: { type: String, enum: ['QR', 'MANUAL'] }, exitMethod: { type: String, enum: ['QR', 'MANUAL'] }, exitRequestId: String,
 }, options('staffattendances')));
 
 export const VisitorInvitation = model('VisitorInvitation', new Schema({

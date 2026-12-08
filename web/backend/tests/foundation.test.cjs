@@ -135,7 +135,7 @@ test('administration requires a bearer and the documentation describes cookie se
   const spec = (await request(app).get('/api/openapi.json').expect(200)).body;
   const operations = Object.entries(spec.paths).flatMap(([path, methods]) =>
     Object.keys(methods).map(method => method.toUpperCase() + ' ' + path));
-  const requests = postman.item.map(item => item.request.method + ' /' + item.request.url.path.join('/').replace(/\{\{(?:targetSessionId|notificationId|setupSocietyId|membershipId|demoRequestId|flatId|credentialUserId|locationRecordId|locationImportId|societyServiceId|noticeId|vehicleId|vehicleTagId|parkingSlotId|parkingViolationId|evStationId|evBookingId)\}\}/, '{id}').replace('{{setupRecordId}}', '{recordId}').replace('{{setupResource}}', '{resource}').replace('{{administratorUserId}}', '{userId}'));
+  const requests = postman.item.map(item => item.request.method + ' /' + item.request.url.path.join('/').replace(/\{\{(?:targetSessionId|notificationId|setupSocietyId|membershipId|demoRequestId|flatId|credentialUserId|locationRecordId|locationImportId|societyServiceId|noticeId|vehicleId|vehicleTagId|parkingSlotId|parkingViolationId|evStationId|evBookingId|helperId)\}\}/, '{id}').replace('{{setupRecordId}}', '{recordId}').replace('{{setupResource}}', '{resource}').replace('{{administratorUserId}}', '{userId}'));
   expect(requests.sort()).toEqual(operations.sort());
   expect(spec.paths['/admin/dashboard/visitor-activity'].get.parameters.map(parameter => parameter.name)).toEqual(['societyId', 'from', 'to', 'startDate', 'endDate', 'period']);
   expect(spec.paths['/auth/refresh'].post.security).toEqual([{ portalCookie: [] }]);
@@ -144,7 +144,7 @@ test('administration requires a bearer and the documentation describes cookie se
   await request(app).get('/api/docs/').expect(200);
 });
 
-const dev = { ...environment, NODE_ENV: 'development', MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:27017/myegate_staging',
+const dev = { ...environment, NODE_ENV: 'development', MONGODB_URI: 'mongodb://127.0.0.1:27017/myegate_staging',
   ENABLE_DEV_LOGIN: 'true', DEV_LOGIN_OTP: '123456', DEV_LOGIN_ALLOWED_MOBILES: '+919000000001,+919000000002' };
 
 test('developer login is opt-in and requires isolated local configuration', () => {

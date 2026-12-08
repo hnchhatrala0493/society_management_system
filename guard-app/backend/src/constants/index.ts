@@ -20,7 +20,7 @@ export const categoryCode = (stored?: string | null): VisitorCategoryCode => {
 };
 export const DELIVERY_CATEGORIES = ['Food', 'Grocery', 'Courier', 'E-commerce', 'Other'] as const;
 export const SERVICE_TYPES = ['Electrician', 'Plumber', 'Technician', 'Carpenter', 'Maintenance Contractor', 'Other'] as const;
-export const STAFF_CATEGORIES = ['Maid', 'Cook', 'Driver', 'Cleaner', 'Gardener', 'Housekeeping', 'Maintenance Staff', 'Vendor'] as const;
+export const STAFF_CATEGORIES = ['Maid', 'Cook', 'Driver', 'Cleaner', 'Gardener', 'Housekeeping', 'Maintenance Staff', 'Vendor', 'Babysitter', 'Laundry', 'Caretaker', 'Other'] as const;
 export const GATE_TYPES = ['MAIN', 'SERVICE', 'ENTRY', 'EXIT', 'PARKING', 'COMMERCIAL'] as const;
 export type GateType = (typeof GATE_TYPES)[number];
 export const LANGUAGES = [

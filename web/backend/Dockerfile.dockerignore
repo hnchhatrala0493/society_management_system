@@ -1,0 +1,19 @@
+# The build context is the repository root: send only what web/backend/Dockerfile copies.
+*
+!backend
+!web
+backend/*
+!backend/package.json
+!backend/package-lock.json
+!backend/tsconfig.json
+!backend/src
+web/*
+!web/backend
+web/backend/*
+!web/backend/package.json
+!web/backend/package-lock.json
+!web/backend/tsconfig.json
+!web/backend/src
+!web/backend/scripts
+**/.env
+**/.env.*

@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Env } from '../config/env';
 import { Upload } from '../models/guard';
 import { hmac, safeEqualHex, sha256 } from '../utils/crypto';
-import { Visitor } from '../models/shared';
+import { ResidentMedia, Visitor } from '../models/shared';
 import { errors } from '../utils/http';
 import { audit } from './audit.service';
 import type { GuardContext } from './visitor.service';
@@ -33,6 +33,9 @@ export class StorageService {
 
   private async s3Client() {
     this.s3 ??= import('@aws-sdk/client-s3').then(module => ({ module, client: new module.S3Client({ region: this.env.AWS_REGION,
+      // Other providers may reject the checksum headers the AWS SDK adds by default.
+      ...(this.env.S3_ENDPOINT ? { endpoint: this.env.S3_ENDPOINT, forcePathStyle: this.env.S3_FORCE_PATH_STYLE,
+        requestChecksumCalculation: 'WHEN_REQUIRED' as const, responseChecksumValidation: 'WHEN_REQUIRED' as const } : {}),
       ...(this.env.AWS_ACCESS_KEY_ID && this.env.AWS_SECRET_ACCESS_KEY ? { credentials: { accessKeyId: this.env.AWS_ACCESS_KEY_ID, secretAccessKey: this.env.AWS_SECRET_ACCESS_KEY } } : {}) }) }));
     return this.s3;
   }
@@ -51,7 +54,9 @@ export class StorageService {
     const key = `guard/${ctx.assignment.societyId}/${purpose}/${randomUUID()}.${kind.ext}`;
     if (this.env.STORAGE_PROVIDER === 's3') {
       const { client, module } = await this.s3Client();
-      await client.send(new module.PutObjectCommand({ Bucket: this.env.STORAGE_BUCKET, Key: key, Body: buffer, ContentType: kind.mime, ServerSideEncryption: 'AES256' }));
+      await client.send(new module.PutObjectCommand({ Bucket: this.env.STORAGE_BUCKET, Key: key, Body: buffer, ContentType: kind.mime,
+        // Other providers encrypt on their own terms; several refuse this AWS header.
+        ...(this.env.S3_ENDPOINT ? {} : { ServerSideEncryption: 'AES256' as const }) }));
     } else {
       const target = this.localPath(key);
       await mkdir(path.dirname(target), { recursive: true });
@@ -65,7 +70,15 @@ export class StorageService {
 
   /** Streams an upload only to guards of the same society. */
   async read(ctx: GuardContext, id: string) {
-    const row = await Upload.findOne({ _id: id, societyId: ctx.assignment.societyId }).lean();
+    return this.open(await Upload.findOne({ _id: id, societyId: ctx.assignment.societyId }).lean());
+  }
+
+  /** The file behind a visitor's photoKey, within one society. */
+  async readKey(societyId: string, storageKey: string) {
+    return this.open(await Upload.findOne({ societyId, storageKey }).lean());
+  }
+
+  private async open(row: { provider: string; storageKey: string; mime: string } | null) {
     if (!row) throw errors.notFound('File');
     if (row.provider === 's3') {
       const { client, module } = await this.s3Client();
@@ -123,6 +136,8 @@ export class StorageService {
         } else {
           await rm(this.localPath(row.storageKey), { force: true });
         }
+        const shown = await Visitor.distinct('_id', { societyId: row.societyId, photoKey: row.storageKey });
+        if (shown.length) await ResidentMedia.deleteMany({ kind: 'VISITOR', ownerId: { $in: shown as never } });
         await Visitor.updateMany({ societyId: row.societyId, photoKey: row.storageKey }, { $unset: { photoKey: 1 } });
         await Upload.deleteOne({ _id: row._id });
       } catch {

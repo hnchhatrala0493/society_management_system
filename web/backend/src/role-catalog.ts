@@ -31,18 +31,23 @@ export const permissionCatalog = [
   { code: 'billing:manage', module: 'Maintenance billing', category: 'Community management', action: 'Manage', description: 'Change billing settings, issue and cancel invoices and record received payments.' },
   { code: 'events:manage', module: 'Events', category: 'Community management', action: 'Manage', description: 'Create, publish and cancel events, and manage RSVPs and attendance.' },
   { code: 'amenities:manage', module: 'Amenities', category: 'Community management', action: 'Manage', description: 'Configure amenities and approve, reject and cancel bookings.' },
+  { code: 'dailyHelp:read', module: 'Daily help', category: 'Security management', action: 'View', description: 'View daily help registrations, attendance and reports.' },
+  { code: 'dailyHelp:approve', module: 'Daily help', category: 'Security management', action: 'Approve', description: 'Approve and reject daily help registered by residents.' },
+  { code: 'dailyHelp:manage', module: 'Daily help', category: 'Security management', action: 'Manage', description: 'Suspend and reactivate daily help.' },
 ] as const;
 /** Permissions added after the first registry release. The registry seed grants them once to unchanged role baselines. */
 export const addedPermissions = ['residents:create', 'visitors:create', 'deliveries:create', 'maintenance:create', 'notices:create', 'amenities:book', 'security:manage', 'services:read', 'services:manage',
-  'notices:update', 'notices:publish', 'notices:archive', 'parking:approve', 'parking:manage', 'billing:read', 'billing:manage', 'events:manage', 'amenities:manage'] as const;
+  'notices:update', 'notices:publish', 'notices:archive', 'parking:approve', 'parking:manage', 'billing:read', 'billing:manage', 'events:manage', 'amenities:manage', 'dailyHelp:read', 'dailyHelp:approve', 'dailyHelp:manage'] as const;
 export type Permission = typeof permissionCatalog[number]['code'];
 export const permissions = permissionCatalog.map(item => item.code);
 export const societyRoles = ['SOCIETY_ADMIN', 'SOCIETY_MANAGER', 'COMMITTEE_MEMBER', 'ACCOUNTANT', 'SECURITY_SUPERVISOR', 'MAINTENANCE_MANAGER'] as const;
 export type SocietyRole = typeof societyRoles[number];
 export const roles = ['SUPER_ADMIN', ...societyRoles] as const;
+/** Daily help is the Society Admin's unless it is given to a manager or security supervisor on purpose. */
+const dailyHelpPermissions: readonly Permission[] = ['dailyHelp:read', 'dailyHelp:approve', 'dailyHelp:manage'];
 export const rolePermissions: Record<typeof roles[number], readonly Permission[]> = {
   SUPER_ADMIN: permissions, SOCIETY_ADMIN: permissions,
-  SOCIETY_MANAGER: permissions.filter(permission => !['residents:approve', 'residents:reject', 'services:manage', 'billing:manage'].includes(permission)),
+  SOCIETY_MANAGER: permissions.filter(permission => !['residents:approve', 'residents:reject', 'services:manage', 'billing:manage', ...dailyHelpPermissions].includes(permission)),
   // Managing notices is granted to committee members one role at a time (Roles and Permissions), never to all of them.
   COMMITTEE_MEMBER: ['dashboard:read', 'notices:read', 'events:read'], ACCOUNTANT: ['dashboard:read'],
   SECURITY_SUPERVISOR: ['dashboard:read', 'visitors:read', 'deliveries:read', 'parking:read', 'security:read', 'security:manage', 'visitors:create', 'deliveries:create'],
@@ -52,7 +57,7 @@ export const rolePermissions: Record<typeof roles[number], readonly Permission[]
 export const grantablePermissions: Partial<Record<SocietyRole, readonly Permission[]>> = {
   COMMITTEE_MEMBER: ['notices:create', 'notices:update', 'notices:publish', 'notices:archive', 'events:manage'],
   // Billing is the Society Admin's unless it is given to an accountant or manager on purpose.
-  SOCIETY_MANAGER: ['billing:manage'], ACCOUNTANT: ['billing:read', 'billing:manage'],
+  SOCIETY_MANAGER: ['billing:manage', ...dailyHelpPermissions], SECURITY_SUPERVISOR: dailyHelpPermissions, ACCOUNTANT: ['billing:read', 'billing:manage'],
 };
 /** The most a role can ever hold. */
 export const roleCeiling = (base: SocietyRole): readonly Permission[] => [...rolePermissions[base], ...grantablePermissions[base] ?? []];

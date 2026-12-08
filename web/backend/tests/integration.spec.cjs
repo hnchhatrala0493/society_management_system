@@ -41,7 +41,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     await mongoose.connect(config.MONGODB_URI, { dbName: 'myegate_portal_test_' + random().slice(0, 16), serverSelectionTimeoutMS: 4000 });
     await Promise.all([User.init(), AdminGrant.init(), Session.init(), Society.init(), DemoRequest.init(), PlatformSetting.init(),
       SocietyRoleRevision.init(), SocietyRoleBaseline.init(), ...setupModels.map(model => model.init())]);
-    assert.deepEqual(await seedRoleRegistry(true), { modules: 14, permissions: 32, templates: 10 });
+    assert.deepEqual(await seedRoleRegistry(true), { modules: 15, permissions: 35, templates: 10 });
     assert.equal(await PortalModule.countDocuments(), 0);
     await seedRoleRegistry();
     redis = new Redis(config.REDIS_URL, { lazyConnect: true, connectTimeout: 4000 });
@@ -288,7 +288,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
   test('developer login uses only seeded administrators, rotates sessions and maintains tenant boundaries', async () => {
     const [platform, admin, resident] = devAccounts;
     const dev = request(createApp({ ...config, NODE_ENV: 'development', HOST: '127.0.0.1',
-      MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net/myegate_staging', REDIS_URL: 'redis://127.0.0.1',
+      MONGODB_URI: 'mongodb://127.0.0.1/myegate_staging', REDIS_URL: 'redis://127.0.0.1',
       devLogin: { otp: '123456', mobiles: new Set([platform.mobileNumber, admin.mobileNumber]) },
     }, redis, provider, logger));
     const login = (mobileNumber, code = '123456') => browser(dev.post('/api/v1/auth/dev/login')).send({ mobileNumber, otp: code });

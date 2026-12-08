@@ -167,4 +167,37 @@ describe('Guard API + central API on one database', { skip: !enabled, timeout: 1
     await guardApi.post(`/api/v1/guard/visitors/${created.id}/cancel`).set(guardAuth).send({ reason: 'Visitor left' }).expect(200);
     await h.as(resident).post(`/api/v1/visitors/${created.id}/approve`).expect(409);
   });
+
+  test('daily help: registered by a resident, approved by the office, admitted by QR and seen by everyone concerned', async () => {
+    const { decideHelper, helperReport } = require(path.join(central, 'dist/daily-help/service.js'));
+    const { Notification } = require(path.join(central, 'dist/resident/models.js'));
+    const office = { id: admin.user.id, societyId: green.id, audit: async () => {} };
+    const base = '/api/v1/resident/daily-help', gate = '/api/v1/guard/daily-help';
+    const made = (await h.as(resident).post(base).send({ fullName: 'Mina Helper', mobileNumber: '9833300099', helperType: 'COOK', workingDays: ['MON'] }).expect(201)).body.data;
+    const search = async auth => (await guardApi.get(gate + '/search?q=Mina').set(auth).expect(200)).body.data.items.length;
+    assert.equal(await search(guardAuth), 0, 'not listed before approval');
+    assert.equal((await guardApi.post(gate + '/' + made.id + '/check-in').set(guardAuth).send({}).expect(403)).body.error.code, 'STAFF_NOT_APPROVED');
+    await decideHelper(office, made.id, 'approve');
+    assert.deepEqual([await search(guardAuth), await search(otherGuardAuth)], [1, 0]);
+
+    const { token } = (await h.as(resident).post(base + '/' + made.id + '/qr').send({}).expect(201)).body.data;
+    const scanned = (await guardApi.post(gate + '/scan').set(guardAuth).send({ token }).expect(200)).body.data;
+    assert.deepEqual([scanned.id, scanned.canEnter, scanned.workingDays], [made.id, true, ['MON']]);
+    await guardApi.post(gate + '/scan').set(otherGuardAuth).send({ token }).expect(403);
+    await guardApi.post(gate + '/' + made.id + '/check-in').set(guardAuth).send({ clientRequestId: randomUUID(), qrToken: token }).expect(201);
+    assert.equal((await h.as(resident).get(base + '/' + made.id).expect(200)).body.data.inside, true);
+
+    // A new code replaces the old one, and a suspension stops entry but not leaving.
+    await h.as(resident).post(base + '/' + made.id + '/qr').send({}).expect(201);
+    await guardApi.post(gate + '/scan').set(guardAuth).send({ token }).expect(403);
+    await decideHelper(office, made.id, 'suspend', { reason: 'Enquiry' });
+    await guardApi.post(gate + '/' + made.id + '/check-out').set(guardAuth).send({ clientRequestId: randomUUID() }).expect(200);
+    assert.equal((await guardApi.post(gate + '/' + made.id + '/check-in').set(guardAuth).send({}).expect(403)).body.error.code, 'STAFF_SUSPENDED');
+
+    const visits = (await h.as(resident).get(base + '/' + made.id + '/attendance').expect(200)).body.data;
+    assert.deepEqual([visits.summary.visits, visits.items[0].entryGate, visits.items[0].entryMethod, visits.items[0].exitMethod], [1, 'Main Gate', 'QR', 'MANUAL']);
+    assert.deepEqual((await helperReport(green.id, { page: 1, limit: 20 })).items.map(row => [row.name, row.flat, row.checkedInBy]), [['Mina Helper', 'A-101', 'Kiran Guard']]);
+    for (const type of ['APPROVED', 'ENTRY', 'EXIT', 'SUSPENDED']) assert.equal(await Notification.countDocuments({ userId: resident.user.id, type: 'DAILY_HELP_' + type, 'data.resourceId': made.id }), 1, type);
+    assert.equal(await Notification.countDocuments({ userId: neighbour.user.id, type: /^DAILY_HELP_/ }), 0);
+  });
 });

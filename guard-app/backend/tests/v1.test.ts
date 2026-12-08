@@ -460,6 +460,27 @@ describe('Notifications and push failure recovery', () => {
     expect((await api().delete(V1 + '/notifications/device-token').set(auth).send({ token })).status).toBe(404);
   });
 
+  test('a guard is pushed on the gate alert channel until signing out', async () => {
+    const fresh = await loginV1((await createSociety()).mobile);
+    const token = 'ExponentPushToken[' + randomBytes(12).toString('hex') + ']';
+    const body = { token, platform: 'android', deviceId: 'device-push-002' };
+    expect((await api().post(V1 + '/notifications/register-device').set(fresh.auth).send(body)).status).toBe(201);
+    // Registering again, as after a token refresh, keeps one registration.
+    expect((await api().post(V1 + '/notifications/register-device').set(fresh.auth).send(body)).status).toBe(201);
+    const row = await DeviceToken.findOne({ token }).lean();
+    expect(await DeviceToken.countDocuments({ token })).toBe(1);
+    expect(String(row!.sessionId)).toBe(fresh.verify.body.data.sessionId);
+    const sent: Record<string, unknown>[] = [];
+    configurePush({ enabled: true });
+    global.fetch = (async (_url: string, init: RequestInit) => { sent.push(...JSON.parse(String(init.body))); return new Response(JSON.stringify({ data: [{ status: 'ok' }] })); }) as unknown as typeof fetch;
+    const push = async () => { await notify({ userIds: [row!.userId], societyId: soc.societyId, app: 'guard', type: 'VISITOR_APPROVED', title: 'Visitor approved', message: 'Approved', resourceType: 'visitor', resourceId: 'a'.repeat(24) }); await flushPushes(); };
+    await push();
+    expect(sent).toEqual([expect.objectContaining({ to: token, channelId: 'gate-alerts', data: { type: 'VISITOR_APPROVED', resourceType: 'visitor', resourceId: 'a'.repeat(24) } })]);
+    expect((await api().post(V1 + '/auth/logout').set(fresh.auth)).status).toBe(200);
+    await push();
+    expect(sent).toHaveLength(1);
+  });
+
   test('a failed push is kept in the inbox and retried until delivered', async () => {
     const user = soc.guardUser._id;
     await DeviceToken.create({ userId: user, app: 'guard', token: 'ExponentPushToken[' + randomBytes(12).toString('hex') + ']', platform: 'android', deviceId: 'device-retry-1', lastSeenAt: new Date() });

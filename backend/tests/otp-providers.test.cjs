@@ -50,12 +50,12 @@ test('dev inbox is refused in production and with real SMS providers', () => {
   expect(() => testConfig({ OTP_DEV_INBOX: '1', OTP_PROVIDER: 'fast2sms', FAST2SMS_API_KEY: 'fixture-key' })).toThrow('OTP_DEV_INBOX');
   expect(() => loadConfig({
     NODE_ENV: 'production', OTP_PROVIDER: 'msg91', MSG91_AUTH_KEY: 'k', MSG91_TEMPLATE_ID: 't', OTP_DEV_INBOX: '1',
-    MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net/myegate', REDIS_URL: 'redis://127.0.0.1', CORS_ORIGINS: 'https://myegate.example',
+    MONGODB_URI: 'mongodb://127.0.0.1/myegate', REDIS_URL: 'redis://127.0.0.1', CORS_ORIGINS: 'https://myegate.example',
     JWT_ACCESS_SECRET: 'a'.repeat(32), JWT_REFRESH_SECRET: 'r'.repeat(32), AUTH_HASH_SECRET: 'h'.repeat(32), OTP_HMAC_SECRET: 'o'.repeat(32),
   })).toThrow('OTP_DEV_INBOX');
   // The mock provider itself stays refused in production.
   expect(() => loadConfig({
-    NODE_ENV: 'production', OTP_PROVIDER: 'mock', MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net/myegate', REDIS_URL: 'redis://127.0.0.1',
+    NODE_ENV: 'production', OTP_PROVIDER: 'mock', MONGODB_URI: 'mongodb://127.0.0.1/myegate', REDIS_URL: 'redis://127.0.0.1',
     JWT_ACCESS_SECRET: 'a'.repeat(32), JWT_REFRESH_SECRET: 'r'.repeat(32), AUTH_HASH_SECRET: 'h'.repeat(32), OTP_HMAC_SECRET: 'o'.repeat(32),
   })).toThrow('OTP_PROVIDER');
 });

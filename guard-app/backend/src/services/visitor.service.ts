@@ -2,7 +2,7 @@ import { Types, type QueryFilter } from 'mongoose';
 import type { Env } from '../config/env';
 import { categoryCode, INCIDENT_NOTIFY_ROLES, NOTIFICATION_TYPES, REALTIME_EVENTS, type ApprovalStatus, type LifecycleStatus, type VisitorCategory, type VisitStatus } from '../constants';
 import { Upload } from '../models/guard';
-import { AdminGrant, AuditLog, Block, Flat, Gate, SecurityGuard, SocietyMembership, SocietySettings, User, Visitor, type VisitorDoc } from '../models/shared';
+import { AdminGrant, AuditLog, Block, Flat, Gate, ResidentMedia, RoleOverride, SecurityGuard, SocietyMembership, SocietySettings, User, Visitor, type VisitorDoc } from '../models/shared';
 import { publish, rooms } from '../sockets/publisher';
 import { deterministicId } from '../utils/crypto';
 import { AppError, errors } from '../utils/http';
@@ -11,7 +11,9 @@ import { minutesBetween } from '../utils/time';
 import { maskMobile, normalizeMobile } from '../utils/phone';
 import type { Assignment } from './assignment.service';
 import { audit } from './audit.service';
+import { logger } from '../config/logger';
 import { notify } from './notification.service';
+import type { StorageService } from './storage.service';
 import { societyRules } from './society-rules';
 import { filter as q } from '../utils/query';
 
@@ -25,7 +27,7 @@ export type VisitorInput = {
 };
 export type VisitorChanges = Partial<Pick<VisitorInput, 'name' | 'purpose' | 'mobileNumber' | 'countryCode' | 'visitorCount' | 'vehicleNumber' | 'vehicleType' | 'photoKey' | 'notes' | 'company'>>;
 export type VisitorListQuery = PageInput & {
-  status?: string; approvalStatus?: ApprovalStatus; visitStatus?: VisitStatus; category?: string | string[]; flatId?: string;
+  status?: string; approvalStatus?: ApprovalStatus; visitStatus?: VisitStatus; category?: string | string[]; blockId?: string; flatId?: string;
   search?: string; from?: Date; to?: Date; scope?: 'gate' | 'society'; lifecycleStatus?: LifecycleStatus;
 };
 /** Maps a v1 lifecycle filter onto the canonical/derived filters. */
@@ -35,6 +37,10 @@ const lifecycleToQuery = (value?: LifecycleStatus): Partial<VisitorListQuery> =>
 
 const MAX_APPROVAL_REQUESTS = 5;
 const RESEND_COOLDOWN_MS = 30_000;
+/** Household roles that may approve visitors unless the platform overrides the role (backend/src/access/catalog.ts). */
+const HOUSEHOLD_ROLES = ['RESIDENT_OWNER', 'RESIDENT_TENANT', 'FAMILY_MEMBER'];
+/** Largest photo the Resident API keeps (backend/src/media.ts IMAGE_LIMIT). */
+const RESIDENT_PHOTO_BYTES = 512 * 1024;
 const TERMINAL = ['CHECKED_OUT', 'REJECTED', 'CANCELLED'];
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Case-insensitive category match: the Resident API stores e.g. "Service provider", this API "Service Provider". */
@@ -104,12 +110,12 @@ export function visitorView(row: Lean<VisitorDoc>, flats: Map<string, { id: stri
     mobileNumber: options.fullMobile ? row.mobileNumber ?? null : maskMobile(row.mobileNumber),
     visitorCount: row.visitorCount ?? 1, vehicleNumber: row.vehicleNumber ?? null, vehicleType: row.vehicleType ?? null,
     company: row.company ?? null, deliveryCategory: row.deliveryCategory ?? null, serviceType: row.serviceType ?? null,
-    photoKey: row.photoKey ?? null, notes: row.notes ?? null, source: row.source ?? 'GATE',
+    photoKey: row.photoKey ?? null, hasPhoto: Boolean(row.photoKey), notes: row.notes ?? null, source: row.source ?? 'GATE',
     status: row.status, lifecycleStatus: lifecycleStatus(row, now), ...deriveStatuses(row, now),
     escalatedAt: row.escalatedAt ?? null, checkInGateId: row.checkInGateId ? String(row.checkInGateId) : null, checkOutGateId: row.checkOutGateId ? String(row.checkOutGateId) : null,
     approvalRequestedAt: row.approvalRequestedAt ?? null, approvalExpiresAt: row.approvalExpiresAt ?? null,
     approvalRequestCount: row.approvalRequestCount ?? 0, decidedAt: row.decidedAt ?? null,
-    entryTime: row.checkedInAt ?? null, exitTime: row.checkedOutAt ?? null, cancelReason: row.cancelReason ?? null,
+    entryTime: row.checkedInAt ?? null, exitTime: row.checkedOutAt ?? null, cancelReason: row.cancelReason ?? null, rejectionReason: row.rejectionReason ?? null,
     durationMinutes: row.checkedInAt ? minutesBetween(row.checkedInAt, row.checkedOutAt ?? now) : null,
     entryType: row.invitationId ? 'INVITATION' : 'WALK_IN', invitationId: row.invitationId ? String(row.invitationId) : null,
     preCheckout: { status: row.preCheckoutStatus ?? 'NOT_REQUESTED', expectedDepartureAt: row.expectedDepartureAt ?? null, note: row.preCheckoutNote ?? null,
@@ -145,7 +151,7 @@ const stateError = (row: { status: string; approvalExpiresAt?: Date | null }, ac
 };
 
 export class VisitorService {
-  constructor(private env: Env) {}
+  constructor(private env: Env, private storage?: StorageService) {}
 
   private gateScope(ctx: GuardContext) {
     return { societyId: ctx.assignment.societyId, gateId: ctx.assignment.gateId };
@@ -174,6 +180,45 @@ export class VisitorService {
     return rows.map(row => String(row.userId));
   }
 
+  /** The members of a flat who may answer a visitor request: the same rule the Resident API applies to the decision. */
+  async approverIds(societyId: string, flatId: string | Types.ObjectId) {
+    const [members, overrides] = await Promise.all([
+      SocietyMembership.find({ societyId, flatId, status: 'APPROVED', $or: [{ moveOutDate: null }, { moveOutDate: { $gt: new Date() } }] }).select('userId role').lean(),
+      RoleOverride.find({ code: { $in: HOUSEHOLD_ROLES } }).lean<{ code: string; permissions: { code: string; scope: string }[] }[]>(),
+    ]);
+    const may = (role: string) => {
+      const override = overrides.find(row => row.code === role);
+      return override ? override.permissions.some(grant => grant.code === 'visitors:approve' && ['FLAT', 'SOCIETY'].includes(grant.scope)) : HOUSEHOLD_ROLES.includes(role);
+    };
+    return [...new Set(members.filter(row => may(row.role)).map(row => String(row.userId)))];
+  }
+
+  private async requireApprovers(societyId: string, flatId: string | Types.ObjectId) {
+    const approvers = await this.approverIds(societyId, flatId);
+    if (!approvers.length) throw errors.conflict('NO_APPROVER', 'Nobody in this flat may approve visitors. Contact the society office.');
+    return approvers;
+  }
+
+  /** Copies the gate photo to the shared private images, where the flat's residents can see it. Never blocks the entry. */
+  private async sharePhoto(ctx: GuardContext, id: Types.ObjectId, photoKey?: string) {
+    if (!photoKey || !this.storage) return;
+    try {
+      const { mime, body } = await this.storage.readKey(ctx.assignment.societyId, photoKey);
+      if (body.length > RESIDENT_PHOTO_BYTES) { await ResidentMedia.deleteOne({ kind: 'VISITOR', ownerId: id }); return; }
+      await ResidentMedia.updateOne({ kind: 'VISITOR', ownerId: id }, { $set: { societyId: ctx.assignment.societyId, mime, bytes: body.length, content: body, uploadedBy: ctx.userId } }, { upsert: true });
+    } catch {
+      logger.warn({ visitorId: String(id) }, 'Visitor photo could not be shared with the flat');
+    }
+  }
+
+  /** The photo taken at the gate, for guards of the society. */
+  async photo(ctx: GuardContext, id: string) {
+    const row = await Visitor.findOne({ _id: id, ...this.societyScope(ctx) }).select('photoKey').lean();
+    if (!row?.photoKey || !this.storage) throw errors.notFound('Photo');
+    const file = await this.storage.readKey(ctx.assignment.societyId, row.photoKey).catch(() => { throw errors.notFound('Photo'); });
+    return { photo: `data:${file.mime};base64,${file.body.toString('base64')}` };
+  }
+
   async verifyUpload(societyId: string, key: string | undefined, purposes: string[]) {
     if (!key) return;
     if (!await Upload.exists(q({ societyId, storageKey: key, purpose: { $in: purposes } }))) {
@@ -183,7 +228,9 @@ export class VisitorService {
 
   async create(ctx: GuardContext, input: VisitorInput) {
     const { societyId } = ctx.assignment;
-    const residents = await this.verifyFlat(societyId, input.flatId);
+    await this.verifyFlat(societyId, input.flatId);
+    const request = input.requestApproval !== false;
+    const approvers = request ? await this.requireApprovers(societyId, input.flatId) : [];
     await this.verifyUpload(societyId, input.photoKey, ['visitor-photo']);
     const mobile = input.mobileNumber ? normalizeMobile(input.countryCode ?? '+91', input.mobileNumber).e164 : undefined;
     if (!mobile && ['guest', 'family', 'friend'].includes(input.category.toLowerCase()) && (await societyRules(societyId)).visitors?.walkInMobileRequired) {
@@ -191,7 +238,6 @@ export class VisitorService {
     }
     const id = new Types.ObjectId(deterministicId('guard-visitor', societyId, ctx.userId, input.clientRequestId));
     const now = new Date();
-    const request = input.requestApproval !== false;
     const record = {
       _id: id, societyId, gateId: ctx.assignment.gateId, guardId: ctx.assignment.guardId, flatId: input.flatId,
       fullName: input.name, category: input.category, purpose: input.purpose, mobileNumber: mobile, visitorCount: input.visitorCount ?? 1,
@@ -214,21 +260,24 @@ export class VisitorService {
     }
     const row = (await Visitor.findById(id).lean<Lean<VisitorDoc>>())!;
     const result = await view(row);
-    if (request) await this.notifyResidents(row, residents);
+    await this.sharePhoto(ctx, id, input.photoKey);
+    if (request) await this.notifyResidents(row, approvers);
     await audit({ actorId: ctx.userId, societyId, action: 'guard.visitor.created', resourceType: 'visitor', resourceId: id,
       changedFields: Object.keys(input).filter(key => key !== 'mobileNumber') });
     this.emit(ctx, REALTIME_EVENTS.visitorCreated, { visitor: result });
     return { visitor: result, duplicate: false };
   }
 
-  private async notifyResidents(row: Lean<VisitorDoc>, residents?: string[]) {
-    const userIds = residents ?? await this.residentIds(String(row.societyId), row.flatId);
+  /** Asks the people who may decide. */
+  private async notifyResidents(row: Lean<VisitorDoc>, userIds: string[]) {
+    const flat = (await flatLabels([row.flatId])).get(String(row.flatId));
     const delivery = row.category === 'Delivery';
     await notify({
       userIds, societyId: String(row.societyId), app: 'resident',
       type: delivery ? NOTIFICATION_TYPES.deliveryRequest : NOTIFICATION_TYPES.visitorApprovalRequest,
-      title: delivery ? 'Delivery at the gate' : 'Visitor at the gate',
-      message: `${row.fullName ?? 'A visitor'}${row.company ? ' (' + row.company + ')' : ''} is waiting for your approval.`,
+      title: delivery ? 'Delivery Entry Request' : 'Guest Entry Request',
+      message: ['A visitor is waiting at your society gate.', `Visitor: ${row.fullName ?? 'Visitor'}${row.company ? ' (' + row.company + ')' : ''}`, `Purpose: ${row.purpose ?? 'Visit'}`,
+        `Flat: ${flat?.label ?? 'your flat'}`].join('\n'),
       resourceType: 'Visitor', resourceId: String(row._id),
     });
   }
@@ -236,17 +285,22 @@ export class VisitorService {
   async list(ctx: GuardContext, input: VisitorListQuery) {
     const query = { ...input, ...lifecycleToQuery(input.lifecycleStatus) };
     const now = new Date();
+    // Only flats of the guard's own society can match, whatever block id the client sends.
+    const blockFlats = query.blockId ? await Flat.distinct('_id', { societyId: ctx.assignment.societyId, blockId: query.blockId }) : undefined;
     const filter: QueryFilter<VisitorDoc> = {
       ...(query.scope === 'society' ? this.societyScope(ctx) : this.gateScope(ctx)),
       ...(query.status ? { status: query.status as never } : {}),
       ...(query.category ? { category: categoryFilter(query.category) } : {}),
-      ...(query.flatId ? { flatId: query.flatId } : {}),
+      ...(query.flatId ? { flatId: query.flatId } : blockFlats ? { flatId: { $in: blockFlats as Types.ObjectId[] } } : {}),
       ...(query.from || query.to ? { createdAt: { ...(query.from ? { $gte: query.from } : {}), ...(query.to ? { $lt: query.to } : {}) } } : {}),
       ...derivedFilter(query, now),
     };
     if (query.search) {
       const pattern = new RegExp(escapeRegex(query.search), 'i');
-      Object.assign(filter, { $and: [...((filter.$and as QueryFilter<VisitorDoc>[]) ?? []), { $or: [{ fullName: pattern }, { vehicleNumber: pattern }, { company: pattern }] }] });
+      // A mobile number is matched by its last digits (at least four), since lists show it masked.
+      const digits = /^[+\d\s()-]+$/.test(query.search) ? query.search.replace(/\D/g, '') : '';
+      Object.assign(filter, { $and: [...((filter.$and as QueryFilter<VisitorDoc>[]) ?? []), { $or: [{ fullName: pattern }, { vehicleNumber: pattern }, { company: pattern },
+        ...(digits.length >= 4 ? [{ mobileNumber: new RegExp(digits + '$') }] : [])] }] });
     }
     const [rows, total] = await Promise.all([
       Visitor.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip(query)).limit(query.limit).lean<Lean<VisitorDoc>[]>(),
@@ -257,7 +311,7 @@ export class VisitorService {
 
   pending(ctx: GuardContext, page: PageInput & { category?: string | string[] }) { return this.list(ctx, { ...page, approvalStatus: 'PENDING' }); }
   approved(ctx: GuardContext, page: PageInput & { category?: string | string[] }) { return this.list(ctx, { ...page, visitStatus: 'READY_FOR_CHECK_IN' }); }
-  inside(ctx: GuardContext, page: PageInput & { category?: string | string[]; search?: string }) { return this.list(ctx, { ...page, status: 'CHECKED_IN', scope: 'society' }); }
+  inside(ctx: GuardContext, page: PageInput & { category?: string | string[]; search?: string; blockId?: string; flatId?: string }) { return this.list(ctx, { ...page, status: 'CHECKED_IN', scope: 'society' }); }
   /** Completed, denied, cancelled and expired visits at the guard's gate. */
   async history(ctx: GuardContext, query: VisitorListQuery) {
     const now = new Date();
@@ -279,7 +333,11 @@ export class VisitorService {
   async get(ctx: GuardContext, id: string, category?: string[]) {
     const row = await Visitor.findOne({ _id: id, ...this.societyScope(ctx), ...(category ? { category: categoryFilter(category) } : {}) }).lean<Lean<VisitorDoc>>();
     if (!row) throw errors.notFound('Visitor');
-    return view(row);
+    const [visitor, members] = await Promise.all([view(row), SocietyMembership.find({ ...this.societyScope(ctx), flatId: row.flatId, status: 'APPROVED',
+      $or: [{ moveOutDate: null }, { moveOutDate: { $gt: new Date() } }] }).select('userId residentType').lean()]);
+    const primary = members.find(member => member.residentType === 'OWNER') ?? members[0];
+    const resident = primary && await User.findById(primary.userId).select('fullName').lean();
+    return { ...visitor, residentName: resident ? displayName(resident.fullName) : null };
   }
 
   async update(ctx: GuardContext, id: string, changes: VisitorChanges) {
@@ -305,6 +363,7 @@ export class VisitorService {
     const row = await Visitor.findOneAndUpdate({ _id: id, ...this.gateScope(ctx), status: existing.status, updatedAt: existing.updatedAt },
       { $set: set }, { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
     if (!row) throw errors.conflict('VISITOR_STATE_CHANGED', 'Visitor changed concurrently. Reload and try again.');
+    await this.sharePhoto(ctx, row._id, changes.photoKey);
     await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: 'guard.visitor.updated', resourceType: 'visitor', resourceId: id, changedFields: keys });
     return view(row);
   }
@@ -441,13 +500,14 @@ export class VisitorService {
     if (existing.approvalRequestedAt && now.getTime() - existing.approvalRequestedAt.getTime() < RESEND_COOLDOWN_MS) {
       throw new AppError(429, 'APPROVAL_COOLDOWN', 'Please wait before resending the approval request');
     }
-    const residents = await this.verifyFlat(ctx.assignment.societyId, String(existing.flatId));
+    await this.verifyFlat(ctx.assignment.societyId, String(existing.flatId));
+    const approvers = await this.requireApprovers(ctx.assignment.societyId, existing.flatId);
     const row = await Visitor.findOneAndUpdate({ _id: id, ...this.gateScope(ctx), status: existing.status, updatedAt: existing.updatedAt }, {
       $set: { status: 'PENDING', approvalRequestedAt: now, approvalExpiresAt: new Date(now.getTime() + this.env.APPROVAL_EXPIRY_MINUTES * 60_000) },
-      $unset: { decisionBy: 1, decidedAt: 1, guardDecisionNotifiedAt: 1 }, $inc: { approvalRequestCount: 1 },
+      $unset: { decisionBy: 1, decidedAt: 1, guardDecisionNotifiedAt: 1, rejectionReason: 1 }, $inc: { approvalRequestCount: 1 },
     }, { returnDocument: 'after' }).lean<Lean<VisitorDoc>>();
     if (!row) throw errors.conflict('VISITOR_STATE_CHANGED', 'Visitor changed concurrently. Reload and try again.');
-    await this.notifyResidents(row, residents);
+    await this.notifyResidents(row, approvers);
     await audit({ actorId: ctx.userId, societyId: ctx.assignment.societyId, action: resend ? 'guard.approval.resent' : 'guard.approval.requested', resourceType: 'visitor', resourceId: id });
     const result = await view(row);
     this.emit(ctx, REALTIME_EVENTS.visitorApprovalUpdated, { visitor: result });
@@ -459,7 +519,7 @@ export class VisitorService {
     if (!row) throw errors.notFound('Visitor');
     const derived = deriveStatuses(row);
     return { visitorId: id, status: row.status, ...derived, requestedAt: row.approvalRequestedAt ?? null, expiresAt: row.approvalExpiresAt ?? null,
-      decidedAt: row.decidedAt ?? null, decidedBy: row.decisionBy ? 'RESIDENT' : null, requestCount: row.approvalRequestCount ?? 0,
+      decidedAt: row.decidedAt ?? null, decidedBy: row.decisionBy ? 'RESIDENT' : null, rejectionReason: row.rejectionReason ?? null, requestCount: row.approvalRequestCount ?? 0,
       canCheckIn: derived.visitStatus === 'READY_FOR_CHECK_IN' && String(row.gateId) === ctx.assignment.gateId };
   }
 
@@ -533,7 +593,7 @@ export class VisitorService {
     const [admins, guard, residents] = await Promise.all([
       AdminGrant.find({ societyId: ctx.assignment.societyId, status: 'APPROVED', role: { $in: INCIDENT_NOTIFY_ROLES }, revokedAt: { $exists: false } }).select('userId').lean(),
       SecurityGuard.findById(ctx.assignment.guardId).select('supervisorUserId').lean(),
-      this.residentIds(ctx.assignment.societyId, row.flatId),
+      this.approverIds(ctx.assignment.societyId, row.flatId),
     ]);
     const result = await view(row);
     const supervisors = [...admins.map(item => String(item.userId)), ...(guard?.supervisorUserId ? [String(guard.supervisorUserId)] : [])].filter(user => user !== ctx.userId);

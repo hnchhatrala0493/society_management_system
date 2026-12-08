@@ -30,7 +30,8 @@ export function createServices(env: Env, overrides: { otpProvider?: OtpProvider;
   const devices = new DeviceService();
   const auth = new AuthService(env, tokens, overrides.otpProvider ?? createOtpProvider(env), limiter, assignments, devices, { code: overrides.otpCode });
   const credentials = new CredentialService(env, auth, limiter);
-  const visitors = new VisitorService(env);
+  const storage = new StorageService(env);
+  const visitors = new VisitorService(env, storage);
   const parcels = new ParcelService(visitors);
   const society = new SocietyService(env);
   const staff = new StaffService(visitors, society);
@@ -42,7 +43,7 @@ export function createServices(env: Env, overrides: { otpProvider?: OtpProvider;
   return {
     env, tokens, limiter, assignments, auth, credentials, devices, society, visitors, parcels, staff, vehicles, incidents, shifts, dashboard,
     passes, directory: new DirectoryService(), events: new EventService(), profile: new ProfileService(assignments, visitors),
-    reports: new ReportService(dashboard, staff), storage: new StorageService(env), notifications: notificationService,
+    reports: new ReportService(dashboard, staff), storage, notifications: notificationService,
     sync: new SyncService({ visitors, parcels, staff, vehicles, incidents, society, passes }),
   };
 }

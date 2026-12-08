@@ -40,3 +40,7 @@
 /* Hints under a field must not push its neighbour out of line, and date inputs must not spill over it. */
 .manage-row, .manage .action-row, dialog .action-row { align-items: start; }
 dialog .action-row > *, dialog .action-row input { min-width: 0; max-width: 100%; }
+
+.manage-face { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; }
+.manage-date { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: .84rem; }
+.manage-date input { min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: white; font: inherit; }

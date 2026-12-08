@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { objectId } from '../auth/schemas.js';
 import { administeredSocietyIds, allows, authorityFor, forbidden, isPlatformAdmin, requirePermission } from '../access/authority.js';
 import { conflict, cursorQuery, define, isDuplicate, notFound, page } from '../core/routes.js';
+import { findSocieties } from '../locations/routes.js';
 import { audit, Floor, Gate, SecurityGuard, settingDefaults, SocietySettings } from '../platform/models.js';
 import { Block, Flat, Society, SocietyMembership, validTimezone } from '../resident/models.js';
 import { authorizedFlat, memberships } from '../resident/service.js';
@@ -26,7 +27,10 @@ const settingsInput = z.strictObject({
   ...Object.fromEntries(Object.keys(settingDefaults).map(key => [key, z.boolean().optional()])) as Record<keyof typeof settingDefaults, z.ZodOptional<z.ZodBoolean>>,
   defaultLanguage: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).optional(), timezone: timezone.optional(),
 }).refine(value => Object.keys(value).length > 0, 'Provide at least one change');
-const societyList = z.strictObject({ ...cursorQuery, status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED']).optional() });
+const societyList = z.strictObject({ ...cursorQuery, status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED']).optional(),
+  /** With a city: societies there that accept join requests, instead of the caller's own. */
+  cityId: objectId.optional(), search: z.string().trim().max(60).regex(/^[^\p{Cc}<>]*$/u).optional() })
+  .refine(value => value.cityId || !value.search, 'search needs a cityId');
 const bySociety = z.strictObject({ societyId: objectId, status: z.enum(['ACTIVE', 'INACTIVE']).optional() });
 const blockInput = z.strictObject({ societyId: objectId, blockName: label(60), blockCode: code, totalFloors: z.number().int().min(0).max(200),
   createFloors: z.boolean().default(false) });
@@ -87,8 +91,9 @@ export function societyRoutes() {
         }
       } }),
 
-    define({ method: 'get', path: '/societies', tag: 'Societies', summary: 'Societies you administer, guard or live in (all societies for SUPER_ADMIN)',
+    define({ method: 'get', path: '/societies', tag: 'Societies', summary: 'Societies you administer, guard or live in (all societies for SUPER_ADMIN). With cityId: societies of that city you can ask to join',
       query: societyList, run: async ({ identity, query }) => {
+        if (query.cityId) return findSocieties({ cityId: query.cityId, q: query.search || undefined, page: 1, limit: query.limit });
         const platform = await isPlatformAdmin(identity.claims.sub);
         const filter: Record<string, unknown> = {};
         if (!platform) {

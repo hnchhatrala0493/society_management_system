@@ -8,7 +8,7 @@ import { Artwork } from './onboarding/Artwork';
 import { gradients } from './theme';
 import { Button, Field, Frame, Glyph, Header, Icon, Row, color, s } from './ui';
 import { dateKey, useVisits } from './visits';
-import { apiConfigured, useSession } from './services/api';
+import { apiConfigured, demoAvailable, useSession } from './services/api';
 import { useSocietyVersion } from './services/societies';
 import * as ImagePicker from 'expo-image-picker';
 import { createInvitation, inviteVisitor, uploadGuestPhoto, visitorTypeLabels } from './services/visitors';
@@ -41,7 +41,7 @@ export function ResidentOnly({ children }) {
   const session = useSession();
   // Switching society remounts every resident screen, so none keeps data of the previous one.
   const version = useSocietyVersion();
-  return session || (!apiConfigured && demoSignedIn) ? <Fragment key={version}>{children}</Fragment> : <Redirect href="/login" />;
+  return session || (demoAvailable && demoSignedIn) ? <Fragment key={version}>{children}</Fragment> : <Redirect href="/login" />;
 }
 
 function QuickActionCard({ label, icon, tint, bg, onPress }) {

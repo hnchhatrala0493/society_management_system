@@ -1,7 +1,8 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppLoadingScreen } from '../startup/AppLoadingScreen';
+import { usePushNotifications } from '../push';
 import { hideNativeSplash } from '../startup/nativeSplash';
 import { StartupRoutingContext } from '../startup/routing';
 import { useAppInitialization } from '../startup/useAppInitialization';
@@ -18,6 +19,8 @@ function StartupRoot() {
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
   const visibleFrame = useRef(/** @type {number | null} */ (null));
   const { state, exiting, canShowRoutes, isMinimumSplashTimeCompleted, isTargetSplashTimeCompleted, retry, setSplashAnimationCompleted } = useAppInitialization(demoSignedIn, visible);
+  const pathname = usePathname();
+  usePushNotifications(canShowRoutes && !['/', '/welcome', '/login'].includes(pathname));
 
   const onSplashLayout = useCallback(() => {
     if (visible || visibleFrame.current !== null) return;

@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { apiRequest, endSession, onShiftRequired, useSession } from '../services/api';
+import { ApiError, apiRequest, endSession, onShiftRequired, useSession } from '../services/api';
 import { countdown, OffDutyDashboard, useCountdown, type DutyStatus } from '../guard/off-duty';
+import { useAndroidBack } from '../hooks/useAndroidBack';
 import { closeRealtime, refreshRealtimeRooms, useRealtime } from '../hooks/useRealtime';
 import type { Dashboard, Selection } from '../guard/model';
 import { GuardWorkspace } from '../guard/workspace';
+import { usePushNotifications } from '../push';
 import { translator, useGuardPreferences } from '../guard/preferences';
 import { GuardBadge, GuardButton, GuardCard, GuardEmpty, GuardHeader, GuardLoading, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle } from '../guard/ui';
 
@@ -42,8 +44,11 @@ function LiveGuard() {
       setChoosing(status.onDuty && !next);
     } catch (cause) {
       if (signal.aborted) return;
-      setDashboard(undefined);
-      setSelection(undefined);
+      // Without a connection the workspace stays open, so a half-filled form survives. The server still checks every action.
+      if (!(cause instanceof ApiError && cause.status === 0)) {
+        setDashboard(undefined);
+        setSelection(undefined);
+      }
       setError(cause instanceof Error ? cause.message : 'Could not load guard assignments.');
     } finally {
       if (pending.current === controller) {
@@ -79,6 +84,11 @@ function LiveGuard() {
   const left = useCountdown(duty?.status.secondsUntilChange ?? null, duty?.receivedAt ?? 0);
   // A gate action refused because the shift ended: reload so the off-duty screen replaces the workspace.
   useEffect(() => onShiftRequired(() => void load()), [load]);
+  useAndroidBack(() => {
+    if (!choosing || !dashboard) return false;
+    setChoosing(false);
+    return true;
+  });
   const logout = () => { closeRealtime(); void endSession().catch(() => {}).finally(() => router.replace('/guard-login')); };
 
   if (duty && !duty.status.onDuty) return <OffDutyDashboard duty={duty.status} receivedAt={duty.receivedAt} busy={busy} error={error}
@@ -92,7 +102,7 @@ function LiveGuard() {
   return <GuardTheme theme={preferences.theme}><GuardHeader title={t('Select assignment')} back={dashboard ? () => setChoosing(false) : undefined} />
     <GuardScroll>
       {busy && <GuardLoading label="Checking authorized assignments" />}
-      {error && <><GuardNotice text={error} error /><GuardButton label={t('Retry')} onPress={() => void load()} /></>}
+      {!!error && <><GuardNotice text={error} error /><GuardButton label={t('Retry')} onPress={() => void load()} /></>}
       {!busy && !error && !selection?.assignments.length && <GuardEmpty icon="shield-outline" title="No eligible assignment" copy="Ask your society office to check your guard, gate and shift assignment." />}
       {!busy && selection?.assignments.map(row => <GuardCard key={row.id}>
         <GuardBadge label={t('Assigned shift')} /><GuardTitle>{row.societyName}</GuardTitle><GuardText>{row.gateName}</GuardText>
@@ -106,6 +116,7 @@ function LiveGuard() {
 
 export default function GuardScreen() {
   const session = useSession();
+  usePushNotifications(session?.sessionId);
   if (session) return <LiveGuard key={session.sessionId} />;
   return <GuardTheme theme="system"><GuardHeader title="Guard workspace" /><GuardScroll>
     <GuardEmpty icon="shield-outline" title="Sign in to continue" copy="Use the mobile number linked to your guard assignment." />

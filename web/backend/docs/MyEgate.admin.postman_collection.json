@@ -7266,6 +7266,360 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET /admin/daily-help",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/daily-help/reports",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/reports",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "reports"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/daily-help/reports/export",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/reports/export",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "reports",
+            "export"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/daily-help/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/{{helperId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "{{helperId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/daily-help/{id}/attendance",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/{{helperId}}/attendance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "{{helperId}}",
+            "attendance"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/daily-help/{id}/photo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/{{helperId}}/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "{{helperId}}",
+            "photo"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/daily-help/{id}/approve",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identityVerified\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/{{helperId}}/approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "{{helperId}}",
+            "approve"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/daily-help/{id}/reject",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Photo missing\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/{{helperId}}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "{{helperId}}",
+            "reject"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/daily-help/{id}/suspend",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Under enquiry\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/{{helperId}}/suspend",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "{{helperId}}",
+            "suspend"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/daily-help/{id}/reactivate",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/daily-help/{{helperId}}/reactivate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "daily-help",
+            "{{helperId}}",
+            "reactivate"
+          ]
+        }
+      }
     }
   ],
   "variable": [
@@ -7363,6 +7717,10 @@
     },
     {
       "key": "evBookingId",
+      "value": ""
+    },
+    {
+      "key": "helperId",
       "value": ""
     }
   ]

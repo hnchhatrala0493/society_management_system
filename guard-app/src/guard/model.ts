@@ -9,8 +9,9 @@ export type Statistics = { todaysVisitors: number; pendingApprovals: number; rea
   pendingParcelCollections: number; currentShift: AttendanceState & { shiftId: string } };
 export type Activity = { type: 'VISITOR' | 'PARCEL' | 'STAFF'; id: string; title: string; subtitle: string; status: string; at: string };
 /** A visitor as returned by the Guard API (shared visitors collection). */
-export type ApiVisitor = { id: string; flatId: string; flat: { id: string; label: string }; name: string; category: string; purpose: string;
-  mobileNumber: string | null; vehicleNumber: string | null; status: string; approvalStatus: string; visitStatus: string;
+export type ApiVisitor = { id: string; flatId: string; flat: { id: string; label: string; blockName: string | null }; name: string; category: string; purpose: string;
+  mobileNumber: string | null; vehicleNumber: string | null; vehicleType: string | null; hasPhoto: boolean; residentName?: string | null; status: string;
+  approvalRequestedAt: string | null; decidedAt: string | null; rejectionReason: string | null; cancelReason: string | null; approvalStatus: string; visitStatus: string;
   approvalExpiresAt: string | null; entryTime: string | null; exitTime: string | null; createdAt: string;
   visitorCount: number; company: string | null; durationMinutes: number | null; entryType: 'INVITATION' | 'WALK_IN';
   preCheckout: { status: 'NOT_REQUESTED' | 'REQUESTED' | 'CONFIRMED_BY_GUARD' | 'CANCELLED'; expectedDepartureAt: string | null; note: string | null } };

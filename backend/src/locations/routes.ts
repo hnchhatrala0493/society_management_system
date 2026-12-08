@@ -106,6 +106,49 @@ async function checkFilters(query: z.infer<typeof societyQuery>) {
   return { postal };
 }
 
+/** Active societies that accept registration, matching a location and/or a name. Public fields only. */
+export async function findSocieties(query: z.infer<typeof societyQuery>) {
+  const { postal } = await checkFilters(query);
+  const wanted = query.postalCode ? normalizeCode(query.postalCode) : undefined;
+  const rows = (await placedSocieties(query.q)).filter(row =>
+    (!query.countryId || row.place.countryId === query.countryId) && (!query.stateId || row.place.stateId === query.stateId) &&
+    (!query.cityId || row.place.cityId === query.cityId) &&
+    (!wanted || (row.code !== undefined && normalizeCode(row.code) === wanted)) &&
+    (!postal || String(row.postalCodeId) === String(postal._id) || (!row.postalCodeId && row.code !== undefined &&
+      normalizeCode(row.code) === postal.normalizedCode && (!postal.cityId || row.place.cityId === String(postal.cityId)))))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const pageRows = rows.slice((query.page - 1) * query.limit, query.page * query.limit);
+  const [countries, states, cities, postalAreas] = await Promise.all([
+    Country.find({ _id: { $in: pageRows.map(row => row.place.countryId).filter(Boolean) } }).select('name iso2').lean(),
+    State.find({ _id: { $in: pageRows.map(row => row.place.stateId).filter(Boolean) } }).select('name').lean(),
+    City.find({ _id: { $in: pageRows.map(row => row.place.cityId).filter(Boolean) } }).select('name').lean(),
+    PostalCode.find({ _id: { $in: pageRows.map(row => row.postalCodeId).filter(Boolean) } }).select('areaName').lean(),
+  ]);
+  const name = (list: { _id: unknown; name: string }[]) => new Map(list.map(row => [String(row._id), row.name]));
+  const countryNames = name(countries), stateNames = name(states), cityNames = name(cities);
+  const areas = new Map(postalAreas.map(row => [String(row._id), row.areaName]));
+  return {
+    items: pageRows.map(row => {
+      const street = row.address ?? [row.addressDetails?.addressLine1, row.addressDetails?.area].filter(Boolean).join(', ');
+      const phone = row.contact?.officeMobile ?? null, email = row.contact?.officeEmail ?? null;
+      return {
+        id: String(row._id), name: row.name, address: street || null, locality: row.locality ?? null,
+        city: (row.place.cityId && cityNames.get(row.place.cityId)) ?? row.city ?? row.addressDetails?.city ?? null,
+        state: (row.place.stateId && stateNames.get(row.place.stateId)) ?? row.state ?? row.addressDetails?.state ?? null,
+        country: (row.place.countryId && countryNames.get(row.place.countryId)) ?? null,
+        countryCode: (row.country ?? row.addressDetails?.country ?? 'IN').toUpperCase(),
+        postalCode: row.code ?? null, postalArea: row.postalCodeId ? areas.get(String(row.postalCodeId)) ?? null : null,
+        logo: row.logo ?? null, contact: phone || email ? { phone, email } : null,
+        location: { countryId: row.place.countryId ?? null, stateId: row.place.stateId ?? null, cityId: row.place.cityId ?? null,
+          postalCodeId: row.postalCodeId ? String(row.postalCodeId) : null },
+        linked: Boolean(row.cityId),
+      };
+    }),
+    pagination: pagination(query.page, query.limit, rows.length),
+    notListedMessage: 'Not listed? Your society may not be on MyEgate yet, or may have closed new registrations. Ask your society office to add you or to register the society.',
+  };
+}
+
 export function locationRoutes(limit: Limiter) {
   return [
     define({ method: 'get', path: '/master/countries', tag: TAG, summary: 'Active countries (search by name or ISO code)',
@@ -151,45 +194,7 @@ export function locationRoutes(limit: Limiter) {
       summary: 'Societies that accept registration, filtered by country, state, city, postal code and/or name. Public fields only',
       query: societyQuery, run: async ({ identity, query }) => {
         await limit('location-society-search', identity.claims.sub, 60, 60);
-        const { postal } = await checkFilters(query);
-        const wanted = query.postalCode ? normalizeCode(query.postalCode) : undefined;
-        const rows = (await placedSocieties(query.q)).filter(row =>
-          (!query.countryId || row.place.countryId === query.countryId) && (!query.stateId || row.place.stateId === query.stateId) &&
-          (!query.cityId || row.place.cityId === query.cityId) &&
-          (!wanted || (row.code !== undefined && normalizeCode(row.code) === wanted)) &&
-          (!postal || String(row.postalCodeId) === String(postal._id) || (!row.postalCodeId && row.code !== undefined &&
-            normalizeCode(row.code) === postal.normalizedCode && (!postal.cityId || row.place.cityId === String(postal.cityId)))))
-          .sort((a, b) => a.name.localeCompare(b.name));
-        const pageRows = rows.slice((query.page - 1) * query.limit, query.page * query.limit);
-        const [countries, states, cities, postalAreas] = await Promise.all([
-          Country.find({ _id: { $in: pageRows.map(row => row.place.countryId).filter(Boolean) } }).select('name iso2').lean(),
-          State.find({ _id: { $in: pageRows.map(row => row.place.stateId).filter(Boolean) } }).select('name').lean(),
-          City.find({ _id: { $in: pageRows.map(row => row.place.cityId).filter(Boolean) } }).select('name').lean(),
-          PostalCode.find({ _id: { $in: pageRows.map(row => row.postalCodeId).filter(Boolean) } }).select('areaName').lean(),
-        ]);
-        const name = (list: { _id: unknown; name: string }[]) => new Map(list.map(row => [String(row._id), row.name]));
-        const countryNames = name(countries), stateNames = name(states), cityNames = name(cities);
-        const areas = new Map(postalAreas.map(row => [String(row._id), row.areaName]));
-        return {
-          items: pageRows.map(row => {
-            const street = row.address ?? [row.addressDetails?.addressLine1, row.addressDetails?.area].filter(Boolean).join(', ');
-            const phone = row.contact?.officeMobile ?? null, email = row.contact?.officeEmail ?? null;
-            return {
-              id: String(row._id), name: row.name, address: street || null, locality: row.locality ?? null,
-              city: (row.place.cityId && cityNames.get(row.place.cityId)) ?? row.city ?? row.addressDetails?.city ?? null,
-              state: (row.place.stateId && stateNames.get(row.place.stateId)) ?? row.state ?? row.addressDetails?.state ?? null,
-              country: (row.place.countryId && countryNames.get(row.place.countryId)) ?? null,
-              countryCode: (row.country ?? row.addressDetails?.country ?? 'IN').toUpperCase(),
-              postalCode: row.code ?? null, postalArea: row.postalCodeId ? areas.get(String(row.postalCodeId)) ?? null : null,
-              logo: row.logo ?? null, contact: phone || email ? { phone, email } : null,
-              location: { countryId: row.place.countryId ?? null, stateId: row.place.stateId ?? null, cityId: row.place.cityId ?? null,
-                postalCodeId: row.postalCodeId ? String(row.postalCodeId) : null },
-              linked: Boolean(row.cityId),
-            };
-          }),
-          pagination: pagination(query.page, query.limit, rows.length),
-          notListedMessage: 'Not listed? Your society may not be on MyEgate yet, or may have closed new registrations. Ask your society office to add you or to register the society.',
-        };
+        return findSocieties(query);
       } }),
   ];
 }

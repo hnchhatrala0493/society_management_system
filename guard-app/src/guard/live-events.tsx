@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { newRequestId } from '../services/api';
+import { useAndroidBack } from '../hooks/useAndroidBack';
 import { Feedback, post, useAction, when } from './live-operations';
 import { GuardBadge, GuardButton, GuardCard, GuardConfirm, GuardField, GuardNotice, GuardText, GuardTitle } from './ui';
 
@@ -18,6 +19,11 @@ export function LiveEvents() {
   const [persons, setPersons] = useState('');
   const [asking, setAsking] = useState(false);
   const scanned = useRef(false);
+  useAndroidBack(() => {
+    if (!camera) return false;
+    setCamera(false);
+    return true;
+  });
   // One key per attempt: sending the same entry again after a lost answer records it once.
   const key = useRef('');
   const action = useAction();

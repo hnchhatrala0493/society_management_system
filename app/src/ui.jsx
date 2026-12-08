@@ -85,7 +85,7 @@ function TabBar({ current }) {
 }
 
 const statuses = {
-  Approved: ['#08723e', '#e7f8ef'], Pending: ['#9e5200', '#fff3e3'],
+  Approved: ['#08723e', '#e7f8ef'], 'Current Society': ['#225fc7', '#edf4ff'], Pending: ['#9e5200', '#fff3e3'],
   Active: ['#08723e', '#e7f8ef'], Inside: ['#5338E8', '#EEF0FF'], Expired: ['#475569', '#E9EDF4'],
   Completed: ['#225fc7', '#edf4ff'], Rejected: ['#b63243', '#fff0f1'], Cancelled: ['#475569', '#E9EDF4'], Inactive: ['#475569', '#E9EDF4'], Suspended: ['#b63243', '#fff0f1'],
   Blocked: ['#b63243', '#fff0f1'], Lost: ['#b63243', '#fff0f1'], Urgent: ['#b63243', '#fff0f1'], Important: ['#9e5200', '#fff3e3'], Resolved: ['#08723e', '#e7f8ef'], Closed: ['#475569', '#E9EDF4'],

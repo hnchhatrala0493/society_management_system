@@ -97,6 +97,7 @@ export function v1Routes(s: Services): AnyRoute[] {
       summary: 'Approval and visit status (polling fallback)', handler: visitors.approvalStatus }),
     route({ method: 'get', path: '/visitors/checked-out', tag: T.visitors, access: 'assignment', module: 'visitors', query: vv.checkedOutQuery, response: visitorPage, summary: 'Completed visits', handler: x.checkedOut }),
     route({ method: 'get', path: '/visitors/overstay', tag: T.visitors, access: 'assignment', module: 'visitors', query: vv.overstayQuery, summary: 'Visitors inside longer than the overstay limit', handler: x.overstay }),
+    route({ method: 'get', path: '/visitors/:id/photo', tag: T.visitors, access: 'assignment', module: 'visitors', params: P, summary: 'Visitor photo taken at the gate, as a data URI', handler: visitors.photo }),
     route({ method: 'get', path: '/visitors/:id/timeline', tag: T.visitors, access: 'assignment', module: 'visitors', params: P, summary: 'Complete visit timeline (guard and resident actions)', handler: x.timeline }),
 
     // Approvals
@@ -124,12 +125,15 @@ export function v1Routes(s: Services): AnyRoute[] {
 
     // Daily help
     route({ method: 'get', path: '/daily-help', tag: T.staff, access: 'assignment', module: 'dailyHelp', query: op.staffListQuery, response: doc.page(doc.staff), summary: 'Authorized daily help', handler: staff.list }),
-    route({ method: 'get', path: '/daily-help/search', tag: T.staff, access: 'assignment', module: 'dailyHelp', query: v.searchQuery, response: doc.page(doc.staff), summary: 'Search daily help by name', handler: x.staffSearch }),
+    route({ method: 'get', path: '/daily-help/search', tag: T.staff, access: 'assignment', module: 'dailyHelp', query: v.searchQuery, response: doc.page(doc.staff), summary: 'Search daily help by name, or by at least 4 digits of the mobile number', description: 'People approved to enter, and anyone who is inside.', handler: x.staffSearch }),
     route({ method: 'get', path: '/daily-help/attendance', tag: T.staff, access: 'assignment', module: 'dailyHelp', query: op.staffAttendanceQuery, response: doc.page(doc.staffAttendance), summary: 'Attendance for a day', handler: staff.attendance }),
     route({ method: 'get', path: '/daily-help/inside', tag: T.staff, access: 'assignment', module: 'dailyHelp', query: pageQuery, response: doc.page(doc.staff), summary: 'Daily help currently inside', handler: x.staffInside }),
+    route({ method: 'post', path: '/daily-help/scan', tag: T.staff, access: 'assignment', module: 'dailyHelp', body: op.staffScanBody,
+      summary: 'Verify a daily help entry QR', description: 'Checks signature, expiry, revocation and society on the server, then returns the same detail as GET /daily-help/{id}. Records nothing: the guard confirms with check-in or check-out.', handler: staff.scan }),
+    route({ method: 'get', path: '/daily-help/:id/photo', tag: T.staff, access: 'assignment', module: 'dailyHelp', params: P, summary: 'Daily help photo as a data URI', handler: staff.photo }),
     route({ method: 'get', path: '/daily-help/:id', tag: T.staff, access: 'assignment', module: 'dailyHelp', params: P, summary: 'Daily help detail', handler: staff.get }),
     route({ method: 'post', path: '/daily-help/:id/check-in', tag: T.staff, access: 'assignment', module: 'dailyHelp', params: P, body: op.staffMovementBody, successStatus: 201,
-      summary: 'Daily help entry', description: 'Requires an active registration with an active, occupied flat. Residents are notified unless the society disabled it.', handler: staff.checkIn }),
+      summary: 'Daily help entry', description: 'Requires an approved, active registration with an active, occupied flat, and no suspension of the person. Retrying with the same clientRequestId returns the first result. Residents are notified unless the society disabled it.', handler: staff.checkIn }),
     route({ method: 'post', path: '/daily-help/:id/check-out', tag: T.staff, access: 'assignment', module: 'dailyHelp', params: P, body: op.staffMovementBody, summary: 'Daily help exit', handler: staff.checkOut }),
 
     // Events

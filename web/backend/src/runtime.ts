@@ -1,3 +1,4 @@
+import { dailyHelpModels } from '../../../backend/src/daily-help/models';
 import mongoose from 'mongoose';
 import Redis from 'ioredis';
 import type { Logger } from 'pino';
@@ -71,7 +72,7 @@ export async function initializePortal(env: NodeJS.ProcessEnv, logger: Logger) {
     }
     logger.info('Portal connected to MongoDB and Redis');
     await assertMobileSchemaReady();
-    await Promise.all([User, Session, Device, AdminGrant, DemoRequest, BrandingAsset, PlatformSetting, SocietyRoleBaseline, SocietyRoleRevision, ...residentModels, ...dashboardModels, ...setupModels, ...societySettingModels].map(model => model.createIndexes()));
+    await Promise.all([User, Session, Device, AdminGrant, DemoRequest, BrandingAsset, PlatformSetting, SocietyRoleBaseline, SocietyRoleRevision, ...residentModels, ...dashboardModels, ...setupModels, ...societySettingModels, ...dailyHelpModels].map(model => model.createIndexes()));
     await prepareSocietyServices();
     await seedRoleRegistry();
     const app = createApp(config, redis, codeDelivery(config, 'Admin Web'), logger, createInvitationProvider(config));

@@ -16,7 +16,7 @@ export const message = (error: unknown, fallback: string) => error instanceof Er
 export const when = (iso: string | null) => iso ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)) : '—';
 const duration = (minutes: number | null) => minutes === null ? '—' : minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + (minutes % 60) + ' min' : '');
 const invitationLabels: Record<ResidentInvitation['status'], string> = { APPROVED: 'Approved', ACTIVE: 'Active', CHECKED_IN: 'Inside', COMPLETED: 'Completed', EXPIRED: 'Expired', CANCELLED: 'Cancelled' };
-const visitLabels: Record<Visit['status'], string> = { PENDING: 'Pending', APPROVED: 'Approved', CHECKED_IN: 'Inside', CHECKED_OUT: 'Completed', REJECTED: 'Rejected', CANCELLED: 'Cancelled', EXPIRED: 'Expired' };
+export const visitLabels: Record<Visit['status'], string> = { PENDING: 'Pending', APPROVED: 'Approved', CHECKED_IN: 'Inside', CHECKED_OUT: 'Completed', REJECTED: 'Rejected', CANCELLED: 'Cancelled', EXPIRED: 'Expired' };
 const preCheckoutLabels = { NOT_REQUESTED: '', REQUESTED: 'Gate told', CONFIRMED_BY_GUARD: 'Gate confirmed', CANCELLED: '' };
 
 /** Loads on focus and again every 30 seconds, keeping what is shown when a background refresh fails. */
@@ -165,8 +165,9 @@ function PendingVisit({ visit, onDone }: { visit: Visit; onDone: () => void }) {
   return <View style={[s.card, v.pending]}>
     <View style={s.between}><Text style={[s.section, s.grow]}>{visit.name} is at the gate</Text><Badge status="Pending" /></View>
     <Text style={s.body}>{[visit.category, visit.purpose, visit.vehicleNumber].filter(Boolean).join(' · ')}</Text>
+    <Pressable accessibilityRole="button" onPress={() => router.push(`/visitor-request/${visit.id}`)} style={v.filterToggle}><Icon name="id-card-outline" size={18} /><Text style={s.link}>View photo and details</Text></Pressable>
     {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
-    <View style={v.pair}><View style={s.grow}><Button label="Reject" variant="danger" disabled={busy} onPress={() => void decide(rejectVisit)} /></View>
+    <View style={v.pair}><View style={s.grow}><Button label="Reject" variant="danger" disabled={busy} onPress={() => void decide(id => rejectVisit(id))} /></View>
       <View style={s.grow}><Button label="Approve" icon="checkmark" disabled={busy} onPress={() => void decide(approveVisit)} /></View></View>
   </View>;
 }

@@ -7,6 +7,7 @@ import { myEgateEmblem } from '../branding';
 import { languageOptions, translator, useGuardPreferences } from '../guard/preferences';
 import { OtpBoxes } from '../guard/otp-input';
 import { GuardButton, GuardCard, GuardHeader, GuardHero, GuardLoading, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle, guardStyles, useGuardPalette, type IconName } from '../guard/ui';
+import { useAndroidBack } from '../hooks/useAndroidBack';
 import { mobileError, useOtpLogin, validMobile } from '../hooks/useOtpLogin';
 import { GuardBrandHero, GuardCodeActivation, GuardSignInCard } from '../guard/credential-screens';
 import { apiConfigured, checkAppStatus, clearSessionNotice, useSessionNotice, type AppStatus } from '../services/api';
@@ -37,6 +38,18 @@ export default function GuardLogin() {
     return () => { active = false; };
   }, [version]);
   const blocked = Boolean(status?.updateRequired || status?.maintenanceMode);
+  useAndroidBack(() => {
+    if (choosingLanguage) setChoosingLanguage(false);
+    else if (!preferences.onboarded) {
+      if (!step) return false;
+      setStep(step - 1);
+    } else if (mode === 'signin') return false;
+    else if (!otp.busy) {
+      if (!otp.challenge) setMode('signin');
+      otp.reset();
+    }
+    return true;
+  });
   const t = translator(preferences.language);
   const item = intro[step]!;
   // Explain as soon as 10 digits are in (or the field was left), so a disabled Send OTP is never a mystery.
@@ -75,7 +88,7 @@ export default function GuardLogin() {
         {status?.updateRequired && <GuardNotice text={`This version (${version}) is no longer supported. Update MyEgate Guard to ${status.latestVersion} to continue.`} error />}
         {status?.maintenanceMode && <GuardNotice text="MyEgate Guard is under maintenance. Please try again shortly." error />}
         {!status?.updateRequired && status?.updateAvailable && <GuardNotice text={`A newer version (${status.latestVersion}) is available.`} />}
-        {!apiConfigured && <GuardNotice text="The Guard API URL is not configured. Set EXPO_PUBLIC_API_BASE_URL (for example http://192.168.1.20:5002/api)." error />}
+        {!apiConfigured && <GuardNotice text={__DEV__ ? 'The Guard API URL is not configured. Set EXPO_PUBLIC_API_BASE_URL (for example http://192.168.1.20:5002/api).' : 'This app build is misconfigured. Contact your society office.'} error />}
         {mode === 'signin' && <GuardSignInCard blocked={blocked} onActivate={() => setMode('sms')} />}
         {mode === 'code' && <GuardCodeActivation onBack={() => setMode('signin')} />}
         {mode === 'sms' && otp.error && <GuardNotice text={otp.error} error />}

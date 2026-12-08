@@ -1,0 +1,107 @@
+# Render Blueprint for the three MyEgate APIs. Nothing deploys until it is applied in the Render dashboard.
+# `sync: false` values are secrets or addresses: Render asks for them once and they are never stored in Git.
+#
+# Values that must be THE SAME in several services:
+#   MONGODB_URI (including the database name)                 all three
+#   JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, AUTH_HASH_SECRET   Resident and Guard (not Admin: give it its own)
+# Within one service these three and OTP_HMAC_SECRET must all differ, 32 or more characters each.
+#
+# Without a `plan`, Render uses its paid starter plan. The Guard API needs an instance that never sleeps
+# (live updates, expiry and reminder jobs), and exactly one unless REDIS_URL is set.
+# After the first deploy, check that request logs show real client addresses; adjust TRUST_PROXY_HOPS if not.
+previews:
+  generation: 'off'
+
+services:
+  # ------------------------------------------------------------------ Resident API
+  - type: web
+    name: myegate-resident-api
+    runtime: docker
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: 'off'
+    buildFilter:
+      paths: ['backend/**']
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: HOST, value: 0.0.0.0 }
+      - { key: TRUST_PROXY_HOPS, value: '1' }
+      - { key: MONGODB_URI, sync: false }
+      - { key: REDIS_URL, sync: false }
+      - { key: JWT_ACCESS_SECRET, sync: false }
+      - { key: JWT_REFRESH_SECRET, sync: false }
+      - { key: AUTH_HASH_SECRET, sync: false }
+      - { key: OTP_HMAC_SECRET, sync: false }
+      - { key: OTP_PROVIDER, value: fast2sms }
+      - { key: FAST2SMS_API_KEY, sync: false }
+      - { key: FAST2SMS_ROUTE, value: q }
+
+  # ------------------------------------------------------------------ Guard API (also sends every push notification)
+  - type: web
+    name: myegate-guard-api
+    runtime: docker
+    region: singapore
+    numInstances: 1
+    dockerfilePath: ./guard-app/backend/Dockerfile
+    dockerContext: ./guard-app/backend
+    healthCheckPath: /api/health
+    autoDeployTrigger: 'off'
+    buildFilter:
+      paths: ['guard-app/backend/**']
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: HOST, value: 0.0.0.0 }
+      - { key: TRUST_PROXY_HOPS, value: '1' }
+      - { key: MONGODB_URI, sync: false }
+      - { key: REDIS_URL, sync: false }
+      - { key: JWT_ACCESS_SECRET, sync: false }
+      - { key: JWT_REFRESH_SECRET, sync: false }
+      - { key: AUTH_HASH_SECRET, sync: false }
+      - { key: OTP_HMAC_SECRET, sync: false }
+      - { key: OTP_MODE, value: live }
+      - { key: OTP_PROVIDER, value: fast2sms }
+      - { key: FAST2SMS_API_KEY, sync: false }
+      - { key: FAST2SMS_ROUTE, value: q }
+      # Only when "enhanced push security" is on in the Expo account.
+      - { key: EXPO_ACCESS_TOKEN, sync: false }
+      # Photos are off until STORAGE_PROVIDER is s3 and the settings below are filled in.
+      - { key: STORAGE_PROVIDER, value: none }
+      - { key: STORAGE_BUCKET, sync: false }
+      - { key: AWS_REGION, sync: false }
+      - { key: AWS_ACCESS_KEY_ID, sync: false }
+      - { key: AWS_SECRET_ACCESS_KEY, sync: false }
+      # Only for an S3-compatible provider other than AWS.
+      - { key: S3_ENDPOINT, sync: false }
+
+  # ------------------------------------------------------------------ Admin API
+  - type: web
+    name: myegate-admin-api
+    runtime: docker
+    region: singapore
+    dockerfilePath: ./web/backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: 'off'
+    buildFilter:
+      paths: ['web/backend/**', 'backend/**']
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: HOST, value: 0.0.0.0 }
+      - { key: TRUST_PROXY_HOPS, value: '1' }
+      - { key: MONGODB_URI, sync: false }
+      - { key: REDIS_URL, sync: false }
+      - { key: JWT_ACCESS_SECRET, sync: false }
+      - { key: JWT_REFRESH_SECRET, sync: false }
+      - { key: AUTH_HASH_SECRET, sync: false }
+      - { key: OTP_HMAC_SECRET, sync: false }
+      # The HTTPS address of Admin Web. Required.
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: PORTAL_PLATFORM_ADMIN_IDS, sync: false }
+      # Administrators sign in by SMS, which needs the approved DLT sender and message IDs.
+      - { key: OTP_PROVIDER, value: fast2sms }
+      - { key: FAST2SMS_API_KEY, sync: false }
+      - { key: FAST2SMS_ROUTE, value: dlt }
+      - { key: FAST2SMS_SENDER_ID, sync: false }
+      - { key: FAST2SMS_MESSAGE_ID, sync: false }

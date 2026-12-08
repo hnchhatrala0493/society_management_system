@@ -8939,6 +8939,772 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET resident/daily-help",
+      "request": {
+        "method": "GET",
+        "description": "Daily help of your active flat, with counts\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help?status=PENDING",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "PENDING",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/daily-help",
+      "request": {
+        "method": "POST",
+        "description": "Register a helper; they wait for the society office to approve them\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Demo Resident\",\n  \"mobileNumber\": \"text\",\n  \"helperType\": \"HOUSE_MAID\",\n  \"otherWorkType\": \"text\",\n  \"address\": \"text\",\n  \"identityType\": \"AADHAAR\",\n  \"identityNumber\": \"text\",\n  \"emergencyContact\": {\n    \"name\": \"text\",\n    \"mobileNumber\": \"text\"\n  },\n  \"workingDays\": [\n    \"MON\"\n  ],\n  \"preferredArrivalTime\": \"text\",\n  \"preferredDepartureTime\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/daily-help/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One helper. Contact and identity details only for those who may manage\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH resident/daily-help/{id}",
+      "request": {
+        "method": "PATCH",
+        "description": "Edit a helper. Changing who they are asks for approval again\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Demo Resident\",\n  \"mobileNumber\": \"text\",\n  \"helperType\": \"HOUSE_MAID\",\n  \"otherWorkType\": \"text\",\n  \"address\": \"text\",\n  \"identityType\": \"AADHAAR\",\n  \"identityNumber\": \"text\",\n  \"emergencyContact\": {\n    \"name\": \"text\",\n    \"mobileNumber\": \"text\"\n  },\n  \"workingDays\": [\n    \"MON\"\n  ],\n  \"preferredArrivalTime\": \"text\",\n  \"preferredDepartureTime\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH resident/daily-help/{id}/deactivate",
+      "request": {
+        "method": "PATCH",
+        "description": "Stop a helper from entering for your flat\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/deactivate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "deactivate"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH resident/daily-help/{id}/reactivate",
+      "request": {
+        "method": "PATCH",
+        "description": "Allow a helper again\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/reactivate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "reactivate"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/daily-help/{id}/suspension-request",
+      "request": {
+        "method": "POST",
+        "description": "Ask the society office to suspend a helper\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/suspension-request",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "suspension-request"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/daily-help/{id}/attendance",
+      "request": {
+        "method": "GET",
+        "description": "Entries and exits of a helper, the current month by default\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/attendance?page=1&limit=20&from=text&to=text",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "attendance"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "from",
+              "value": "text",
+              "disabled": true
+            },
+            {
+              "key": "to",
+              "value": "text",
+              "disabled": true
+            }
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/daily-help/{id}/photo",
+      "request": {
+        "method": "POST",
+        "description": "Add or replace the photo (JPEG, PNG or WebP, up to 512 KB, raw image body)\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "image/jpeg"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {}
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/daily-help/{id}/photo",
+      "request": {
+        "method": "GET",
+        "description": "Photo of a helper of your flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/daily-help/{id}/qr",
+      "request": {
+        "method": "GET",
+        "description": "The current entry QR code, if there is one\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/qr",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "qr"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/daily-help/{id}/qr",
+      "request": {
+        "method": "POST",
+        "description": "Create an entry QR code valid for 30 days; an earlier one stops working\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/qr",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "qr"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE resident/daily-help/{id}/qr",
+      "request": {
+        "method": "DELETE",
+        "description": "Revoke the entry QR code\n\nRequires a live account session (Bearer access token). Roles: owner or primary member of the flat (daily-help:manage).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/daily-help/:id/qr",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "daily-help",
+            ":id",
+            "qr"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET societies/{societyId}/blocks",
+      "request": {
+        "method": "GET",
+        "description": "Blocks or wings of a society that accepts join requests\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/societies/:societyId/blocks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies",
+            ":societyId",
+            "blocks"
+          ],
+          "variable": [
+            {
+              "key": "societyId",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET societies/{societyId}/blocks/{blockId}/flats",
+      "request": {
+        "method": "GET",
+        "description": "Flats of a block of this society. No occupancy or resident data is returned\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/societies/:societyId/blocks/:blockId/flats",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "societies",
+            ":societyId",
+            "blocks",
+            ":blockId",
+            "flats"
+          ],
+          "variable": [
+            {
+              "key": "societyId",
+              "value": ""
+            },
+            {
+              "key": "blockId",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/memberships/request",
+      "request": {
+        "method": "POST",
+        "description": "Ask to join another society or flat with the account already signed in. The membership stays PENDING until the society office approves it\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"societyId\": \"{{societyId}}\",\n  \"blockId\": \"{{blockId}}\",\n  \"flatId\": \"{{flatId}}\",\n  \"residentType\": \"TENANT\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/memberships/request",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "memberships",
+            "request"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/visitors/requests/{id}",
+      "request": {
+        "method": "GET",
+        "description": "A visitor asking to enter: who, why, which gate and guard. Decide with /visitors/{id}/approve or /reject\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the visitor's flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/requests/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "requests",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/visitors/requests/{id}/photo",
+      "request": {
+        "method": "GET",
+        "description": "The photo the guard took\n\nRequires a live account session (Bearer access token). Roles: Approved resident of the visitor's flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/visitors/requests/:id/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "visitors",
+            "requests",
+            ":id",
+            "photo"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST notifications/device",
+      "request": {
+        "method": "POST",
+        "description": "Receive push notifications on this phone while signed in\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"text\",\n  \"platform\": \"ios\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/notifications/device",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "notifications",
+            "device"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
     }
   ]
 }

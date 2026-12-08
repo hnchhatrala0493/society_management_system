@@ -32,7 +32,7 @@
     "db:seed": "npm run build && node dist/web/backend/src/database-plan/cli.js seed",
     "db:indexes:check": "npm run build && node dist/web/backend/src/database-plan/cli.js indexes:check",
     "db:test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand tests/database-plan.test.cjs",
-    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/demo-requests.spec.cjs tests/admin-actions.spec.cjs tests/guard-management.spec.cjs tests/credential-admin.spec.cjs tests/resident-onboarding-admin.spec.cjs tests/location-admin.spec.cjs tests/society-services-admin.spec.cjs tests/society-location.spec.cjs tests/visitor-reports.spec.cjs tests/community-admin.spec.cjs tests/billing-events-amenities.spec.cjs tests/society-settings.spec.cjs"
+    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/demo-requests.spec.cjs tests/admin-actions.spec.cjs tests/guard-management.spec.cjs tests/credential-admin.spec.cjs tests/resident-onboarding-admin.spec.cjs tests/location-admin.spec.cjs tests/society-services-admin.spec.cjs tests/society-location.spec.cjs tests/visitor-reports.spec.cjs tests/community-admin.spec.cjs tests/billing-events-amenities.spec.cjs tests/society-settings.spec.cjs tests/daily-help-admin.spec.cjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

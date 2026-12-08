@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useOtpLogin } from '../hooks/useOtpLogin';
 import { MyEgateBrand } from '../onboarding/Artwork';
-import { apiConfigured, apiRequest } from '../services/api';
+import { apiConfigured, apiRequest, demoAvailable } from '../services/api';
 import * as cred from '../services/credentials';
 import { gradients } from '../theme';
 import { Button, Field, Frame, Header, Icon, Row, color, s } from '../ui';
@@ -220,7 +220,7 @@ export function LoginScreen() {
       <Link label="Register" onPress={() => router.push('/register')} />
     </View>
     <View style={a.secureNote}><Icon name="lock-closed" size={13} tint={color.muted} /><Text style={s.small}>Your session is stored securely on this device.</Text></View>
-    {!apiConfigured && <Button label="Continue with Demo" variant="outline" onPress={() => { setDemoSignedIn(true); done(); }} />}
+    {demoAvailable && <Button label="Continue with Demo" variant="outline" onPress={() => { setDemoSignedIn(true); done(); }} />}
   </Frame>;
 }
 

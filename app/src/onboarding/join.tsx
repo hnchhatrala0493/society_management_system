@@ -15,6 +15,7 @@ import { Button, Field, Frame, Glyph, Header, Icon, Row, color, s } from '../ui'
  *   /connect-society   decides where a signed-in resident without a usable membership goes,
  *   /join-society      location → society → block → flat → review & submit (draft kept across restarts),
  *   /join-status       pending / needs information / rejected / approved, with reply and withdraw,
+ *   /society-request   the same for another society, for someone who already lives in one,
  *   /complete-profile  name (and optional email) after approval, then the dashboard.
  * Every id is validated by the server; selecting a flat here grants nothing until the society office approves.
  */
@@ -22,7 +23,7 @@ import { Button, Field, Frame, Glyph, Header, Icon, Row, color, s } from '../ui'
 const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.';
 const steps = ['Location', 'Society', 'Block', 'Flat', 'Review'] as const;
 
-function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, deps: unknown[], keep = false) {
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, deps: unknown[], keep = false) {
   const [tick, setTick] = useState(0);
   const key = JSON.stringify([...deps, tick]);
   const [state, setState] = useState<{ key?: string; data?: T; error?: string }>({});
@@ -50,10 +51,10 @@ function Steps({ current }: { current: number }) {
   </View>;
 }
 
-function Loading({ label }: { label: string }) {
+export function Loading({ label }: { label: string }) {
   return <View style={j.center}><ActivityIndicator color={color.primary} accessibilityLabel={label} /><Text style={s.small}>{label}</Text></View>;
 }
-function Problem({ text, onRetry }: { text?: string; onRetry?: () => void }) {
+export function Problem({ text, onRetry }: { text?: string; onRetry?: () => void }) {
   if (!text) return null;
   return <View accessibilityRole="alert" style={j.alert}><Icon name="alert-circle" size={18} tint="#a52a41" />
     <Text style={[s.error, s.grow]}>{text}</Text>{onRetry && <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={8}><Text style={s.link}>Retry</Text></Pressable>}</View>;
@@ -322,9 +323,23 @@ function FlatStep({ draft, update }: StepProps) {
   </View>;
 }
 
+const types = [['OWNER', 'Owner', 'key-outline', 'I own this flat'], ['TENANT', 'Tenant', 'document-text-outline', 'I rent this flat']] as const;
+export function ResidentTypes({ value: current, onChange }: { value?: 'OWNER' | 'TENANT'; onChange: (value: 'OWNER' | 'TENANT') => void }) {
+  return <>
+    <Text style={s.label}>You live here as</Text>
+    <View style={j.types}>{types.map(([value, label, icon, hint]) => {
+      const selected = current === value;
+      return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => onChange(value)}
+        style={[j.type, selected && j.typeSelected]}>
+        <Icon name={icon} size={22} tint={selected ? color.primary : color.muted} />
+        <Text style={[s.label, selected && { color: color.primary }]}>{label}</Text><Text style={s.small}>{hint}</Text>
+      </Pressable>;
+    })}</View>
+  </>;
+}
+
 function ReviewStep({ draft, update }: StepProps) {
   const reducedMotion = useReducedMotion();
-  const types = [['OWNER', 'Owner', 'key-outline', 'I own this flat'], ['TENANT', 'Tenant', 'document-text-outline', 'I rent this flat']] as const;
   if (!draft.society || !draft.block || !draft.flat) return <Empty icon="alert-circle-outline" title="Something is missing" text="Go back and choose your society, block and flat." />;
   const society = draft.society;
   return <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(220)} style={j.gap}>
@@ -335,15 +350,7 @@ function ReviewStep({ draft, update }: StepProps) {
       <Summary label="Flat" value={draft.flat.number + (draft.flat.floorNumber ? ' · Floor ' + draft.flat.floorNumber : '')} onChange={() => update({ step: 3 })} />
     </View>
     <PostalCheck draft={draft} update={update} />
-    <Text style={s.label}>You live here as</Text>
-    <View style={j.types}>{types.map(([value, label, icon, hint]) => {
-      const selected = draft.residentType === value;
-      return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => update({ residentType: value })}
-        style={[j.type, selected && j.typeSelected]}>
-        <Icon name={icon} size={22} tint={selected ? color.primary : color.muted} />
-        <Text style={[s.label, selected && { color: color.primary }]}>{label}</Text><Text style={s.small}>{hint}</Text>
-      </Pressable>;
-    })}</View>
+    <ResidentTypes value={draft.residentType} onChange={residentType => update({ residentType })} />
     <View style={j.note}><Icon name="shield-checkmark-outline" size={18} tint={color.info} />
       <Text style={[s.small, s.grow]}>Your society office checks every request against its records and confirms whether you are an owner or a tenant. You get access only after approval.</Text></View>
   </Animated.View>;
@@ -381,7 +388,7 @@ function PostalCheck({ draft, update }: StepProps) {
   </View>;
 }
 
-function Summary({ label, value, detail, onChange }: { label: string; value: string; detail?: string; onChange?: () => void }) {
+export function Summary({ label, value, detail, onChange }: { label: string; value: string; detail?: string; onChange?: () => void }) {
   return <View style={j.summary}>
     <View style={s.grow}><Text style={s.small}>{label}</Text><Text style={s.label}>{value}</Text>{detail ? <Text style={s.small}>{detail}</Text> : null}</View>
     {onChange && <Pressable accessibilityRole="button" accessibilityLabel={'Change ' + label.toLowerCase()} onPress={onChange} hitSlop={8}><Text style={s.link}>Change</Text></Pressable>}
@@ -399,12 +406,81 @@ const statusCopy: Record<string, { title: string; icon: string; tint: string; ba
 const when = (value: string) => new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const historyLabel: Record<string, string> = { PENDING: 'Request sent', NEEDS_INFORMATION: 'More information requested', APPROVED: 'Approved', REJECTED: 'Not approved', CANCELLED: 'Withdrawn' };
 
-export function JoinStatusScreen() {
-  const status = useLoad(signal => onboarding.completion(signal), [], true);
+/** One request: its status, the office's question, the timeline, reply and withdraw. `another`: the resident already has a home. */
+function RequestDetails({ request, busy, error, act, another = false }: { request: JoinRequest; busy: boolean; error: string; act: (work: () => Promise<unknown>) => Promise<void>; another?: boolean }) {
   const [reply, setReply] = useState('');
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const copy = statusCopy[request.status] ?? statusCopy.PENDING!;
+  return <>
+    <View style={[s.card, j.hero]}>
+      <Glyph name={copy.icon} tint={copy.tint} background={copy.background} size={58} />
+      <Text accessibilityRole="header" style={[s.section, { textAlign: 'center' }]}>{copy.title}</Text>
+      <Text style={[s.body, { textAlign: 'center' }]}>{another && request.status === 'APPROVED' ? 'You can now switch to this society.' : request.statusMessage}</Text>
+      {request.reference && <View style={j.reference}><Text style={s.small}>Request number</Text><Text selectable style={j.referenceText}>{request.reference}</Text></View>}
+    </View>
+
+    <View style={s.card}>
+      <Summary label="Society" value={request.society.name ?? 'Your society'} detail={[request.society.city, request.society.state].filter(Boolean).join(', ')} />
+      <Summary label="Flat" value={request.flat?.formattedNumber ?? '—'} detail={request.block?.name} />
+      <Summary label="Joining as" value={request.residentType === 'OWNER' ? 'Owner' : request.residentType === 'TENANT' ? 'Tenant' : request.residentType} />
+      <Summary label="Verified mobile" value={request.verifiedMobile} />
+    </View>
+
+    {request.status === 'NEEDS_INFORMATION' && <View style={[s.card, j.gap]}>
+      <View style={j.question}><Text style={s.small}>Society office asked</Text><Text style={s.body}>{request.requestedInformation}</Text></View>
+      <Field label="Your reply" multiline maxLength={1000} placeholder="Type your answer" value={reply} onChangeText={setReply} />
+      <Button label={busy ? 'Sending…' : 'Send reply'} icon="send-outline" disabled={busy || !reply.trim()}
+        onPress={() => void act(async () => { await onboarding.provideInformation(request.id, reply.trim()); setReply(''); })} />
+    </View>}
+    {request.status === 'PENDING' && request.informationResponse && <View style={[s.card, j.question]}>
+      <Text style={s.small}>Your reply</Text><Text style={s.body}>{request.informationResponse}</Text></View>}
+    {request.status === 'REJECTED' && <View style={[s.card, j.gap]}>
+      {request.decisionReason && <View style={j.question}><Text style={s.small}>Reason from your society office</Text><Text style={s.body}>{request.decisionReason}</Text></View>}
+      <Button label="Start a new request" icon="refresh-outline" onPress={() => router.replace(another ? '/add-society' : '/join-society')} />
+    </View>}
+    {request.status === 'CANCELLED' && <Button label="Start a new request" icon="refresh-outline" onPress={() => router.replace(another ? '/add-society' : '/join-society')} />}
+    {request.status === 'APPROVED' && !another && <Button label="Complete your profile" icon="person-outline" onPress={() => router.replace('/complete-profile')} />}
+
+    <Problem text={error} />
+    <View style={s.card}>
+      <Text style={s.label}>Timeline</Text>
+      {request.history.map((entry, index) => <View key={index} style={j.event}>
+        <View style={[j.eventDot, index === request.history.length - 1 && { backgroundColor: color.primary }]} />
+        <View style={s.grow}><Text style={s.label}>{historyLabel[entry.status] ?? entry.status}</Text><Text style={s.small}>{when(entry.at)}</Text>
+          {entry.note ? <Text style={s.small}>{entry.note}</Text> : null}</View>
+      </View>)}
+    </View>
+
+    {(request.status === 'PENDING' || request.status === 'NEEDS_INFORMATION') && (confirmWithdraw
+      ? <View style={[s.card, j.gap]}><Text style={s.body}>Withdraw this request? You can start a new one later.</Text>
+        <Button label={busy ? 'Withdrawing…' : 'Yes, withdraw'} variant="danger" disabled={busy} onPress={() => void act(() => onboarding.cancel(request.id)).then(() => setConfirmWithdraw(false))} />
+        <Button label="Keep my request" variant="outline" onPress={() => setConfirmWithdraw(false)} /></View>
+      : <Button label="Withdraw request" variant="ghost" onPress={() => setConfirmWithdraw(true)} />)}
+  </>;
+}
+
+/** A request for another society, opened from Switch Society. */
+export function SocietyRequestScreen({ id }: { id: string }) {
+  const status = useLoad(signal => onboarding.request(id, signal), [id], true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  async function act(work: () => Promise<unknown>) {
+    setBusy(true);
+    setError('');
+    try { await work(); } catch (cause) { setError(message(cause)); }
+    status.reload();
+    setBusy(false);
+  }
+  return <Frame header={<Header title="Request status" />} refreshControl={<RefreshControl refreshing={status.busy && Boolean(status.data)} onRefresh={status.reload} tintColor={color.primary} />}>
+    {status.error && <Problem text={status.error} onRetry={status.reload} />}
+    {status.data ? <RequestDetails request={status.data} busy={busy} error={error} act={act} another /> : !status.error && <Loading label="Checking your request…" />}
+  </Frame>;
+}
+
+export function JoinStatusScreen() {
+  const status = useLoad(signal => onboarding.completion(signal), [], true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const data: Completion | undefined = status.data;
   const request: JoinRequest | null | undefined = data?.request;
 
@@ -417,54 +493,10 @@ export function JoinStatusScreen() {
   }
   if (data && !request && data.onboardingStatus === 'NOT_STARTED') return <Redirect href="/join-society" />;
   if (data?.onboardingStatus === 'COMPLETED') return <Redirect href="/home" />;
-  const copy = request ? statusCopy[request.status] ?? statusCopy.PENDING! : undefined;
 
   return <Frame header={<Header title="Request status" back={false} />} refreshControl={<RefreshControl refreshing={status.busy && Boolean(data)} onRefresh={status.reload} tintColor={color.primary} />}>
-    {!data ? (status.error ? <Problem text={status.error} onRetry={status.reload} /> : <Loading label="Checking your request…" />) : request && copy && <>
-      <View style={[s.card, j.hero]}>
-        <Glyph name={copy.icon} tint={copy.tint} background={copy.background} size={58} />
-        <Text accessibilityRole="header" style={[s.section, { textAlign: 'center' }]}>{copy.title}</Text>
-        <Text style={[s.body, { textAlign: 'center' }]}>{request.statusMessage}</Text>
-        {request.reference && <View style={j.reference}><Text style={s.small}>Request number</Text><Text selectable style={j.referenceText}>{request.reference}</Text></View>}
-      </View>
-
-      <View style={s.card}>
-        <Summary label="Society" value={request.society.name ?? 'Your society'} detail={[request.society.city, request.society.state].filter(Boolean).join(', ')} />
-        <Summary label="Flat" value={request.flat?.formattedNumber ?? '—'} detail={request.block?.name} />
-        <Summary label="Joining as" value={request.residentType === 'OWNER' ? 'Owner' : request.residentType === 'TENANT' ? 'Tenant' : request.residentType} />
-        <Summary label="Verified mobile" value={request.verifiedMobile} />
-      </View>
-
-      {request.status === 'NEEDS_INFORMATION' && <View style={[s.card, j.gap]}>
-        <View style={j.question}><Text style={s.small}>Society office asked</Text><Text style={s.body}>{request.requestedInformation}</Text></View>
-        <Field label="Your reply" multiline maxLength={1000} placeholder="Type your answer" value={reply} onChangeText={setReply} />
-        <Button label={busy ? 'Sending…' : 'Send reply'} icon="send-outline" disabled={busy || !reply.trim()}
-          onPress={() => void act(async () => { await onboarding.provideInformation(request.id, reply.trim()); setReply(''); })} />
-      </View>}
-      {request.status === 'PENDING' && request.informationResponse && <View style={[s.card, j.question]}>
-        <Text style={s.small}>Your reply</Text><Text style={s.body}>{request.informationResponse}</Text></View>}
-      {request.status === 'REJECTED' && <View style={[s.card, j.gap]}>
-        {request.decisionReason && <View style={j.question}><Text style={s.small}>Reason from your society office</Text><Text style={s.body}>{request.decisionReason}</Text></View>}
-        <Button label="Start a new request" icon="refresh-outline" onPress={() => router.replace('/join-society')} />
-      </View>}
-      {request.status === 'CANCELLED' && <Button label="Start a new request" icon="refresh-outline" onPress={() => router.replace('/join-society')} />}
-      {request.status === 'APPROVED' && <Button label="Complete your profile" icon="person-outline" onPress={() => router.replace('/complete-profile')} />}
-
-      <Problem text={error} />
-      <View style={s.card}>
-        <Text style={s.label}>Timeline</Text>
-        {request.history.map((entry, index) => <View key={index} style={j.event}>
-          <View style={[j.eventDot, index === request.history.length - 1 && { backgroundColor: color.primary }]} />
-          <View style={s.grow}><Text style={s.label}>{historyLabel[entry.status] ?? entry.status}</Text><Text style={s.small}>{when(entry.at)}</Text>
-            {entry.note ? <Text style={s.small}>{entry.note}</Text> : null}</View>
-        </View>)}
-      </View>
-
-      {(request.status === 'PENDING' || request.status === 'NEEDS_INFORMATION') && (confirmWithdraw
-        ? <View style={[s.card, j.gap]}><Text style={s.body}>Withdraw this request? You can start a new one later.</Text>
-          <Button label={busy ? 'Withdrawing…' : 'Yes, withdraw'} variant="danger" disabled={busy} onPress={() => void act(() => onboarding.cancel(request.id)).then(() => setConfirmWithdraw(false))} />
-          <Button label="Keep my request" variant="outline" onPress={() => setConfirmWithdraw(false)} /></View>
-        : <Button label="Withdraw request" variant="ghost" onPress={() => setConfirmWithdraw(true)} />)}
+    {!data ? (status.error ? <Problem text={status.error} onRetry={status.reload} /> : <Loading label="Checking your request…" />) : request && <>
+      <RequestDetails request={request} busy={busy} error={error} act={act} />
       {!data.passwordConfigured && <Row icon="lock-closed-outline" title="Create a password" subtitle="Sign in later with your mobile number and password" onPress={() => router.push('/setup-credentials')} />}
       <Button label={status.busy ? 'Checking…' : 'Check status'} variant="outline" icon="refresh-outline" disabled={status.busy} onPress={status.reload} />
     </>}

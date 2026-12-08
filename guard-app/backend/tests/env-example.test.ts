@@ -12,7 +12,7 @@ describe('.env.example', () => {
   });
 
   test('is valid once the required secrets are filled in', () => {
-    const filled = { ...entries, MONGODB_URI: 'mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:27017/myegate', JWT_ACCESS_SECRET: 'a'.repeat(32), JWT_REFRESH_SECRET: 'b'.repeat(32),
+    const filled = { ...entries, MONGODB_URI: 'mongodb://127.0.0.1:27017/myegate', JWT_ACCESS_SECRET: 'a'.repeat(32), JWT_REFRESH_SECRET: 'b'.repeat(32),
       AUTH_HASH_SECRET: 'c'.repeat(32), OTP_HMAC_SECRET: 'd'.repeat(32) };
     const env = loadEnv(filled);
     expect(env.DEMO_OTP_ENABLED).toBe(false);

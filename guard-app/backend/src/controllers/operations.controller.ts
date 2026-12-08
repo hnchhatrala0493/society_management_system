@@ -44,8 +44,10 @@ export const vehicleController = (s: Services) => ({
 export const staffController = (s: Services) => ({
   list: async ({ ctx, query }: Q<typeof v.staffListQuery>) => ({ data: await s.staff.list(ctx, query) }),
   get: async ({ ctx, params }: HandlerInput<undefined, undefined, P>) => ({ data: await s.staff.get(ctx, params.id) }),
-  checkIn: async ({ ctx, params }: HandlerInput<typeof v.staffMovementBody, undefined, P>) => ({ data: await s.staff.checkIn(ctx, params.id), status: 201, message: 'Staff checked in' }),
-  checkOut: async ({ ctx, params }: HandlerInput<typeof v.staffMovementBody, undefined, P>) => ({ data: await s.staff.checkOut(ctx, params.id), message: 'Staff checked out' }),
+  checkIn: async ({ ctx, params, body }: HandlerInput<typeof v.staffMovementBody, undefined, P>) => ({ data: await s.staff.checkIn(ctx, params.id, body), status: 201, message: 'Staff checked in' }),
+  checkOut: async ({ ctx, params, body }: HandlerInput<typeof v.staffMovementBody, undefined, P>) => ({ data: await s.staff.checkOut(ctx, params.id, body), message: 'Staff checked out' }),
+  scan: async ({ ctx, body }: HandlerInput<typeof v.staffScanBody, undefined, undefined>) => ({ data: await s.staff.scan(ctx, body.token) }),
+  photo: async ({ ctx, params }: HandlerInput<undefined, undefined, P>) => ({ data: await s.staff.photo(ctx, params.id) }),
   attendance: async ({ ctx, query }: Q<typeof v.staffAttendanceQuery>) => ({ data: await s.staff.attendance(ctx, query) }),
   history: async ({ ctx, query }: Q<typeof v.staffHistoryQuery>) => ({ data: await s.staff.history(ctx, query) }),
 });
@@ -87,7 +89,7 @@ export const deviceController = (s: Services) => ({
   register: async ({ identity, body }: B<typeof v.registerDeviceBody>) => {
     const { assignment } = await s.assignments.resolve(identity.userId, identity.sessionId, identity.activeShiftId);
     const row = await DeviceToken.findOneAndUpdate({ token: body.token }, {
-      $set: { userId: identity.userId, app: 'guard', platform: body.platform, deviceId: body.deviceId, lastSeenAt: new Date(), ...(assignment ? { societyId: assignment.societyId } : {}) },
+      $set: { userId: identity.userId, sessionId: identity.sessionId, app: 'guard', platform: body.platform, deviceId: body.deviceId, lastSeenAt: new Date(), ...(assignment ? { societyId: assignment.societyId } : {}) },
       $unset: { revokedAt: 1 },
     }, { upsert: true, returnDocument: 'after' }).lean();
     return { data: { id: String(row!._id), platform: row!.platform, deviceId: row!.deviceId }, status: 201, message: 'Device registered for notifications' };

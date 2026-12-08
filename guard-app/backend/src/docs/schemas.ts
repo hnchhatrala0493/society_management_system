@@ -48,7 +48,8 @@ export const visitor = z.object({
   company: nullableString, deliveryCategory: nullableString, serviceType: nullableString, photoKey: nullableString, notes: nullableString,
   source: z.enum(['GATE', 'PASS', 'SYNC']), status: z.enum(VISITOR_STATUS), approvalStatus: z.enum(APPROVAL_STATUS), visitStatus: z.enum(VISIT_STATUS),
   approvalRequestedAt: date.nullable(), approvalExpiresAt: date.nullable(), approvalRequestCount: z.number(), decidedAt: date.nullable(),
-  entryTime: date.nullable(), exitTime: date.nullable(), cancelReason: nullableString, createdAt: date, updatedAt: date,
+  entryTime: date.nullable(), exitTime: date.nullable(), cancelReason: nullableString, rejectionReason: nullableString, hasPhoto: z.boolean(),
+  residentName: nullableString.optional().describe('Detail only: first name and initial'), createdAt: date, updatedAt: date,
   durationMinutes: z.number().nullable(), entryType: z.enum(['INVITATION', 'WALK_IN']), invitationId: id.nullable(),
   preCheckout: z.object({ status: z.enum(PRE_CHECKOUT_STATUS), expectedDepartureAt: date.nullable(), note: nullableString, requestedAt: date.nullable(), confirmedAt: date.nullable() }),
 });
@@ -63,7 +64,8 @@ export const vehicleVisit = z.object({ id, vehicleNumber: z.string(), vehicleTyp
   authorization: z.enum(['RESIDENT_VEHICLE', 'APPROVED_VISITOR', 'OVERRIDE']), approvalStatus: z.enum(['APPROVED', 'OVERRIDDEN']), entryMethod: z.enum(['MANUAL', 'QR', 'RFID']), status: z.enum(['INSIDE', 'EXITED']), gateId: id,
   entryTime: date, exitTime: date.nullable() });
 export const staff = z.object({ id, name: z.string(), category: z.string(), status: z.string(), photo: nullableString, mobileNumber: nullableString,
-  flats: z.array(flat), inside: z.boolean(), checkedInAt: date.nullable(), attendanceId: id.nullable() });
+  flats: z.array(flat), inside: z.boolean(), checkedInAt: date.nullable(), attendanceId: id.nullable(),
+  approvalStatus: z.string(), hasPhoto: z.boolean(), canEnter: z.boolean(), problem: nullableString });
 export const staffAttendance = z.object({ id, staffId: id, name: z.string(), category: nullableString, gateId: id.nullable(), inAt: date, outAt: date.nullable(), durationMinutes: z.number().nullable() });
 export const attendanceState = z.object({ state: z.enum(['NOT_STARTED', 'ON_DUTY', 'ON_BREAK', 'COMPLETED']), attendanceId: id.nullable(), startedAt: date.nullable(),
   endedAt: date.nullable(), breakMinutes: z.number(), workedMinutes: z.number(), onBreakSince: date.nullable() });

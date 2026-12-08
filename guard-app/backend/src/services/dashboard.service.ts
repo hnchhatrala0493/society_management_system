@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { VehicleVisit } from '../models/guard';
 import { DomesticStaff, Parcel, StaffAttendance, Visitor, VisitorInvitation, type VisitorDoc } from '../models/shared';
+import { admittedStaff } from './staff.service';
 import { pageResult, skip, type PageInput } from '../utils/pagination';
 import { dayRange } from '../utils/time';
 import { attendanceView, type ShiftService } from './shift.service';
@@ -32,7 +33,7 @@ export class DashboardService {
     const status = Object.fromEntries(byStatus.map(row => [row._id, row.count]));
     const total = byStatus.reduce((sum, row) => sum + row.count, 0);
     const [totalStaff, cabEntries, expectedVisitors] = await Promise.all([
-      DomesticStaff.countDocuments({ societyId, status: 'ACTIVE' }),
+      DomesticStaff.countDocuments({ societyId, ...admittedStaff } as never),
       Visitor.countDocuments({ ...gate, category: categoryFilter('Cab'), createdAt: today }),
       VisitorInvitation.countDocuments({ societyId, $or: [{ status: 'PENDING' }, { status: 'ACCEPTED', maxUses: { $gt: 1 } }], validFrom: { $lt: end }, expiresAt: { $gt: now } } as never),
     ]);

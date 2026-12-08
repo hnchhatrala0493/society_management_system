@@ -18,7 +18,7 @@ const entryInput = z.strictObject({
 }).refine(row => !['Cab', 'Vehicle'].includes(row.category) || Boolean(row.vehicleNumber), { path: ['vehicleNumber'], message: 'Vehicle number required' });
 const historyInput = z.strictObject({ ...cursorQuery, societyId: objectId.optional(), status: z.enum([...visitorStatuses, 'EXPIRED']).optional(),
   from: z.iso.datetime({ offset: true }).optional(), to: z.iso.datetime({ offset: true }).optional() });
-const decisionInput = z.strictObject({ reason: z.string().trim().max(200).optional() }).optional();
+const decisionInput = z.strictObject({ reason: z.string().trim().max(200).regex(/^[^\p{Cc}<>]*$/u).optional() }).optional();
 type Filter = Record<string, unknown>;
 const live = (now: Date) => ({ approvalExpiresAt: { $gt: now } });
 
@@ -103,7 +103,7 @@ export function visitRoutes(config: Config, limit: Limiter) {
 
     ...(['approve', 'reject'] as const).map(action => define({ method: 'post', path: '/visitors/:id/' + action, tag: 'Visitors',
       summary: action === 'approve' ? 'Approve a visitor waiting at the gate' : 'Deny a visitor waiting at the gate',
-      roles: 'Approved member of the visitor\'s flat', body: decisionInput, run: async ({ identity, params }) => {
+      roles: 'Approved member of the visitor\'s flat', body: decisionInput, run: async ({ identity, params, body }) => {
         const existing = await loadVisit(params.id!);
         const authority = await authorityFor(identity.claims.sub, String(existing.societyId));
         if (!allows(authority, 'visitors:read', String(existing.flatId))) throw notFound('Visitor');
@@ -113,13 +113,15 @@ export function visitRoutes(config: Config, limit: Limiter) {
         }
         const now = new Date();
         const status = action === 'approve' ? 'APPROVED' : 'REJECTED';
+        const reason = action === 'reject' && body?.reason ? body.reason : undefined;
         const row = await Visitor.findOneAndUpdate({ _id: existing._id, societyId: existing.societyId, flatId: existing.flatId, status: 'PENDING', ...live(now) },
-          { $set: { status, decisionBy: identity.claims.sub, decidedAt: now } }, { returnDocument: 'after' }).lean();
+          { $set: { status, decisionBy: identity.claims.sub, decidedAt: now, ...(reason && { rejectionReason: reason }) } }, { returnDocument: 'after' }).lean();
         if (!row) throw visitStateConflict();
         const visitor = await view(row);
         const societyId = String(row.societyId);
         emit([rooms.flat(societyId, String(row.flatId)), ...(row.gateId ? [rooms.gate(societyId, String(row.gateId))] : [])], 'visitor:' + (action === 'approve' ? 'approved' : 'rejected'), { visitor });
-        await audit({ societyId, actorId: identity.claims.sub, action: 'visitor.' + status.toLowerCase(), resourceType: 'Visitor', resourceId: visitor.id });
+        await audit({ societyId, actorId: identity.claims.sub, action: 'visitor.' + status.toLowerCase(), resourceType: 'Visitor', resourceId: visitor.id,
+          changedFields: ['status', ...(reason ? ['rejectionReason'] : [])] });
         return visitor;
       } })),
 

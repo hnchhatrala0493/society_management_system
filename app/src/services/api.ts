@@ -7,6 +7,8 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message); }
 }
 export const apiConfigured = Boolean(process.env.EXPO_PUBLIC_API_URL);
+/** The sample-data demo exists only in development builds; a release build without an API address offers nothing. */
+export const demoAvailable = __DEV__ && !apiConfigured;
 const base = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
 /** Release builds talk to the API over HTTPS only; plain HTTP (a LAN address) is allowed in development builds. */
 const insecure = Boolean(base) && !__DEV__ && !base!.startsWith('https://');

@@ -35,6 +35,10 @@ export const visitorController = (s: Services, categories?: string[], label = 'V
     res.set('Cache-Control', 'private, no-store');
     return { data: await s.passes.photo(ctx, params.id) };
   },
+  photo: async ({ ctx, params, res }: HandlerInput<undefined, undefined, P>) => {
+    res.set('Cache-Control', 'private, no-store');
+    return { data: await s.visitors.photo(ctx, params.id) };
+  },
   expected: async ({ ctx, query }: HandlerInput<undefined, typeof expectedVisitorsQuery, undefined>) => ({ data: await s.passes.expected(ctx, query, true) }),
   confirmPreCheckout: async ({ ctx, params }: HandlerInput<undefined, undefined, P>) => ({ data: await s.visitors.confirmPreCheckout(ctx, params.id),
     message: 'Departure noted. Record the exit when the visitor leaves.' }),

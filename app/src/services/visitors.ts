@@ -70,4 +70,9 @@ export const cancelPreCheckout = (id: string) => post<Visit>(base + '/visits/' +
 /** Walk-ins waiting at the gate for this flat. */
 export const getPendingVisits = (signal?: AbortSignal) => listVisits({ status: 'PENDING' }, signal);
 export const approveVisit = (id: string) => post<unknown>('/visitors/' + id + '/approve', {});
-export const rejectVisit = (id: string) => post<unknown>('/visitors/' + id + '/reject', {});
+export const rejectVisit = (id: string, reason?: string) => post<unknown>('/visitors/' + id + '/reject', reason ? { reason } : {});
+/** A gate request of any flat the resident belongs to, with what is needed to decide. */
+export type VisitorRequest = Pick<Visit, 'id' | 'status' | 'name' | 'mobileNumber' | 'visitorType' | 'purpose' | 'visitorCount' | 'vehicleNumber' | 'company' | 'checkedInAt' | 'checkedOutAt'> & {
+  flat: string | null; vehicleType: string | null; rejectionReason: string | null; approvalExpiresAt: string | null; society: string | null; gate: string | null; guardName: string | null;
+  requestedAt: string; hasPhoto: boolean; canDecide: boolean };
+export const getVisitorRequest = (id: string, signal?: AbortSignal) => apiRequest<VisitorRequest>(base + '/requests/' + id, { signal });

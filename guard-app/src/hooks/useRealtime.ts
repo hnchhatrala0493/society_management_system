@@ -3,7 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import { currentAccessToken, realtimeOrigin, refreshAccessToken } from '../services/api';
 
 /** Events published by the Guard API (backend/src/constants REALTIME_EVENTS). */
-export const realtimeEvents = ['visitor:created', 'visitor:approval-updated', 'visitor:checked-in', 'visitor:checked-out', 'delivery:updated',
+export const realtimeEvents = ['visitor:created', 'visitor:approval-updated', 'visitor:expired', 'visitor:checked-in', 'visitor:checked-out', 'delivery:updated',
   'parcel:collected', 'shift:updated', 'notification:new', 'dashboard:updated'] as const;
 export type RealtimeEvent = (typeof realtimeEvents)[number];
 

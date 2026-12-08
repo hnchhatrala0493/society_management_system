@@ -130,7 +130,7 @@ This profile uses an isolated loopback database. Start it with `npm run dev:db` 
 ```dotenv
 NODE_ENV=development
 HOST=127.0.0.1
-MONGODB_URI=mongodb+srv://himanshupatel0493:WIotO8op5sfe5QIL@himanshucluster.rdxdf.mongodb.net:27017/myegate_staging
+MONGODB_URI=mongodb://127.0.0.1:27017/myegate_staging
 REDIS_URL=redis://127.0.0.1:6380
 OTP_PROVIDER=mock
 CORS_ORIGINS=http://localhost:5173

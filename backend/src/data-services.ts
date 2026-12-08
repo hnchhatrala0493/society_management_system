@@ -9,7 +9,9 @@ import { platformModels } from './platform/models.js';
 import { residentModels } from './resident/models.js';
 import { FamilyMember } from './family/models.js';
 import { ResidentMedia } from './media.js';
+import { DeviceToken } from './push-devices.js';
 import { societySettingModels } from './society-settings/models.js';
+import { dailyHelpModels } from './daily-help/models.js';
 import { vehicleModels } from './vehicles/models.js';
 import { amenityModels } from './amenities/models.js';
 import { billingModels } from './billing/models.js';
@@ -72,7 +74,7 @@ export function createDataServices(config: Config, logger: Logger) {
       }
       try {
         await assertMobileSchemaReady();
-        await Promise.all([User, Session, Device, ...residentModels, ...platformModels, ...vehicleModels, ...billingModels, ...eventModels, ...amenityModels, ...societySettingModels, FamilyMember, ResidentMedia].map(model => model.createIndexes()));
+        await Promise.all([User, Session, Device, ...residentModels, ...platformModels, ...vehicleModels, ...dailyHelpModels, ...billingModels, ...eventModels, ...amenityModels, ...societySettingModels, FamilyMember, ResidentMedia, DeviceToken].map(model => model.createIndexes()));
         await prepareSocietyServices();
       } catch (error) {
         const migrationRequired = error instanceof Error && error.message === 'User data requires the mobile authentication migration';

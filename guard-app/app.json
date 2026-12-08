@@ -28,6 +28,7 @@
         "cameraPermission": "Allow MyEgate Guard to scan a visitor pass when you open the camera.",
         "recordAudioAndroid": false
       }],
+      ["expo-notifications", { "color": "#0B315E", "defaultChannel": "gate-alerts" }],
       ["expo-splash-screen", {
         "backgroundColor": "#0B315E",
         "image": "./assets/splash/native-splash-logo.png",

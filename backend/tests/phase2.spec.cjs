@@ -78,7 +78,7 @@ describe('Phase 2: onboarding, society structure, approvals and roles', { skip: 
     const blocks = (await h.as(resident).get('/api/v1/onboarding/societies/' + green.id + '/blocks').expect(200)).body.data.items;
     assert.deepEqual(blocks.map(row => row.code), ['A']);
     const flats = (await h.as(resident).get('/api/v1/onboarding/blocks/' + wingA.id + '/flats').expect(200)).body.data.items;
-    assert.deepEqual(flats.map(row => Object.keys(row).sort()), [['floorNumber', 'id', 'number'], ['floorNumber', 'id', 'number']]);
+    assert.deepEqual(flats.map(row => Object.keys(row).sort()), [['floorNumber', 'formattedNumber', 'id', 'number'], ['floorNumber', 'formattedNumber', 'id', 'number']]);
     // An unapproved user sees no private society data.
     await h.as(resident).get('/api/v1/blocks?societyId=' + green.id).expect(403);
     await h.as(resident).get('/api/v1/flats/' + flat101.id + '/members').expect(404);

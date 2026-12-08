@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Image, Linking, View } from 'react-native';
 import { ApiError, apiRequest } from '../services/api';
+import { useAndroidBack } from '../hooks/useAndroidBack';
 import { minutes, post, State, useAction, useResource, when } from './live-operations';
 import type { ApiVisitor, Page } from './model';
 import { GuardBadge, GuardButton, GuardCard, GuardConfirm, GuardEmpty, GuardField, GuardLoading, GuardNotice, GuardText, GuardTitle, guardStyles } from './ui';
@@ -42,6 +43,13 @@ export function LiveScanner({ enabled }: { enabled: boolean }) {
   const scanned = useRef(false);
 
   const reset = () => { setPass(undefined); setLeaving(undefined); setDone(undefined); setCode(''); setPhoto(''); setNote(''); setAsking(false); };
+  useAndroidBack(() => {
+    if (action.busy) return true;
+    if (camera) setCamera(false);
+    else if (pass || leaving || done) reset();
+    else return false;
+    return true;
+  });
   const scan = (raw: string) => action.run(async () => {
     const value = raw.trim();
     reset();

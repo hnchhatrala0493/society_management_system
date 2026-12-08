@@ -8,7 +8,7 @@ import { HttpError, unauthorized } from '../http.js';
 import { audit, Avatar, SocietySettings } from '../platform/models.js';
 import { Block, Flat, roles, Society, SocietyMembership } from '../resident/models.js';
 import { profile, updateProfile } from '../resident/service.js';
-import { describeMemberships } from './views.js';
+import { describeMemberships, formatFlat } from './views.js';
 
 const name = z.string().trim().min(1).max(100).regex(/^[^\p{Cc}<>]+$/u);
 const completion = z.strictObject({ fullName: name, email: z.email().max(254).optional() });
@@ -28,6 +28,21 @@ async function discoverable(societyId: string) {
   ]);
   if (!society || settings?.residentRegistrationEnabled === false) throw notFound('Society');
   return society;
+}
+
+async function joinableBlocks(societyId: string) {
+  await discoverable(societyId);
+  const rows = await Block.find({ societyId, status: 'ACTIVE' }).select('blockName blockCode totalFloors').sort({ blockCode: 1 }).lean();
+  return { items: rows.map(row => ({ id: String(row._id), name: row.blockName, code: row.blockCode, totalFloors: row.totalFloors })) };
+}
+/** With a societyId, the block must be one of that society's. */
+async function joinableFlats(blockId: string, societyId?: string) {
+  const block = await Block.findOne({ _id: blockId, status: 'ACTIVE', ...(societyId && { societyId }) }).select('societyId blockCode').lean();
+  if (!block) throw notFound('Block');
+  await discoverable(String(block.societyId));
+  const rows = await Flat.find({ societyId: block.societyId, blockId: block._id, status: 'ACTIVE' })
+    .select('flatNumber floorNumber').sort({ floorNumber: 1, flatNumber: 1 }).limit(1000).lean();
+  return { items: rows.map(row => ({ id: String(row._id), number: row.flatNumber, formattedNumber: formatFlat(block.blockCode, row.flatNumber), floorNumber: row.floorNumber })) };
 }
 
 export function sniffImage(buffer: Buffer) {
@@ -97,22 +112,14 @@ export function onboardingRoutes(limit: Limiter) {
       } }),
 
     define({ method: 'get', path: '/onboarding/societies/:id/blocks', tag: 'Onboarding', summary: 'Blocks or wings of a society that accepts join requests',
-      run: async ({ params }) => {
-        const societyId = objectId.parse(params.id);
-        await discoverable(societyId);
-        const rows = await Block.find({ societyId, status: 'ACTIVE' }).select('blockName blockCode totalFloors').sort({ blockCode: 1 }).lean();
-        return { items: rows.map(row => ({ id: String(row._id), name: row.blockName, code: row.blockCode, totalFloors: row.totalFloors })) };
-      } }),
+      run: ({ params }) => joinableBlocks(objectId.parse(params.id)) }),
+    define({ method: 'get', path: '/societies/:societyId/blocks', tag: 'Onboarding', summary: 'Blocks or wings of a society that accepts join requests',
+      run: ({ params }) => joinableBlocks(objectId.parse(params.societyId)) }),
+    define({ method: 'get', path: '/societies/:societyId/blocks/:blockId/flats', tag: 'Onboarding', summary: 'Flats of a block of this society. No occupancy or resident data is returned',
+      run: ({ params }) => joinableFlats(objectId.parse(params.blockId), objectId.parse(params.societyId)) }),
 
     define({ method: 'get', path: '/onboarding/blocks/:id/flats', tag: 'Onboarding', summary: 'Flat numbers of a block. No occupancy or resident data is returned',
-      run: async ({ params }) => {
-        const block = await Block.findOne({ _id: objectId.parse(params.id), status: 'ACTIVE' }).select('societyId blockCode').lean();
-        if (!block) throw notFound('Block');
-        await discoverable(String(block.societyId));
-        const rows = await Flat.find({ societyId: block.societyId, blockId: block._id, status: 'ACTIVE' })
-          .select('flatNumber floorNumber').sort({ floorNumber: 1, flatNumber: 1 }).limit(1000).lean();
-        return { items: rows.map(row => ({ id: String(row._id), number: row.flatNumber, floorNumber: row.floorNumber })) };
-      } }),
+      run: ({ params }) => joinableFlats(objectId.parse(params.id)) }),
 
     define({ method: 'post', path: '/residents/join-request', tag: 'Onboarding', summary: 'Request to join a society flat as OWNER or TENANT',
       body: joinInput, status: 201, message: 'Join request submitted',

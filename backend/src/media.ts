@@ -2,11 +2,11 @@ import { model, Schema } from 'mongoose';
 import { HttpError } from './http.js';
 
 /*
- * Small private images (vehicle, family member, parking violation, event, amenity). One image per record; uploading again replaces it.
+ * Small private images (vehicle, family member, parking violation, event, amenity, daily help, visitor at the gate). One image per record; uploading again replaces it.
  * Shared by the Resident and Admin APIs, so this module imports no platform or Admin Web model.
  */
 const oid = Schema.Types.ObjectId;
-export const mediaKinds = ['VEHICLE', 'FAMILY', 'VIOLATION', 'EVENT', 'AMENITY'] as const;
+export const mediaKinds = ['VEHICLE', 'FAMILY', 'VIOLATION', 'EVENT', 'AMENITY', 'DAILY_HELP', 'VISITOR'] as const;
 export type MediaKind = typeof mediaKinds[number];
 export const ResidentMedia = model('ResidentMedia', new Schema({
   societyId: { type: oid, ref: 'Society', required: true }, kind: { type: String, enum: mediaKinds, required: true }, ownerId: { type: oid, required: true },

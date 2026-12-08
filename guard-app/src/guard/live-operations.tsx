@@ -63,13 +63,13 @@ export function useAction() {
 export function State({ busy, error, onRetry, children }: { busy: boolean; error: string; onRetry: () => void; children?: ReactNode }) {
   return <>
     {busy && <GuardLoading label="Contacting gate services" />}
-    {error && <><GuardNotice text={error} error /><GuardButton label="Retry" secondary onPress={onRetry} /></>}
+    {!!error && <><GuardNotice text={error} error /><GuardButton label="Retry" secondary onPress={onRetry} /></>}
     {children}
   </>;
 }
 
 export function Feedback({ action }: { action: ReturnType<typeof useAction> }) {
-  return <>{action.error && <GuardNotice text={action.error} error />}{action.message && <GuardNotice text={action.message} />}</>;
+  return <>{!!action.error && <GuardNotice text={action.error} error />}{!!action.message && <GuardNotice text={action.message} />}</>;
 }
 
 export const post = <T,>(path: string, body?: object) => apiRequest<T>(path, { method: 'POST', body: JSON.stringify(body ?? {}) });
@@ -229,33 +229,6 @@ export function LiveNotifications() {
       <GuardText muted>{when(row.createdAt)}</GuardText>
       {!row.isRead && <GuardButton label="Mark as read" secondary disabled={action.busy} onPress={() => void mark('/guard/notifications/' + row.id + '/read')} />}</GuardCard>)}
   </State>;
-}
-
-/* ------------------------------------------------------------------- Staff */
-
-type Staff = { id: string; name: string; category: string; status: string; flats: FlatRef[]; inside: boolean; checkedInAt: string | null };
-
-export function LiveStaff() {
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const list = useResource<Page<Staff>>('/guard/staff?limit=50' + (query ? '&search=' + encodeURIComponent(query) : ''), ['dashboard:updated']);
-  const action = useAction();
-  const move = (row: Staff) => action.run(async () => {
-    await post('/guard/staff/' + row.id + (row.inside ? '/check-out' : '/check-in'), {});
-    await list.reload();
-    return row.name + (row.inside ? ' checked out.' : ' checked in.');
-  });
-  return <>
-    <GuardField label="Search staff" value={search} onChangeText={setSearch} onSubmitEditing={() => setQuery(search.trim())} returnKeyType="search" />
-    <Feedback action={action} />
-    <State busy={list.busy} error={list.error} onRetry={list.reload}>
-      {list.data && !list.data.items.length && <GuardEmpty icon="id-card-outline" title="No staff found" copy="Only staff registered by residents or the society office are listed." />}
-      {list.data?.items.map(row => <GuardCard key={row.id}><GuardTitle>{row.name}</GuardTitle>
-        <View style={guardStyles.wrap}><GuardBadge label={row.category} /><GuardBadge label={row.inside ? 'inside' : 'outside'} tone={row.inside ? 'success' : 'neutral'} /></View>
-        <GuardText muted>{row.flats.map(flat => flat.label).join(', ') || 'No active flat'}{row.inside ? ' · since ' + when(row.checkedInAt) : ''}</GuardText>
-        <GuardButton label={row.inside ? 'Check out' : 'Check in'} disabled={action.busy || row.status !== 'ACTIVE'} onPress={() => void move(row)} /></GuardCard>)}
-    </State>
-  </>;
 }
 
 /* ----------------------------------------------------------------- Parcels */

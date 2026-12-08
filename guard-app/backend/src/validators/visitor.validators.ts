@@ -71,5 +71,5 @@ const { requestApproval: _derived, ...manual } = base;
 export const manualCheckInBody = z.strictObject({ ...manual, mobileNumber, category: categoryInput, gateId: objectId.optional(), verificationNote,
   deliveryCategory: looseEnum(DELIVERY_CATEGORIES).optional(), serviceType: looseEnum(SERVICE_TYPES).optional() }).transform(withKey);
 export const checkOutBody = z.strictObject({ gateId: objectId.optional(), verificationNote }).default({});
-export const insideQuery = z.strictObject({ ...page, category: categoryCsv.optional(), search: text(60).optional() });
+export const insideQuery = z.strictObject({ ...page, category: categoryCsv.optional(), search: text(60).optional(), blockId: objectId.optional(), flatId: objectId.optional() });
 export const escalateBody = z.strictObject({ reason: text(200).optional() }).default({});

@@ -14,7 +14,7 @@ import { z as zod } from 'zod';
 import type { IncidentService } from './incident.service';
 import { notificationView } from './notification.service';
 import type { ParcelService } from './parcel.service';
-import type { StaffService } from './staff.service';
+import { admittedStaff, type StaffService } from './staff.service';
 import type { VehicleService } from './vehicle.service';
 import { flatLabels, views, type GuardContext, type VisitorService } from './visitor.service';
 
@@ -47,7 +47,7 @@ export class SyncService {
       society.society(ctx), society.gates(ctx), society.settings(ctx), society.deliveryCompanies(ctx),
       Block.find({ societyId, status: 'ACTIVE' }).select('blockName blockCode totalFloors').sort({ blockCode: 1 }).lean(),
       Flat.find({ societyId, status: 'ACTIVE' }).select('_id').sort({ blockId: 1, floorNumber: 1, flatNumber: 1 }).limit(5000).lean(),
-      ctx.assignment.enabledModules.includes('dailyHelp') ? DomesticStaff.find({ societyId, status: 'ACTIVE' }).select('name category flatIds').limit(2000).lean() : [],
+      ctx.assignment.enabledModules.includes('dailyHelp') ? DomesticStaff.find({ societyId, ...admittedStaff } as never).select('name category flatIds').limit(2000).lean() : [],
       ctx.assignment.settings.qrVisitorPassEnabled && ctx.assignment.enabledModules.includes('visitors')
         ? passes.expected(ctx, { page: 1, limit: 100 }).then(page => page.items) : [],
     ]);
@@ -93,7 +93,7 @@ export class SyncService {
       }
       case 'staff.check-in': case 'staff.check-out': {
         const { staffId } = idPayload('staffId').parse(payload) as { staffId: string };
-        return { resourceId: staffId, data: record.operation === 'staff.check-in' ? await staff.checkIn(ctx, staffId) : await staff.checkOut(ctx, staffId) };
+        return { resourceId: staffId, data: record.operation === 'staff.check-in' ? await staff.checkIn(ctx, staffId, { clientRequestId: record.clientRecordId }) : await staff.checkOut(ctx, staffId, { clientRequestId: record.clientRecordId }) };
       }
       case 'vehicle.check-in': {
         const result = await vehicles.checkIn(ctx, vehicleCheckInBody.parse({ ...payload, clientRequestId: record.clientRecordId }));

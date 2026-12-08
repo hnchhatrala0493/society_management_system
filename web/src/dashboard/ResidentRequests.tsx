@@ -62,7 +62,7 @@ export function ResidentRequests({ society }: { society: Society }) {
   return <section className="panel setup-section" aria-labelledby="resident-requests-title">
     <header className="setup-title">
       <div><h2 id="resident-requests-title">Resident Requests{waiting ? ' (' + waiting + ' waiting)' : ''}</h2>
-        <p className="muted">New residents who registered in the MyEgate app and are waiting for your society office.</p></div>
+        <p className="muted">People who asked to join your society in the MyEgate app: new residents, and residents of other societies.</p></div>
       <label className="request-search"><Search size={16} aria-hidden="true" />
         <span className="sr-only">Search requests</span>
         <input type="search" value={search} maxLength={60} placeholder="Name, mobile, flat or request no."
@@ -79,7 +79,7 @@ export function ResidentRequests({ society }: { society: Society }) {
         <tbody>{list.data.items.map(row => <tr key={row.id}>
           <td><AvatarCell name={row.applicant.fullName}><strong>{row.applicant.fullName ?? 'Name not added yet'}</strong><small className="request-sub">{row.applicant.mobileNumber ?? '—'}
             {row.reference ? ' · ' + row.reference : ''}</small></AvatarCell></td>
-          <td>{row.flat?.formattedNumber ?? '—'}{row.flat && row.flat.status !== 'ACTIVE' && <small className="request-sub">Flat inactive</small>}</td>
+          <td>{row.flat?.formattedNumber ?? '—'}{row.block && <small className="request-sub">{row.block.name}</small>}{row.flat && row.flat.status !== 'ACTIVE' && <small className="request-sub">Flat inactive</small>}</td>
           <td>{roleLabel(row.requestedResidentType)}</td>
           <td>{row.submittedAt ? localTime(row.submittedAt, society.timezone) : '—'}</td>
           <td><Status status={row.status} /></td>
@@ -140,6 +140,7 @@ function RequestReview({ society, id, onClose }: { society: Society; id: string;
       <dl className="lead-fields">
         <div><dt>Applicant</dt><dd>{data.applicant.fullName ?? 'Name not added yet'}</dd></div>
         <div><dt>Mobile</dt><dd>{data.applicant.mobileNumber ?? '—'} {data.applicantAccount.mobileVerified && <span className="lead-status lead-status-success">Verified by OTP</span>}</dd></div>
+        <div><dt>Society</dt><dd>{society.name}</dd></div>
         <div><dt>Flat</dt><dd>{data.flat ? data.flat.formattedNumber + (data.block ? ' · ' + data.block.name : '') : '—'}</dd></div>
         <div><dt>Asked to join as</dt><dd>{roleLabel(data.requestedResidentType)}</dd></div>
         <div><dt>Status</dt><dd><Status status={data.status} /></dd></div>

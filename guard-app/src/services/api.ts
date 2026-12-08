@@ -8,7 +8,8 @@ export class ApiError extends Error {
 }
 /** Guard API base, e.g. http://192.168.1.20:5002/api. Public by design: never put secrets in EXPO_PUBLIC_ variables. */
 const base = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '');
-export const apiConfigured = Boolean(base && /^https?:\/\/[^\s/]+(?:\/[^\s]*)?\/api$/.test(base));
+/** Release builds accept an HTTPS API only; plain HTTP (a LAN address) is for development builds. */
+export const apiConfigured = Boolean(base && (__DEV__ ? /^https?:/ : /^https:/).test(base) && /^https?:\/\/[^\s/]+(?:\/[^\s]*)?\/api$/.test(base));
 /** Origin used for the Socket.IO connection (same host as the REST API). */
 export const realtimeOrigin = apiConfigured ? base!.replace(/\/api$/, '') : '';
 const REQUEST_TIMEOUT_MS = 15000;

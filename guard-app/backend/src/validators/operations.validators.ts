@@ -30,7 +30,8 @@ export const vehicleListQuery = z.strictObject({ ...page, ...dateRange, search: 
 
 export const staffListQuery = z.strictObject({ ...page, category: looseEnum(STAFF_CATEGORIES).optional(), flatId: objectId.optional(),
   search: text(60).optional(), inside: z.enum(['true', 'false']).transform(value => value === 'true').optional() });
-export const staffMovementBody = z.strictObject({ clientRequestId: clientRequestId.optional() }).default({});
+export const staffMovementBody = z.strictObject({ clientRequestId: clientRequestId.optional(), qrToken: text(200, 10).optional() }).default({});
+export const staffScanBody = z.strictObject({ token: text(200, 10) });
 export const staffAttendanceQuery = z.strictObject({ ...page, date: day.optional() });
 export const staffHistoryQuery = z.strictObject({ ...page, ...dateRange, staffId: objectId.optional() });
 

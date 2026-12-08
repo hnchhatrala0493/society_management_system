@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "MyEgate",
-    "slug": "react-native-app",
+    "slug": "myegate-resident",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/branding/app-icon.png",
@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.myegate.resident",
       "adaptiveIcon": {
         "backgroundColor": "#EEF4FF",
         "foregroundImage": "./assets/branding/adaptive-icon.png",
@@ -52,8 +53,15 @@
           "faceIDPermission": "Allow MyEgate to use Face ID to unlock your MPIN on this phone."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "color": "#0052E0",
+          "defaultChannel": "visitor-requests"
+        }
+      ]
     ],
-    "scheme": "visitpro"
+    "scheme": "myegate-resident"
   }
 }

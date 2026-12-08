@@ -18,6 +18,7 @@ const navigation = [
   // Added later: shown between reports (10) and profile (11) without renumbering modules already stored.
   ['services', '/service-directory', 'Service Directory', 'BookUser', 'Society Management', 10.5],
   ['billing', '/billing', 'Maintenance Billing', 'ReceiptIndianRupee', 'Society operations', 4.5],
+  ['dailyHelp', '/daily-help', 'Daily Help', 'HandHelping', 'Society operations', 2.5],
 ] as const;
 
 export const PortalModule = model('PortalModule', new Schema({

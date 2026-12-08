@@ -130,7 +130,7 @@ export type VisitorRecord = {
   approvalExpiresAt?: Date; decisionBy?: Types.ObjectId; decidedAt?: Date; lastGateActorId?: Types.ObjectId;
   mobileNumber?: string; visitorCount?: number; notes?: string; source?: 'GATE' | 'PASS' | 'SYNC'; visitorType?: string;
   passId?: Types.ObjectId; invitationId?: Types.ObjectId; createdBy?: Types.ObjectId; approvalRequestedAt?: Date;
-  approvalRequestCount?: number; cancelledAt?: Date; cancelReason?: string; checkInGateId?: Types.ObjectId; checkOutGateId?: Types.ObjectId;
+  approvalRequestCount?: number; cancelledAt?: Date; cancelReason?: string; rejectionReason?: string; vehicleType?: string; photoKey?: string; checkInGateId?: Types.ObjectId; checkOutGateId?: Types.ObjectId;
   company?: string; checkedInBy?: Types.ObjectId; checkedOutBy?: Types.ObjectId; checkInNote?: string; checkOutNote?: string;
   expectedDepartureAt?: Date; preCheckoutStatus?: typeof preCheckoutStatuses[number]; preCheckoutNote?: string;
   preCheckoutRequestedAt?: Date; preCheckoutRequestedBy?: Types.ObjectId; preCheckoutConfirmedAt?: Date; preCheckoutConfirmedBy?: Types.ObjectId;
@@ -148,6 +148,7 @@ export const Visitor = model('Visitor', scopedActivity(new Schema<VisitorRecord>
   mobileNumber: String, visitorCount: Number, notes: String, source: { type: String, enum: ['GATE', 'PASS', 'SYNC'] },
   visitorType: { type: String, enum: visitorTypes }, passId: { type: oid, ref: 'VisitorPass' }, invitationId: { type: oid, ref: 'VisitorInvitation' },
   createdBy: { type: oid, ref: 'User' }, approvalRequestedAt: Date, approvalRequestCount: Number, cancelledAt: Date, cancelReason: String,
+  rejectionReason: String, vehicleType: String, photoKey: String,
   checkInGateId: { type: oid, ref: 'Gate' }, checkOutGateId: { type: oid, ref: 'Gate' },
   company: String, checkedInBy: { type: oid, ref: 'User' }, checkedOutBy: { type: oid, ref: 'User' }, checkInNote: String, checkOutNote: String,
   expectedDepartureAt: Date, preCheckoutStatus: { type: String, enum: preCheckoutStatuses }, preCheckoutNote: String,

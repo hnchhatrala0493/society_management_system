@@ -1,6 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Image, Linking, Platform, View } from 'react-native';
+import { useAndroidBack } from '../hooks/useAndroidBack';
 import { apiRequest, newRequestId } from '../services/api';
 import { Feedback, post, State, useAction, useResource, when } from './live-operations';
 import type { ApiVisitor, Page } from './model';
@@ -103,6 +104,11 @@ function Scan() {
   const [cameraError, setCameraError] = useState('');
   const [code, setCode] = useState('');
   const [tag, setTag] = useState<{ code: string; row: Tagged }>();
+  useAndroidBack(() => {
+    if (!camera) return false;
+    setCamera(false);
+    return true;
+  });
   const scanned = useRef(false);
   const check = useAction();
   const gate = useGate(() => { setTag(undefined); setCode(''); });
@@ -219,6 +225,11 @@ function ViolationReport() {
   const [location, setLocation] = useState('');
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState('');
+  useAndroidBack(() => {
+    if (!camera) return false;
+    setCamera(false);
+    return true;
+  });
   const lens = useRef<CameraView>(null);
   const key = useRef('');
   const action = useAction();
