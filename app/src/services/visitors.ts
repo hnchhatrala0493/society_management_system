@@ -23,6 +23,15 @@ export async function uploadGuestPhoto(invitationId: string, uri: string) {
     '/visitors/invitations/' + invitationId + '/photo', { method: 'POST', body: blob, headers: { 'Content-Type': 'image/jpeg' } });
 }
 
+/**
+ * GET /visitors/invitations/:id/photo answers with the image bytes (not JSON) and needs the session, so it is loaded through
+ * loadImage (services/files). Only residents of the invitation's flat get it; anyone else, or a removed or expired photo, gets 404.
+ */
+export const invitationPhotoPath = (invitationId: string) => '/visitors/invitations/' + encodeURIComponent(invitationId) + '/photo';
+/** DELETE /visitors/invitations/:id/photo removes only the photo: the invitation, its pass and its visits stay as they are. */
+export const removeInvitationPhoto = (invitationId: string) =>
+  apiRequest<{ invitationId: string; hasPhoto: false }>(invitationPhotoPath(invitationId), { method: 'DELETE' });
+
 /*
  * Visitor management (/resident/visitors/*). The server takes the society and flat from the active membership, decides the QR's
  * validity and records every entry and exit time itself.

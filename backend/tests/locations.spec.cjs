@@ -4,7 +4,7 @@ const { User } = require('../dist/auth/models.js');
 const { Society } = require('../dist/resident/models.js');
 const { City, Country, LocationImport, PostalCode, State } = require('../dist/locations/models.js');
 const { runImport } = require('../dist/locations/importer.js');
-const { geonamesPostal, myegateCsv } = require('../dist/locations/providers.js');
+const { geonamesAdmin1, geonamesCities, geonamesPostal, myegateCsv } = require('../dist/locations/providers.js');
 const { resolveSocietyLocation } = require('../dist/locations/service.js');
 const { linkSocieties } = require('../dist/locations/link-societies.js');
 const { enabled, startHarness } = require('./support.cjs');
@@ -129,6 +129,31 @@ describe('Location master: import, APIs, society location', { skip: !enabled, ti
     const row = await PostalCode.findOne({ postalCode: '380015' }).lean();
     assert.equal(String(row.cityId), String(ahmedabad._id));
     assert.equal(row.latitude, 23.03);
+  });
+
+  test('GeoNames identifiers are kept in source.externalId, added to stored records without duplicating them, and unique', async () => {
+    // Real GeoNames rows: admin1CodesASCII.txt (IN.09 Gujarat, geonameid 1270770) and cities500.txt (Ahmedabad, 1279233).
+    const state = ['IN.09\tGujarat\tGujarat\t1270770'];
+    const city = ['1279233\tAhmedabad\tAhmedabad\t\t23.02579\t72.58727\tP\tPPLA2\tIN\t\t09\t474\t\t\t3719710\t\t48\tAsia/Kolkata\t2023-01-01'];
+    const before = await City.countDocuments();
+    await City.updateOne({ _id: ahmedabad._id }, { $set: { verified: true } });
+    const states = await runImport(geonamesAdmin1(), state);
+    assert.deepEqual([states.counts.inserted, states.counts.updated], [0, 1]);
+    const gujarat = await State.findOne({ stateCode: '09', countryId: ahmedabad.countryId }).lean();
+    assert.equal(gujarat.source.externalId, '1270770');
+    // A verified city whose coordinates differ keeps its values, but still receives the identifier and stays verified.
+    const cities = await runImport(geonamesCities(), city);
+    assert.equal(cities.counts.inserted, 0);
+    const stored = await City.findById(ahmedabad._id).lean();
+    assert.deepEqual([stored.source.externalId, stored.verified, stored.latitude], ['1279233', true, 23.0258]);
+    assert.equal(await City.countDocuments(), before);
+    // Running it again changes nothing.
+    const again = await runImport(geonamesCities(), city);
+    assert.deepEqual([again.counts.inserted, again.counts.updated], [0, 0]);
+    // The same source identifier cannot be stored twice.
+    await assert.rejects(City.create({ countryId: stored.countryId, stateId: stored.stateId, name: 'Copy', normalizedName: 'copy',
+      source: { name: stored.source.name, externalId: '1279233' } }), /E11000/);
+    await City.updateOne({ _id: ahmedabad._id }, { $set: { verified: false } });
   });
 
   test('countries: listing, search, pagination and inactive filtering', async () => {

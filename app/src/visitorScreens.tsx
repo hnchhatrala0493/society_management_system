@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { GuestInvitationPhoto } from './components/GuestInvitationPhoto';
 import { InitialAvatar } from './components/InitialAvatar';
 import { QrCode } from './components/QrCode';
 import { Skeleton } from './components/community';
@@ -218,6 +219,7 @@ export function InvitationScreen() {
         <Facts rows={[['Visitor type', visitorTypeLabels[invitation.visitorType]], ['Mobile', invitation.mobileNumber], ['Purpose', invitation.purpose], ['Expected arrival', when(invitation.expectedArrivalAt)],
           ['Expected departure', invitation.expectedDepartureAt && when(invitation.expectedDepartureAt)], ['Visitors', String(invitation.visitorCount)], ['Vehicle', invitation.vehicleNumber],
           ['Company', invitation.company], ['Instructions', invitation.additionalInstructions], ['Invited by', invitation.invitedBy], ['Flat', invitation.flat]]} />
+        <GuestInvitationPhoto key={invitation.id} invitationId={invitation.id} hasPhoto={invitation.photoUrl !== null} name={invitation.visitorName} onRemoved={() => void reload(true)} />
         {invitation.visits.length > 0 && <><Text accessibilityRole="header" style={s.section}>Visits</Text>{invitation.visits.map(visit => <VisitRow key={visit.id} row={visit} />)}</>}
         {problem ? <Text accessibilityRole="alert" style={s.error}>{problem}</Text> : null}
         {invitation.canCancel && (confirming ? <View style={s.card}>

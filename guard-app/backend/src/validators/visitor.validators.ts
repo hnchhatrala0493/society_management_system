@@ -38,7 +38,9 @@ export const createServiceVisitBody = z.strictObject({ ...base, mobileNumber, se
   .transform(withKey).transform(({ contractor, ...value }) => ({ ...value, category: contractor ? 'Contractor' as const : 'Service Provider' as const }));
 
 export const updateVisitorBody = z.strictObject({
-  name: text(80).optional(), purpose: text(120).optional(), mobileNumber: mobileNumber.optional(), countryCode: countryCode.optional(),
+  // No default here: an injected countryCode would count as a change, so a notes-only edit after the resident decision was refused
+  // (VISITOR_LOCKED) and an empty body passed the "at least one field" check. The service still assumes +91 for a bare number.
+  name: text(80).optional(), purpose: text(120).optional(), mobileNumber: mobileNumber.optional(), countryCode: countryCode.unwrap().optional(),
   visitorCount: z.number().int().min(1).max(50).optional(), vehicleNumber: vehicleNumber.optional(),
   vehicleType: looseEnum(VEHICLE_TYPES).optional(), photoKey: storageKey.optional(), notes: multiline(500).optional(), company: text(80).optional(),
 }).refine(value => Object.keys(value).length > 0, 'Provide at least one field');

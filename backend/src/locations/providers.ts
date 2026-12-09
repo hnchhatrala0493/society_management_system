@@ -28,7 +28,8 @@ export type PostalRecord = {
   postalCode: string; areaName: string; locality?: string; latitude?: number; longitude?: number;
 };
 export type ParsedRecord = CountryRecord | StateRecord | CityRecord | PostalRecord;
-export type Rejection = { reject: string; message: string };
+/** `country`, when known, lets a run limited to some countries ignore other countries' rejected rows. */
+export type Rejection = { reject: string; message: string; country?: string };
 export type ParseResult = ParsedRecord | Rejection | null;
 
 export type Provider = {
@@ -58,7 +59,7 @@ const coordinates = (lat: string | undefined, lon: string | undefined) => {
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return {};
   return { latitude, longitude };
 };
-const reject = (code: string, message: string): Rejection => ({ reject: code, message });
+const reject = (code: string, message: string, country?: string): Rejection => ({ reject: code, message, ...(country && { country }) });
 
 /** Splits one CSV line (RFC 4180 quoting, no line breaks inside fields). */
 export function splitCsv(line: string) {
@@ -153,7 +154,7 @@ export function geonamesCities(minPopulation = 0): Provider {
       if (population < minPopulation) return null;
       const country = f[8], admin1 = clean(f[10]);
       if (!country || !/^[A-Z]{2}$/.test(country) || !clean(f[1])) return reject('INVALID_CITY', 'Country or name missing');
-      if (!admin1 || admin1 === '00') return reject('STATE_MISSING', 'The source gives no state for ' + f[1]);
+      if (!admin1 || admin1 === '00') return reject('STATE_MISSING', 'The source gives no state for ' + f[1], country);
       return { country, stateCode: admin1, name: clean(f[1])!, population: population || undefined, externalId: clean(f[0]), ...coordinates(f[4], f[5]) };
     } };
 }

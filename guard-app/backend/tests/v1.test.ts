@@ -315,6 +315,97 @@ describe('Visitor lifecycle through API v1', () => {
     expect(row.insideMinutes).toBeGreaterThanOrEqual(299);
     expect((await api().get(V1 + '/dashboard/inside').set(auth)).body.data.items.map((item: { id: string }) => item.id)).toContain(created.id);
   });
+
+  // Contracts the Guard app's Overstay screen and dashboard card rely on.
+  test('overstay: count, server threshold, masked mobile, society isolation, recent entries excluded', async () => {
+    const long = (await api().post(V1 + '/visitors').set(auth).send(visitorBody(soc.flats[1]!._id, { name: 'Overstay Owen', mobileNumber: '9876501234' }))).body.data;
+    const recent = (await api().post(V1 + '/visitors').set(auth).send(visitorBody(soc.flats[1]!._id, { name: 'Recent Rita' }))).body.data;
+    const foreign = (await api().post(V1 + '/visitors').set(otherAuth).send(visitorBody(other.flats[0]!._id, { name: 'Foreign Fred' }))).body.data;
+    await Visitor.updateOne({ _id: long.id }, { $set: { status: 'CHECKED_IN', checkedInAt: new Date(Date.now() - 6 * 3_600_000) } });
+    await Visitor.updateOne({ _id: recent.id }, { $set: { status: 'CHECKED_IN', checkedInAt: new Date(Date.now() - 10 * 60_000) } });
+    await Visitor.updateOne({ _id: foreign.id }, { $set: { status: 'CHECKED_IN', checkedInAt: new Date(Date.now() - 6 * 3_600_000) } });
+    const card = (await api().get(V1 + '/visitors/overstay?limit=1&page=1').set(auth)).body.data;
+    expect(card.items).toHaveLength(1);
+    const page = (await api().get(V1 + '/visitors/overstay?limit=100&page=1').set(auth)).body.data;
+    expect(card.pagination.total).toBe(page.pagination.total);
+    const ids = page.items.map((item: { id: string }) => item.id);
+    expect(ids).toContain(long.id);
+    expect(ids).not.toContain(recent.id);
+    expect(ids).not.toContain(foreign.id);
+    const row = page.items.find((item: { id: string }) => item.id === long.id);
+    expect(row).toMatchObject({ name: 'Overstay Owen', lifecycleStatus: 'CHECKED_IN', overstayThresholdMinutes: 240, flat: { id: String(soc.flats[1]!._id) } });
+    expect(row.mobileNumber).toMatch(/\*/);
+    expect(row.insideMinutes).toBeGreaterThanOrEqual(359);
+    expect(row.entryTime).toBeTruthy();
+    // Longest stay first.
+    const minutes = page.items.map((item: { insideMinutes: number }) => item.insideMinutes);
+    expect([...minutes].sort((a, b) => b - a)).toEqual(minutes);
+    expect((await api().get(V1 + '/visitors/overstay?minutes=5').set(auth)).status).toBe(400);
+  });
+});
+
+// Contracts the Guard app's Edit Visitor sheet and Visitor Timeline rely on.
+describe('Edit visitor details (PATCH /visitors/:id)', () => {
+  test('all fields while pending; protected fields refused; notes only after the decision; nothing after check-out', async () => {
+    const created = (await api().post(V1 + '/visitors').set(auth).send(visitorBody(soc.flats[2]!._id, { name: 'Edit Ed' }))).body.data;
+    const changed = await api().patch(`${V1}/visitors/${created.id}`).set(auth)
+      .send({ name: 'Edward Edits', purpose: 'Plumbing', mobileNumber: '+919812345678', visitorCount: 3, company: 'FixIt', vehicleNumber: 'gj01 ab 1234', vehicleType: 'Car', notes: 'Carrying tools' });
+    expect(changed.status).toBe(200);
+    expect(changed.body.data).toMatchObject({ id: created.id, name: 'Edward Edits', purpose: 'Plumbing', visitorCount: 3, company: 'FixIt', vehicleNumber: 'GJ01 AB 1234',
+      vehicleType: 'Car', notes: 'Carrying tools', status: 'PENDING', approvalStatus: 'PENDING' });
+    expect((await api().get(`${V1}/visitors/${created.id}`).set(auth)).body.data.mobileNumber).toBe('+919812345678');
+    // Fields the app never sends are refused by the server, never silently applied.
+    for (const body of [{ status: 'APPROVED' }, { societyId: other.societyId }, { flatId: String(soc.flats[0]!._id) }, { approvalStatus: 'APPROVED' },
+      { entryTime: new Date().toISOString() }, { checkedInAt: new Date().toISOString() }, { escalatedAt: new Date().toISOString() }, {}, { name: '' }, { visitorCount: 0 }]) {
+      expect([JSON.stringify(body), (await api().patch(`${V1}/visitors/${created.id}`).set(auth).send(body)).status]).toEqual([JSON.stringify(body), 400]);
+    }
+    expect((await api().patch(`${V1}/visitors/${created.id}`).set(auth).send({ mobileNumber: '12345' })).status).toBe(400);
+    // Another gate of the same society and another society cannot edit.
+    const backGuard = await createGuard(soc.society._id, soc.otherGate._id);
+    const backAuth = (await loginV1(backGuard.mobile)).auth;
+    expect((await api().patch(`${V1}/visitors/${created.id}`).set(backAuth).send({ name: 'Hijack' })).status).toBe(404);
+    expect((await api().patch(`${V1}/visitors/${created.id}`).set(otherAuth).send({ name: 'Hijack' })).status).toBe(404);
+    expect((await api().patch(`${V1}/visitors/${created.id}`).send({ name: 'Anonymous' })).status).toBe(401);
+
+    await residentDecides(created.id, soc.residents[2]!._id, 'APPROVED');
+    const locked = await api().patch(`${V1}/visitors/${created.id}`).set(auth).send({ name: 'Too Late' });
+    expect([locked.status, locked.body.error.code]).toEqual([409, 'VISITOR_LOCKED']);
+    const notes = await api().patch(`${V1}/visitors/${created.id}`).set(auth).send({ notes: 'Waiting near the lobby' });
+    expect(notes.body.data).toMatchObject({ notes: 'Waiting near the lobby', status: 'APPROVED', name: 'Edward Edits' });
+
+    const timeline = (await api().get(`${V1}/visitors/${created.id}/timeline`).set(auth)).body.data;
+    expect(timeline).toMatchObject({ visitorId: created.id, lifecycleStatus: 'APPROVED' });
+    const updates = timeline.events.filter((event: { type: string }) => event.type === 'DETAILS_UPDATED');
+    expect(updates).toHaveLength(2);
+    expect(updates[0].actor).toMatchObject({ role: expect.any(String) });
+    const times = timeline.events.map((event: { at: string }) => new Date(event.at).getTime());
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+    expect((await api().get(`${V1}/visitors/${created.id}/timeline`).set(otherAuth)).status).toBe(404);
+
+    await api().post(`${V1}/visitors/${created.id}/check-in`).set(auth).expect(200);
+    await api().post(`${V1}/visitors/${created.id}/check-out`).set(auth).expect(200);
+    expect((await api().patch(`${V1}/visitors/${created.id}`).set(auth).send({ notes: 'After exit' })).body.error.code).toBe('VISITOR_LOCKED');
+  });
+
+  test('escalation: response carries escalatedAt for the current request; other gates and expired, answered requests are refused', async () => {
+    const created = (await api().post(V1 + '/visitors').set(auth).send(visitorBody(soc.flats[0]!._id, { name: 'Escalate Ella' }))).body.data;
+    const backGuard = await createGuard(soc.society._id, soc.otherGate._id);
+    const backAuth = (await loginV1(backGuard.mobile)).auth;
+    expect((await api().post(`${V1}/approvals/${created.id}/escalate`).set(backAuth)).status).toBe(404);
+    expect((await api().post(`${V1}/approvals/${created.id}/escalate`).set(otherAuth)).status).toBe(404);
+    const escalated = (await api().post(`${V1}/approvals/${created.id}/escalate`).set(auth)).body.data;
+    expect(new Date(escalated.visitor.escalatedAt).getTime()).toBeGreaterThanOrEqual(new Date(escalated.visitor.approvalRequestedAt ?? escalated.visitor.createdAt).getTime());
+    expect(escalated.visitor.approvalStatus).toBe('PENDING');
+    expect((await api().get(`${V1}/visitors/${created.id}`).set(auth)).body.data.escalatedAt).toBe(escalated.visitor.escalatedAt);
+    const timeline = (await api().get(`${V1}/visitors/${created.id}/timeline`).set(auth)).body.data;
+    expect(timeline.events.map((event: { type: string }) => event.type)).toContain('ESCALATED');
+    // The resident answered: the app shows the server's refusal.
+    const answered = (await api().post(V1 + '/visitors').set(auth).send(visitorBody(soc.flats[0]!._id))).body.data;
+    await residentDecides(answered.id, soc.residents[0]!._id, 'APPROVED');
+    expect((await api().post(`${V1}/approvals/${answered.id}/escalate`).set(auth)).body.error.code).toBe('NOT_ESCALATABLE');
+    // The settings the app reads for the escalation countdown.
+    expect((await api().get(V1 + '/society/settings').set(auth)).body.data.visitorPolicy).toMatchObject({ escalationAfterSeconds: 0 });
+  });
 });
 
 describe('Dashboard', () => {

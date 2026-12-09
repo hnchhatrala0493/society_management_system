@@ -65,7 +65,9 @@ export const State = model('State', new Schema({
   source,
 }, { ...options, collection: 'states' })
   .index({ countryId: 1, normalizedName: 1 }, { unique: true })
-  .index({ countryId: 1, stateCode: 1 }, { unique: true, partialFilterExpression: { stateCode: { $type: 'string' } } }));
+  .index({ countryId: 1, stateCode: 1 }, { unique: true, partialFilterExpression: { stateCode: { $type: 'string' } } })
+  // One record per source identifier (GeoNames admin1 / geonameid). Records an administrator created have none.
+  .index({ 'source.name': 1, 'source.externalId': 1 }, { unique: true, partialFilterExpression: { 'source.externalId': { $type: 'string' } } }));
 
 export const City = model('City', new Schema({
   countryId: { type: oid, ref: 'Country', required: true },
@@ -83,7 +85,9 @@ export const City = model('City', new Schema({
   .index({ countryId: 1, stateId: 1, normalizedName: 1 }, { unique: true })
   .index({ stateId: 1, isActive: 1, normalizedName: 1 })
   // Lists and searches without a state, over every city of the world.
-  .index({ normalizedName: 1 }));
+  .index({ normalizedName: 1 })
+  // One record per source identifier (GeoNames admin1 / geonameid). Records an administrator created have none.
+  .index({ 'source.name': 1, 'source.externalId': 1 }, { unique: true, partialFilterExpression: { 'source.externalId': { $type: 'string' } } }));
 
 export const PostalCode = model('PostalCode', new Schema({
   countryId: { type: oid, ref: 'Country', required: true },

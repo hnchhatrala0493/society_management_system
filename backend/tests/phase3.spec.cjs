@@ -219,6 +219,19 @@ describe('Phase 3: visitors, QR passes, gates, guards and dashboards', { skip: !
     await h.as(resident).get(verified.photoUrl).expect(403);
 
     // Without a photo the summary says so; removing and cancelling delete it.
+    // Another flat cannot remove it; the owner's removal deletes only the photo, never the invitation, its pass or its status.
+    await h.as(neighbour).delete('/api/v1/visitors/invitations/' + invitation.id + '/photo').expect(404);
+    assert.equal(await VisitorInvitationPhoto.countDocuments({ invitationId: invitation.id }), 1);
+    const before = (await h.as(resident).get('/api/v1/resident/visitors/invitations/' + invitation.id).expect(200)).body.data;
+    assert.equal(before.photoUrl, '/api/v1/visitors/invitations/' + invitation.id + '/photo');
+    const removed = (await h.as(resident).delete('/api/v1/visitors/invitations/' + invitation.id + '/photo').expect(200)).body.data;
+    assert.deepEqual(removed, { invitationId: invitation.id, hasPhoto: false });
+    await h.as(resident).get('/api/v1/visitors/invitations/' + invitation.id + '/photo').expect(404);
+    const after = (await h.as(resident).get('/api/v1/resident/visitors/invitations/' + invitation.id).expect(200)).body.data;
+    assert.equal(after.photoUrl, null);
+    assert.equal(after.status, before.status);
+    assert.equal(after.canCancel, before.canCancel);
+    assert.equal(after.visits.length, before.visits.length);
     await h.as(resident).delete('/api/v1/visitors/invitations/' + invitation.id + '/photo').expect(200);
     assert.equal((await h.as(guard).post('/api/v1/visitors/pass/verify').send({ token: pass.token }).expect(200)).body.data.photoUrl, null);
     await upload(resident, png).expect(201);

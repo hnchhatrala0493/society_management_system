@@ -21,10 +21,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { inflateRawSync } from 'node:zlib';
-import mongoose from 'mongoose';
+import mongoose, { type Types } from 'mongoose';
 import { isEntryPoint } from './entry.js';
 import { runImport, type ImportResult, type RejectedRow } from './importer.js';
-import { City, Country, locationModels, State } from './models.js';
+import { City, Country, fold, locationModels, State } from './models.js';
 import { geonamesAdmin1, geonamesCities, geonamesCountries, isRejection, readTimezones, type CityRecord, type CountryRecord, type Provider } from './providers.js';
 
 export type IsoCountry = { alpha_2: string; alpha_3: string; numeric: string; name: string; official_name?: string };
@@ -161,12 +161,49 @@ export async function verifyLocations(iso: IsoCountry[]) {
     duplicateCountryCodes: await repeated(Country, ['iso2']) + await repeated(Country, ['iso3']),
     duplicateStates: await repeated(State, ['countryId', 'normalizedName']), duplicateCities: await repeated(City, ['stateId', 'normalizedName']),
     indiaCodes: india?.iso3 === 'IND' && india.numericCode === '356' ? 0 : 1, gujaratInIndia: gujarat ? 0 : 1, ahmedabadInGujarat: ahmedabad ? 0 : 1,
+    duplicateSourceIds: await repeatedSourceIds(State) + await repeatedSourceIds(City),
   };
   return {
     passed: Object.values(problems).every(value => Array.isArray(value) ? !value.length : value === 0),
     totals: { countries, states, cities }, problems,
     notInIso: codes.filter(code => !iso.some(row => row.alpha_2 === code)),
+    coverage: await coverage(),
+    gujarat: india && gujarat ? await gujaratCheck(india._id, gujarat._id) : null,
   };
+}
+
+/** Source identifiers stored more than once (records without one, such as administrator-made places, are not counted). */
+async function repeatedSourceIds(model: typeof City | typeof State) {
+  return (await (model as typeof City).aggregate<{ total: number }>([
+    { $match: { 'source.externalId': { $type: 'string' } } },
+    { $group: { _id: { name: '$source.name', id: '$source.externalId' }, total: { $sum: 1 } } },
+    { $match: { total: { $gt: 1 } } }, { $count: 'total' }]).allowDiskUse(true))[0]?.total ?? 0;
+}
+
+/** Gaps of the source rather than errors: places without children, and records stored without a source identifier. */
+async function coverage() {
+  const childless = async (model: typeof Country | typeof State, from: string, field: string) => (await (model as typeof Country).aggregate<{ code: string }>([
+    { $lookup: { from, let: { id: '$_id' }, pipeline: [{ $match: { $expr: { $eq: ['$' + field, '$$id'] } } }, { $limit: 1 }, { $project: { _id: 1 } }], as: 'child' } },
+    { $match: { child: { $size: 0 } } }, { $project: { _id: 0, code: model === Country ? '$iso2' : { $concat: [{ $toString: '$countryId' }, ':', '$name'] } } }]).allowDiskUse(true));
+  const countriesWithoutStates = (await childless(Country, 'states', 'countryId')).map(row => row.code).sort();
+  const statesWithoutCities = await childless(State, 'cities', 'stateId');
+  const [statesWithoutSourceId, citiesWithoutSourceId] = await Promise.all([
+    State.countDocuments({ 'source.externalId': { $not: { $type: 'string' } } }), City.countDocuments({ 'source.externalId': { $not: { $type: 'string' } } })]);
+  return { countriesWithoutStates: { total: countriesWithoutStates.length, iso2: countriesWithoutStates },
+    statesWithoutCities: statesWithoutCities.length, statesWithoutSourceId, citiesWithoutSourceId };
+}
+
+const GUJARAT_CITIES = ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Gandhinagar', 'Bhavnagar', 'Jamnagar', 'Junagadh', 'Anand', 'Bharuch'];
+/** The verification cities, looked up as stored: each must be in Gujarat and India. */
+async function gujaratCheck(indiaId: Types.ObjectId, gujaratId: Types.ObjectId) {
+  const rows = await City.find({ normalizedName: { $in: GUJARAT_CITIES.map(fold) }, countryId: indiaId })
+    .select('name normalizedName stateId latitude longitude population source.externalId').lean();
+  return GUJARAT_CITIES.map(name => {
+    const found = rows.filter(row => row.normalizedName === fold(name));
+    const inGujarat = found.find(row => row.stateId.equals(gujaratId));
+    return { name, inGujarat: Boolean(inGujarat), otherStates: found.filter(row => !row.stateId.equals(gujaratId)).length,
+      geonameId: inGujarat?.source?.externalId ?? null, latitude: inGujarat?.latitude ?? null, longitude: inGujarat?.longitude ?? null, population: inGujarat?.population ?? null };
+  });
 }
 
 export async function seedLocations(sources: Sources, options: { countries?: string[]; dryRun?: boolean; overwriteVerified?: boolean; report?: string } = {}) {

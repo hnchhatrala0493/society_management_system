@@ -14,7 +14,20 @@ export type ApiVisitor = { id: string; flatId: string; flat: { id: string; label
   approvalRequestedAt: string | null; decidedAt: string | null; rejectionReason: string | null; cancelReason: string | null; approvalStatus: string; visitStatus: string;
   approvalExpiresAt: string | null; entryTime: string | null; exitTime: string | null; createdAt: string;
   visitorCount: number; company: string | null; durationMinutes: number | null; entryType: 'INVITATION' | 'WALK_IN';
-  preCheckout: { status: 'NOT_REQUESTED' | 'REQUESTED' | 'CONFIRMED_BY_GUARD' | 'CANCELLED'; expectedDepartureAt: string | null; note: string | null } };
+  preCheckout: { status: 'NOT_REQUESTED' | 'REQUESTED' | 'CONFIRMED_BY_GUARD' | 'CANCELLED'; expectedDepartureAt: string | null; note: string | null };
+  /** Present on every visitor the Guard API returns; optional here so older cached rows still type-check. */
+  gateId?: string | null; notes?: string | null; escalatedAt?: string | null; lifecycleStatus?: string };
+/** GET /visitors/:id/timeline — events come from the visitor record and the shared audit log. */
+export type TimelineEvent = { type: string; at: string; actor: { role: string; name: string | null } | null; gate: string | null };
+export type Timeline = { visitorId: string; status: string; lifecycleStatus: string; events: TimelineEvent[] };
+/** GET /visitors/overstay rows: the visitor plus the server's own overstay measurement. */
+export type OverstayVisitor = ApiVisitor & { insideMinutes: number | null; overstayThresholdMinutes: number };
+/** POST /approvals/:id/escalate */
+export type Escalation = { visitor: ApiVisitor; notified: { supervisors: number; residents: number } };
+/** PATCH /visitors/:id body: the only fields the server accepts. All while pending; only notes after the resident decision. */
+export type VisitorChanges = Partial<{ name: string; purpose: string; mobileNumber: string; countryCode: string; visitorCount: number;
+  vehicleNumber: string; vehicleType: string; notes: string; company: string }>;
+export const vehicleTypes = ['Car', 'Bike', 'Scooter', 'Auto', 'Truck', 'Van', 'Other'] as const;
 export type Profile = { guardId: string; userId: string; fullName: string | null; mobileNumber: string | null; employeeCode: string | null;
   securityAgency: string | null; supervisor: { id: string; name: string } | null; accountStatus: string };
 export type Dashboard = { profile: Profile; assignment: Assignment; statistics: Statistics; pendingApprovals: ApiVisitor[]; recentActivity: Activity[] };

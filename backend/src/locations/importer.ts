@@ -34,7 +34,8 @@ const MAX_STORED_ERRORS = 500;
 const singular: Record<ImportKind, string> = { countries: 'country', states: 'state', cities: 'city', 'postal-codes': 'postal code' };
 type Doc = Record<string, unknown> & { _id: Types.ObjectId; verified?: boolean };
 type Pending = { line: number; record: ParsedRecord };
-type Planned = { line: number; key: Record<string, unknown>; fields: Record<string, unknown>; label: string; withoutCity?: boolean };
+/** `externalId` is the source's own identifier (GeoNames geonameid, admin1 "IN.09"), kept in `source.externalId`. */
+type Planned = { line: number; key: Record<string, unknown>; fields: Record<string, unknown>; label: string; withoutCity?: boolean; externalId?: string };
 
 const models: Record<ImportKind, Model<any>> = { countries: Country, states: State, cities: City, 'postal-codes': PostalCode }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const defined = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined && value !== ''));
@@ -95,6 +96,7 @@ export async function runImport(provider: Provider, lines: AsyncIterable<string>
     countryFilter: countryFilter ? [...countryFilter] : undefined, status: 'RUNNING', startedBy: options.startedBy, startedAt: new Date(),
   });
   const source = defined({ name: options.sourceName ?? provider.sourceName, version: options.sourceVersion, importId: run._id });
+  const withId = (item: Planned) => item.externalId ? { ...source, externalId: item.externalId } : source;
 
   const rejectRow = (row: RejectedRow) => {
     counts.rejected++;
@@ -109,7 +111,7 @@ export async function runImport(provider: Provider, lines: AsyncIterable<string>
     const fail = (code: string, message: string, value?: string): RejectedRow => ({ line, code, message, value });
     if (kind === 'countries') {
       const row = record as CountryRecord;
-      return { line, label: row.iso2, key: { iso2: row.iso2.toUpperCase() }, fields: defined({
+      return { line, label: row.iso2, externalId: row.externalId, key: { iso2: row.iso2.toUpperCase() }, fields: defined({
         name: row.name, normalizedName: fold(row.name), iso3: row.iso3.toUpperCase(), numericCode: row.numericCode, officialName: row.officialName,
         phoneCode: row.phoneCode, currencyCode: row.currencyCode, currencyName: row.currencyName, timezone: row.timezone,
         postalCodeFormat: row.postalCodeFormat, postalCodeRegex: row.postalCodeRegex, hasPostalCodes: row.hasPostalCodes }) };
@@ -119,14 +121,14 @@ export async function runImport(provider: Provider, lines: AsyncIterable<string>
     if (!countryId) return fail('COUNTRY_NOT_FOUND', 'Import the country first', countryCode);
     if (kind === 'states') {
       const row = record as StateRecord;
-      return { line, label: row.name, key: { countryId, normalizedName: fold(row.name) },
+      return { line, label: row.name, externalId: row.externalId, key: { countryId, normalizedName: fold(row.name) },
         fields: defined({ name: row.name, stateCode: row.stateCode, isoCode: row.isoCode }) };
     }
     if (kind === 'cities') {
       const row = record as CityRecord;
       const stateId = await resolver.state(countryId, row.stateCode, row.stateName);
       if (!stateId) return fail('STATE_NOT_FOUND', 'No state ' + (row.stateCode ?? row.stateName ?? '') + ' in ' + countryCode + '. Import states first', row.name);
-      return { line, label: row.name, key: { countryId, stateId, normalizedName: fold(row.name) },
+      return { line, label: row.name, externalId: row.externalId, key: { countryId, stateId, normalizedName: fold(row.name) },
         fields: defined({ name: row.name, cityCode: row.cityCode, latitude: row.latitude, longitude: row.longitude, population: row.population }) };
     }
     const row = record as PostalRecord;
@@ -193,6 +195,8 @@ export async function runImport(provider: Provider, lines: AsyncIterable<string>
     counts.valid += valid.length;
     const stored = await existing(valid);
     const operations: object[] = [], lineOf: number[] = [];
+    /** Identifier-only writes on verified records: counted as skipped, so a failure must not change the other counts. */
+    const identifierOnly = new Set<number>();
     for (const item of valid) {
       if (item.withoutCity) counts.withoutCity++;
       const current = stored.get(keyOf(item.key))
@@ -200,18 +204,39 @@ export async function runImport(provider: Provider, lines: AsyncIterable<string>
       if (!current) {
         counts.inserted++;
         if (!dryRun) {
-          operations.push({ updateOne: { filter: item.key, update: { $setOnInsert: { ...item.fields, isActive: true, verified: false, source } }, upsert: true } });
+          operations.push({ updateOne: { filter: item.key, update: { $setOnInsert: { ...item.fields, isActive: true, verified: false, source: withId(item) } }, upsert: true } });
           lineOf.push(item.line);
         }
         continue;
       }
       const changes = Object.fromEntries(Object.entries({ ...item.fields, ...(kind === 'states' ? { normalizedName: item.key.normalizedName } : {}) })
         .filter(([field, value]) => !same(current[field], value)));
-      if (!Object.keys(changes).length) { counts.unchanged++; continue; }
-      if (current.verified && !options.overwriteVerified) { counts.skippedVerified++; continue; }
+      const storedId = (current.source as { externalId?: string } | undefined)?.externalId;
+      const idMissing = Boolean(item.externalId) && storedId !== item.externalId;
+      if (!Object.keys(changes).length) {
+        if (!idMissing) { counts.unchanged++; continue; }
+        // Only the source identifier is new (records stored before identifiers were kept): record it, change nothing else,
+        // and leave an administrator's verification as it is.
+        counts.updated++;
+        if (!dryRun) {
+          operations.push({ updateOne: { filter: { _id: current._id }, update: { $set: { 'source.externalId': item.externalId } } } });
+          lineOf.push(item.line);
+        }
+        continue;
+      }
+      if (current.verified && !options.overwriteVerified) {
+        counts.skippedVerified++;
+        // The administrator's values stay; the identifier is not one of them, so it is still recorded.
+        if (idMissing && !dryRun) {
+          identifierOnly.add(operations.length);
+          operations.push({ updateOne: { filter: { _id: current._id }, update: { $set: { 'source.externalId': item.externalId } } } });
+          lineOf.push(item.line);
+        }
+        continue;
+      }
       counts.updated++;
       if (!dryRun) {
-        operations.push({ updateOne: { filter: { _id: current._id }, update: { $set: { ...changes, verified: false, source } } } });
+        operations.push({ updateOne: { filter: { _id: current._id }, update: { $set: { ...changes, verified: false, source: withId(item) } } } });
         lineOf.push(item.line);
       }
     }
@@ -223,7 +248,8 @@ export async function runImport(provider: Provider, lines: AsyncIterable<string>
       if (!Array.isArray(failures)) throw error;
       for (const failure of failures) {
         const update = (operations[failure.index] as { updateOne: { upsert?: boolean } }).updateOne;
-        if (update.upsert) counts.inserted--; else counts.updated--;
+        if (identifierOnly.has(failure.index)) counts.skippedVerified--;
+        else if (update.upsert) counts.inserted--; else counts.updated--;
         counts.valid--;
         rejectRow({ line: lineOf[failure.index] ?? 0, code: failure.code === 11000 ? 'CONFLICT' : 'WRITE_FAILED',
           message: failure.code === 11000 ? 'Conflicts with a stored record (same code or name)' : 'Could not be saved' });
@@ -242,7 +268,11 @@ export async function runImport(provider: Provider, lines: AsyncIterable<string>
       const parsed = provider.parse(text);
       if (!parsed) continue;
       counts.read++;
-      if (isRejection(parsed)) { rejectRow({ line, code: parsed.reject, message: parsed.message }); continue; }
+      if (isRejection(parsed)) {
+        if (countryFilter && parsed.country && !countryFilter.has(parsed.country.toUpperCase())) { counts.read--; continue; }
+        rejectRow({ line, code: parsed.reject, message: parsed.message });
+        continue;
+      }
       const country = 'iso2' in parsed ? parsed.iso2 : parsed.country;
       if (countryFilter && !countryFilter.has(country.toUpperCase())) { counts.read--; continue; }
       batch.push({ line, record: parsed });

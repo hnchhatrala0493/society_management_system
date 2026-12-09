@@ -111,6 +111,10 @@ Result on 2026-12-07 (local MongoDB, empty database, about 90 s; rerun about 20 
 | States | 3,884 | 0 | 0 | 3,884 |
 | Cities | 220,368 | 6,108 | 221 | 220,368 |
 
+Each state and city keeps its GeoNames id in `source.externalId` (unique per source when present), so a renamed place is still recognised on a later import.
+
+**Atlas free tier (M0, 512 MB).** The worldwide city set needs about 145 MB of data and indexes, which does not fit next to the rest of the data on M0: on 2026-12-09 the import stopped at the quota with writes blocked. The staging database (`myegate_staging`) therefore holds all 250 countries and 3,884 states, but cities for India only (`--country=IN`: 7,130 cities, 136 repeated names skipped, 0 failed; cluster at about 475 MB afterwards). To load other countries' cities, add them with `--country` while space allows, or move to a larger cluster and run without `--country`. A backup taken before the import is in `backend/.cache/db-backups/` (not in git).
+
 ### Single files
 
 ```bash

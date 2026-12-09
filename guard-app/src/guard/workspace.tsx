@@ -20,12 +20,14 @@ import { LiveAttendance, LiveHandover, LiveIncidents, LiveNotifications, LivePar
 import { LiveEvents } from './live-events';
 import { LiveVehicles } from './live-vehicles';
 import { useAndroidBack } from '../hooks/useAndroidBack';
+import { LiveOverstay, OverstayCard } from './live-overstay';
+import { VisitorTimeline } from './visitor-timeline';
 
 const tabs = [
   ['Home', 'home-outline'], ['Visitors', 'people-outline'], ['Scan QR', 'qr-code-outline'], ['History', 'time-outline'], ['More', 'grid-outline'],
 ] as const satisfies readonly [string, IconName][];
 type Screen = (typeof tabs)[number][0] | 'New visitor' | 'Visitor details' | 'Visitor exit' | 'Expected visitors' | 'My Shift' |
-  'Attendance' | 'Shift Handover' | 'Incident Report' | 'Flat Directory' | 'Notifications' | 'My Profile' | 'Settings' | 'Help & Support' | 'About' | 'AI Guard Assistant' | 'Parcels' | 'Event Entry';
+  'Attendance' | 'Shift Handover' | 'Incident Report' | 'Flat Directory' | 'Notifications' | 'My Profile' | 'Settings' | 'Help & Support' | 'About' | 'AI Guard Assistant' | 'Parcels' | 'Event Entry' | 'Overstay Visitors' | 'Visitor Timeline';
 type MenuItem = [Screen, Category | 'All'];
 const quick: { title: string; screen: Screen; icon: IconName; tint: string; category?: Category }[] = [
   { title: 'New Guest Entry', screen: 'New visitor', icon: 'person-add-outline', tint: '#DCEFFF', category: 'Guest' },
@@ -37,7 +39,7 @@ const quick: { title: string; screen: Screen; icon: IconName; tint: string; cate
   { title: 'Vehicle Entry', screen: 'New visitor', icon: 'car-sport-outline', tint: '#D9F7ED', category: 'Vehicle' },
   { title: 'Guest Check-out', screen: 'Visitor exit', icon: 'exit-outline', tint: '#FFF0D5' },
 ];
-const operational: Screen[] = ['Visitors', 'Expected visitors', 'Scan QR', 'History', 'New visitor', 'Visitor details', 'Visitor exit', 'Attendance', 'Shift Handover', 'Incident Report', 'Flat Directory', 'Notifications', 'Event Entry'];
+const operational: Screen[] = ['Visitors', 'Expected visitors', 'Scan QR', 'History', 'New visitor', 'Visitor details', 'Visitor exit', 'Attendance', 'Shift Handover', 'Incident Report', 'Flat Directory', 'Notifications', 'Event Entry', 'Overstay Visitors', 'Visitor Timeline'];
 const format = (date: number | string, timezone?: string | null) => {
   const value = new Date(date);
   try { return value.toLocaleString(undefined, { timeZone: timezone || undefined }); }
@@ -111,23 +113,30 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
   const [read, setRead] = useState<string[]>([]);
   const [notes, setNotes] = useState<{ handovers: Note[]; incidents: Note[] }>({ handovers: [], incidents: [] });
   const [directory, setDirectory] = useState('');
+  /** Where Back from a visitor's details returns to (the dashboard, or the overstay list it was opened from). */
+  const [origin, setOrigin] = useState<Screen>('Home');
   const sequence = useRef(0);
   const assignment = dashboard?.assignment;
   const pending = visits.filter(row => visitStatus(row, now) === 'Pending');
   const inside = visits.filter(row => row.status === 'Inside');
   const open = (next: Screen, kind: Category | 'All' = 'All') => setPage([next, kind]);
+  function back() {
+    if (screen === 'Visitor Timeline') open('Visitor details');
+    else if (screen === 'Visitor details') { open(origin); setOrigin('Home'); }
+    else open('Home');
+  }
   useAndroidBack(() => {
     if (screen === 'Home') return false;
-    open('Home');
+    back();
     return true;
   });
-  function details(id: string) { setSelected(id); open('Visitor details'); }
+  function details(id: string, from: Screen = 'Home') { setSelected(id); setOrigin(from); open('Visitor details'); }
   // A tapped push notification opens its visitor, or the notification list.
   const alert = useOpenedAlert();
   useEffect(() => {
     if (!alert || preview) return;
     const show = setTimeout(() => {
-      if (alert.visitorId) setSelected(alert.visitorId);
+      if (alert.visitorId) { setSelected(alert.visitorId); setOrigin('Home'); }
       setPage([alert.visitorId ? 'Visitor details' : 'Notifications', 'All']);
       clearOpenedAlert();
     }, 0);
@@ -173,7 +182,13 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
       const another = () => { setEntry(count => count + 1); open('New visitor', screen === 'New visitor' ? category : 'All'); };
       if (screen === 'New visitor') return <GuestEntry key={key + entry} category={category} society={assignment?.societyName ?? ''} onDone={() => open('Home')} onNew={another} onChanged={onChanged} />;
       if (screen === 'Visitor exit') return <GuestCheckout key={key} onChanged={onChanged} />;
-      return <GuestStatus key={key + selected} id={selected} onClose={() => open('Home')} onNew={another} onChanged={onChanged} />;
+      return <GuestStatus key={key + selected} id={selected} gateId={assignment?.gateId} onClose={back} onNew={another} onChanged={onChanged}
+        onTimeline={() => open('Visitor Timeline')} />;
+    }
+    if (screen === 'Visitor Timeline' || screen === 'Overstay Visitors') {
+      if (!modules.includes('visitors')) return <GuardEmpty title="Visitor management is not enabled" copy="Your society has not enabled the visitor module." />;
+      if (screen === 'Visitor Timeline') return <VisitorTimeline key={key + selected} id={selected} onBack={back} />;
+      return <LiveOverstay key={key} onOpen={id => details(id, 'Overstay Visitors')} />;
     }
     const visitMode = ({ Visitors: 'all', History: 'history', 'Flat Directory': 'flats' } as const)[screen as 'Visitors' | 'History' | 'Flat Directory'];
     if (visitMode) {
@@ -197,7 +212,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
   })();
   const alertLabel = t('Notifications') + (preview && visits.some(item => !read.includes(item.id)) ? ' •' : '');
   return <GuardTheme theme={preferences.theme}>
-    <GuardHeader title={t(screen === 'Home' ? 'Gate dashboard' : !preview && screen === 'New visitor' && !['Domestic staff', 'Vehicle'].includes(category) ? 'New Guest Entry' : !preview && screen === 'Visitor exit' ? 'Guest Check-out' : screen === 'Visitors' && category === 'Vehicle' ? 'Vehicles' : screen)} back={tabs.some(([label]) => screen === label) ? undefined : () => open('Home')}
+    <GuardHeader title={t(screen === 'Home' ? 'Gate dashboard' : !preview && screen === 'New visitor' && !['Domestic staff', 'Vehicle'].includes(category) ? 'New Guest Entry' : !preview && screen === 'Visitor exit' ? 'Guest Check-out' : screen === 'Visitors' && category === 'Vehicle' ? 'Vehicles' : screen)} back={tabs.some(([label]) => screen === label) ? undefined : back}
       action={<GuardButton label={alertLabel} icon="notifications-outline" iconOnly secondary onPress={() => open('Notifications')} />} />
     <GuardScroll key={screen + category} refresh={onRefresh ? <RefreshControl refreshing={Boolean(busy)} onRefresh={onRefresh} /> : undefined}>
       {preview && <GuardNotice text="Development preview · Sample records only. Never use this workspace to authorize real entry." />}
@@ -227,6 +242,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
               onPress={() => open(target, label === 'Staff inside' ? 'Domestic staff' : label === 'Vehicles inside' ? 'Vehicle' : 'All')}><GuardCard>
               <Text style={{ color: '#526783', backgroundColor: '#E4F4F5', padding: 4, borderRadius: 5, fontSize: 12, fontWeight: '700' }}>{label}</Text><GuardTitle>{count}</GuardTitle></GuardCard></Pressable>)}</View></>
               : <GuardEmpty title="Statistics unavailable" copy="Pull down to refresh." />}
+          {!preview && dashboard && modules.includes('visitors') && <OverstayCard version={dashboard} onOpen={() => open('Overstay Visitors')} />}
           <GuardTitle>{t('Quick actions')}</GuardTitle><QuickActions onSelect={setPage} />
           {!preview && dashboard && <>
             <GuardCard><GuardTitle>{t('My Shift')}</GuardTitle>
