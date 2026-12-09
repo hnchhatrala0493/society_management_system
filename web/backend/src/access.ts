@@ -15,6 +15,8 @@ const grants = new Schema({
   status: { type: String, enum: ['PENDING', 'APPROVED', 'REVOKED'], default: 'APPROVED', required: true },
 }, { strict: 'throw', timestamps: true });
 grants.index({ userId: 1, societyId: 1 }, { unique: true });
+// Platform statistics count administrators by role (statistics.ts).
+grants.index({ role: 1, status: 1, societyId: 1 });
 export const AdminGrant = model('AdminGrant', grants);
 
 export const forbidden = () => new HttpError(403, 'ADMIN_ACCESS_REQUIRED', 'Administrator access is required for this society');

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { apiRequest } from '../services/api';
+import { GuardMaintenanceCard, type GuardMaintenance } from './maintenance';
 import { languageOptions, translator, useGuardPreferences } from './preferences';
 import { GuardBadge, GuardButton, GuardCard, GuardHeader, GuardHero, GuardLoading, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle, guardStyles, type IconName } from './ui';
 
@@ -10,6 +11,8 @@ export type ShiftInfo = { shiftId: string; societyName: string; gateName: string
 export type DutyStatus = {
   onDuty: boolean; serverTime: string; society: { id: string; name: string } | null; gate: { id: string; name: string } | null;
   currentShift: ShiftInfo | null; nextShift: ShiftInfo | null; secondsUntilChange: number | null; message: string | null;
+  /** Guard App maintenance mode of that society; null without a society. */
+  maintenance?: GuardMaintenance | null;
 };
 type Profile = { fullName: string | null; mobileNumber: string | null; employeeCode: string | null; securityAgency: string | null };
 type Attendance = { id?: string; attendanceId?: string; shiftId: string; inAt?: string; outAt?: string | null; scheduledStart: string | null; scheduledEnd: string | null; lateMinutes: number };
@@ -66,6 +69,7 @@ export function OffDutyDashboard({ duty, receivedAt, busy, error, onRefresh, onL
       <GuardHero title={(profile?.fullName || 'Guard')} copy={[duty.society?.name, duty.gate?.name].filter(Boolean).join(' · ') || 'No gate scheduled yet'}>
         <GuardBadge label={t('Off Duty')} tone="warning" />
       </GuardHero>
+      {duty.maintenance?.enabled && <GuardMaintenanceCard maintenance={{ ...duty.maintenance, checkedAt: duty.serverTime }} timezone={next?.timezone} busy={busy} onRefresh={onRefresh} />}
       <GuardNotice text={duty.message ?? 'You are currently off duty. Gate operations will be available during your authorized shift.'} />
       {error && <GuardNotice text={error} error />}
       {loadError && <GuardNotice text={loadError} error />}

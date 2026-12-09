@@ -19,6 +19,7 @@ import { DailyHelpManagement } from './DailyHelpManagement';
 import { ParkingManagement } from './ParkingManagement';
 import { QuickActions } from './QuickActions';
 import { availableActions } from './quick-actions';
+import { SocietyStatisticsPanel } from '../components/Statistics';
 
 const VisitorChart = lazy(() => import('./VisitorChart'));
 const Analytics = lazy(() => import('./Analytics'));
@@ -143,6 +144,7 @@ export function Dashboard({ data, administrator, society, sessionId }: {
           prior={definition.key === 'visitorsToday' ? data.metrics.visitorsYesterday : null} />;
       })}
     </div>
+    <SocietyStatisticsPanel society={society} sessionId={sessionId} />
     {(data.visitors || actions) && <div className={data.visitors && actions ? 'dashboard-primary' : undefined}>
       <Chart data={data} society={society} sessionId={sessionId} />
       <QuickActions society={society} sessionId={sessionId} />

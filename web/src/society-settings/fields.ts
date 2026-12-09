@@ -1,8 +1,8 @@
 /* The settings form is drawn from the field list the API sends. The same rules are in app/src/services/societySettings.ts. */
-export type FieldType = 'boolean' | 'integer' | 'money' | 'text' | 'multiline' | 'email' | 'phone' | 'url' | 'date' | 'select' | 'choices' | 'list';
+export type FieldType = 'boolean' | 'integer' | 'money' | 'text' | 'multiline' | 'email' | 'phone' | 'url' | 'date' | 'datetime' | 'select' | 'choices' | 'list';
 export type Field = {
   key: string; label: string; type: FieldType; help: string | null; group: string | null; min: number | null; max: number | null;
-  options: [string, string][] | null; optional: boolean; confirm: { text: string; when?: 'off' } | null; locked: boolean;
+  options: [string, string][] | null; optional: boolean; confirm: { text: string; when?: 'off' | 'on' } | null; locked: boolean;
 };
 export type Category = {
   key: string; path: string; title: string; description: string; icon: string; fields: Field[]; values: Record<string, unknown>;
@@ -15,6 +15,14 @@ export type History = {
   pagination: { page: number; limit: number; total: number; hasMore: boolean };
 };
 
+/** An ISO time as the value of a datetime-local input, in this browser's time zone. */
+export function toLocalInput(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (number: number) => String(number).padStart(2, '0');
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+}
+
 /** What the inputs hold: numbers, amounts and lists as the text being typed. */
 export type Draft = Record<string, boolean | string | string[]>;
 
@@ -26,6 +34,7 @@ export function toDraft(category: Category): Draft {
       case 'choices': return [field.key, Array.isArray(value) ? value as string[] : []];
       case 'list': return [field.key, Array.isArray(value) ? value.join('\n') : ''];
       case 'money': return [field.key, typeof value === 'number' ? String(value / 100) : ''];
+      case 'datetime': return [field.key, typeof value === 'string' && value ? toLocalInput(value) : ''];
       default: return [field.key, value === null || value === undefined ? '' : String(value)];
     }
   }));
@@ -53,6 +62,10 @@ export function readField(field: Field, input: Draft[string] | undefined): { val
     return within(minor) ? { value: minor } : { value: null, error: limits(field, 100) };
   }
   if (!text) return field.optional ? { value: '' } : { value: '', error: field.label + ' is required.' };
+  if (field.type === 'datetime') {
+    const time = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text) ? new Date(text).getTime() : NaN;
+    return Number.isNaN(time) ? { value: '', error: 'Enter a date and time.' } : { value: new Date(time).toISOString() };
+  }
   const error = /[<>]/.test(text) && field.type !== 'url' ? 'Remove the < and > signs.'
     : field.max !== null && text.length > field.max ? 'Keep this within ' + field.max + ' characters.'
     : (field.type === 'text' || field.type === 'multiline') && field.min !== null && text.length < field.min ? 'Enter at least ' + field.min + ' characters.'
@@ -71,7 +84,8 @@ export function readDraft(category: Category, draft: Draft) {
     const { value, error } = readField(field, draft[field.key]);
     values[field.key] = value;
     if (error) errors[field.key] = error;
-    if (field.confirm && !same(before[field.key], draft[field.key]) && (field.confirm.when !== 'off' || value === false)) warnings.push({ label: field.label, text: field.confirm.text });
+    const asked = field.confirm?.when === 'off' ? value === false : field.confirm?.when === 'on' ? value === true : true;
+    if (field.confirm && !same(before[field.key], draft[field.key]) && asked) warnings.push({ label: field.label, text: field.confirm.text });
   }
   return { values, errors, warnings };
 }
@@ -96,5 +110,6 @@ export function display(change: Pick<Change, 'type' | 'options'>, value: unknown
   if (value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)) return 'None';
   const label = (code: unknown) => change.options?.find(([option]) => option === code)?.[1] ?? String(code);
   if (Array.isArray(value)) return value.map(label).join(', ');
+  if (change.type === 'datetime') return new Date(String(value)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
   return change.type === 'money' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(Number(value) / 100) : label(value);
 }

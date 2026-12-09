@@ -22,6 +22,7 @@ import { LiveVehicles } from './live-vehicles';
 import { useAndroidBack } from '../hooks/useAndroidBack';
 import { LiveOverstay, OverstayCard } from './live-overstay';
 import { VisitorTimeline } from './visitor-timeline';
+import { GuardMaintenanceCard, MAINTENANCE_SCREENS, type GuardMaintenance } from './maintenance';
 
 const tabs = [
   ['Home', 'home-outline'], ['Visitors', 'people-outline'], ['Scan QR', 'qr-code-outline'], ['History', 'time-outline'], ['More', 'grid-outline'],
@@ -94,10 +95,12 @@ function Notes({ handover, pending, inside, saved, onSave }: {
     {saved.map(row => <GuardCard key={row.stamp}><GuardBadge label="Saved in this preview session" /><GuardText>{row.text}</GuardText><GuardText muted>{format(row.stamp)}</GuardText></GuardCard>)}</>;
 }
 
-export function GuardWorkspace({ dashboard, preview = false, error, busy, canSelect, onSelect, onRefresh, onChanged, onLogout, dutyNote }: {
+export function GuardWorkspace({ dashboard, preview = false, error, busy, canSelect, onSelect, onRefresh, onChanged, onLogout, dutyNote, maintenance }: {
   dashboard?: Dashboard; preview?: boolean; error?: string; busy?: boolean; canSelect?: boolean; onSelect?: () => void; onRefresh?: () => void; onChanged?: () => void; onLogout: () => void;
   /** Server-provided on-duty summary (gate, shift end, countdown). */
   dutyNote?: string;
+  /** Set while the society keeps the Guard App in maintenance: only the screens of MAINTENANCE_SCREENS open. */
+  maintenance?: GuardMaintenance;
 }) {
   const { preferences, save } = useGuardPreferences();
   const t = translator(preferences.language);
@@ -169,9 +172,11 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
   const blocked = !preview && operational.includes(screen);
   const stats = dashboard?.statistics;
   const modules = assignment?.enabledModules ?? [];
+  const notice = maintenance ? <GuardMaintenanceCard maintenance={maintenance} timezone={tz} busy={busy} onRefresh={onRefresh} onOpen={next => open(next)} /> : null;
   // Signed-in guards always work against the Guard API; sample data exists only in the development preview.
   const liveScreen = (() => {
     if (preview || !dashboard) return undefined;
+    if (maintenance && !(MAINTENANCE_SCREENS as readonly string[]).includes(screen)) return notice;
     const key = assignment?.id + screen + category;
     if (category === 'Domestic staff' && ['New visitor', 'Visitors'].includes(screen)) {
       return modules.includes('dailyHelp') ? <LiveDailyHelp key={key} /> : <GuardEmpty title="Daily help is not enabled" copy="Your society has not enabled domestic staff management." />;
@@ -225,6 +230,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
             <GuardBadge label={preview ? duty : t('On Duty')} tone={preview && duty === 'Off duty' ? 'neutral' : 'success'} />
           </GuardHero>
           {dutyNote && <GuardNotice text={dutyNote} />}
+          {maintenance && notice}
           <GuardCard><GuardTitle>{t('My Shift')}</GuardTitle><GuardText muted>{format(now, tz)}</GuardText>
             {assignment && <GuardText>{format(assignment.startsAt, tz)} – {format(assignment.endsAt, tz)}</GuardText>}
             <View style={guardStyles.wrap}><GuardButton label={t('My Shift')} icon="time-outline" secondary onPress={() => open('My Shift')} />
@@ -243,7 +249,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
               <Text style={{ color: '#526783', backgroundColor: '#E4F4F5', padding: 4, borderRadius: 5, fontSize: 12, fontWeight: '700' }}>{label}</Text><GuardTitle>{count}</GuardTitle></GuardCard></Pressable>)}</View></>
               : <GuardEmpty title="Statistics unavailable" copy="Pull down to refresh." />}
           {!preview && dashboard && modules.includes('visitors') && <OverstayCard version={dashboard} onOpen={() => open('Overstay Visitors')} />}
-          <GuardTitle>{t('Quick actions')}</GuardTitle><QuickActions onSelect={setPage} />
+          {!maintenance && <><GuardTitle>{t('Quick actions')}</GuardTitle><QuickActions onSelect={setPage} /></>}
           {!preview && dashboard && <>
             <GuardCard><GuardTitle>{t('My Shift')}</GuardTitle>
               <GuardBadge label={(stats?.currentShift.state ?? 'NOT_STARTED').replaceAll('_', ' ').toLowerCase()} tone={stats?.currentShift.state === 'ON_DUTY' ? 'success' : 'neutral'} />

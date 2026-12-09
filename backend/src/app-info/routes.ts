@@ -10,6 +10,7 @@ import { Delivery, MaintenanceRequest, Notice, NoticeRead, Notification, Society
 import { noticesFor } from '../notices/visibility.js';
 import { membershipContext, profile, residentDashboard, type Identity } from '../resident/service.js';
 import { flatLabels, invitationView, visitorView } from '../visitors/common.js';
+import { maintenanceStatus } from '../society-settings/maintenance-mode.js';
 
 const modules = ['visitors', 'deliveries', 'notices', 'maintenance', 'family', 'notifications'] as const;
 const API_VERSION = '1.0.0';
@@ -75,6 +76,17 @@ async function recentActivity(scope: { societyId: string; flatId: string; blockI
 
 export function appRoutes(config: Config) {
   return [
+    define({ method: 'get', path: '/app/maintenance', tag: 'App', summary: 'Whether the Resident App of your active society is in maintenance, with the notice to show',
+      // Answers during maintenance too (maintenance-mode.ts). Only the active society of the session is ever read.
+      run: async ({ identity }) => {
+        const { active } = await membershipContext(identity);
+        if (!active) return { societyId: null, societyName: null, enabled: false, title: null, message: null, expectedEndAt: null, contact: null, checkedAt: new Date().toISOString() };
+        const [status, society] = await Promise.all([maintenanceStatus(active.society.id, 'residentApp'), Society.findById(active.society.id).select('name contact').lean()]);
+        // The society office's published contact details, never a person's own number.
+        const contact = status.enabled && (society?.contact?.officeMobile || society?.contact?.officeEmail)
+          ? { phone: society.contact.officeMobile || null, email: society.contact.officeEmail || null } : null;
+        return { societyId: active.society.id, societyName: society?.name ?? active.society.name, ...status, ...(!status.enabled && { title: null, message: null, expectedEndAt: null }), contact, checkedAt: new Date().toISOString() };
+      } }),
     define({ method: 'get', path: '/app/bootstrap', tag: 'App', summary: 'Everything the app needs after the splash screen, in one call',
       run: async ({ identity }) => {
         const { context, staff } = await activeContext(identity);

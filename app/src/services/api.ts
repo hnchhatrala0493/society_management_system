@@ -107,7 +107,19 @@ function rotate(current: Tokens, generation: number) {
   return refresh;
 }
 
+const maintenanceListeners = new Set<() => void>();
+/** Called when the server refuses a request because the active society's Resident App is in maintenance. */
+export function onSocietyMaintenance(listener: () => void) { maintenanceListeners.add(listener); return () => { maintenanceListeners.delete(listener); }; }
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}, read?: (response: Response) => Promise<T>) {
+  try { return await sessionRequest<T>(path, options, read); }
+  catch (error) {
+    if (error instanceof ApiError && error.code === 'SOCIETY_MAINTENANCE') maintenanceListeners.forEach(listener => listener());
+    throw error;
+  }
+}
+
+async function sessionRequest<T>(path: string, options: RequestInit, read?: (response: Response) => Promise<T>) {
   const current = session;
   if (!current) throw new ApiError(401, 'Sign in to continue.');
   const generation = revision;

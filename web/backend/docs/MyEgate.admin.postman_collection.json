@@ -635,6 +635,40 @@
       }
     },
     {
+      "name": "GET /admin/dashboard/statistics",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/dashboard/statistics?societyId={{societyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "dashboard",
+            "statistics"
+          ],
+          "query": [
+            {
+              "key": "societyId",
+              "value": "{{societyId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "GET /admin/dashboard/visitor-activity",
       "request": {
         "method": "GET",
@@ -2592,6 +2626,116 @@
             "societies",
             "{{setupSocietyId}}",
             "audit-logs"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/statistics",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/statistics",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "statistics"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/statistics/societies",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/statistics/societies?search=&status=ALL&city=&sort=newest&page=1&limit=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "statistics",
+            "societies"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": ""
+            },
+            {
+              "key": "status",
+              "value": "ALL"
+            },
+            {
+              "key": "city",
+              "value": ""
+            },
+            {
+              "key": "sort",
+              "value": "newest"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "10"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/statistics/societies/{{setupSocietyId}}",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/statistics/societies/{{setupSocietyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "statistics",
+            "societies",
+            "{{setupSocietyId}}"
           ]
         }
       }
@@ -7617,6 +7761,80 @@
             "daily-help",
             "{{helperId}}",
             "reactivate"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/resident-app-maintenance",
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"{{settingsRevision}}\",\n  \"values\": {\n    \"enabled\": false,\n    \"title\": \"App Under Maintenance\",\n    \"message\": \"We are improving your experience.\",\n    \"expectedEndAt\": \"\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/resident-app-maintenance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "resident-app-maintenance"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/guard-app-maintenance",
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"{{settingsRevision}}\",\n  \"values\": {\n    \"enabled\": false,\n    \"title\": \"App Under Maintenance\",\n    \"message\": \"We are improving your experience.\",\n    \"expectedEndAt\": \"\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/guard-app-maintenance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "guard-app-maintenance"
           ]
         }
       }

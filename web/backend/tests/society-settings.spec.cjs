@@ -65,8 +65,9 @@ describe('Society settings (Admin Web)', { skip: !(process.env.TEST_MONGODB_URI 
   test('1. the Society Admin of A reads and saves every category of A', async () => {
     const all = await call('admin', 'get', base);
     assert.equal(all.society.id, a.id);
-    assert.equal(all.categories.length, 10);
-    for (const row of all.categories.filter(item => item.key !== 'maintenance')) {
+    assert.equal(all.categories.length, 12);
+    // Maintenance mode of the apps has its own spec (statistics.spec.cjs).
+    for (const row of all.categories.filter(item => !['maintenance', 'residentAppMaintenance', 'guardAppMaintenance'].includes(item.key))) {
       const flip = row.fields.find(field => field.type === 'boolean' && !['enabled', 'qrPassesEnabled'].includes(field.key));
       const saved = await save('admin', row.key, flip ? { [flip.key]: !row.values[flip.key] } : row.key === 'general' ? { description: 'Quiet homes' } : { defaultExpiryDays: 5 });
       if (flip) assert.equal(saved.values[flip.key], !row.values[flip.key], row.key);

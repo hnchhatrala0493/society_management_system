@@ -12,6 +12,7 @@ import { portalRoleTemplates } from './role-registry';
 import { SecurityGuard } from './dashboard.models';
 import { Floor, AuditLog, SocietyCommittee } from './setup/models';
 import { activate, audit, changeStatus, type Actor } from './setup/service';
+import { platformSocietyStatistics, platformStatistics, societyListQuery, societyStatisticsList } from './statistics';
 
 export const pageQuery = z.strictObject({
   page: z.coerce.number().int().min(1).max(10000).default(1),
@@ -67,6 +68,10 @@ export function platformRoutes(actorFor: (req: Request) => Promise<Actor>, recor
       await Session.updateMany({ userId, channel: 'web-admin', revokedAt: null }, { $set: { revokedAt: new Date() } });
       await audit(actor, id, 'administrator.revoked', userId);
     } },
+    // Counts only, from the stored records (statistics.ts). No names or numbers of people.
+    { method: 'get', path: '/super-admin/statistics', output: object, run: () => platformStatistics() },
+    { method: 'get', path: '/super-admin/statistics/societies', output: object, run: req => societyStatisticsList(societyListQuery.parse(req.query)) },
+    { method: 'get', path: '/super-admin/statistics/societies/:id', output: object, run: req => platformSocietyStatistics(String(req.params.id)) },
     { method: 'get', path: '/super-admin/admins', output: response, run: req => admins(req) },
     { method: 'get', path: '/super-admin/users', output: response, async run(req, actor) {
       const { page, limit } = pageQuery.parse(req.query);

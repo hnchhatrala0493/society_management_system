@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { ApiError, apiRequest, endSession, onShiftRequired, useSession } from '../services/api';
+import { ApiError, apiRequest, endSession, onShiftRequired, onSocietyMaintenance, useSession } from '../services/api';
 import { countdown, OffDutyDashboard, useCountdown, type DutyStatus } from '../guard/off-duty';
 import { useAndroidBack } from '../hooks/useAndroidBack';
 import { closeRealtime, refreshRealtimeRooms, useRealtime } from '../hooks/useRealtime';
@@ -84,6 +84,15 @@ function LiveGuard() {
   const left = useCountdown(duty?.status.secondsUntilChange ?? null, duty?.receivedAt ?? 0);
   // A gate action refused because the shift ended: reload so the off-duty screen replaces the workspace.
   useEffect(() => onShiftRequired(() => void load()), [load]);
+  // Refused because the society switched the Guard App into maintenance (or back): reload to show the current state.
+  useEffect(() => onSocietyMaintenance(() => void load()), [load]);
+  // While maintenance is on, ask now and then so the workspace reopens by itself when the Society Admin ends it.
+  const maintenance = useMemo(() => duty?.status.maintenance?.enabled ? { ...duty.status.maintenance, checkedAt: duty.status.serverTime } : undefined, [duty]);
+  useEffect(() => {
+    if (!maintenance) return;
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 60_000);
+    return () => clearInterval(timer);
+  }, [maintenance, load]);
   useAndroidBack(() => {
     if (!choosing || !dashboard) return false;
     setChoosing(false);
@@ -96,7 +105,7 @@ function LiveGuard() {
   const current = duty?.status.currentShift;
   const dutyNote = current ? `On duty · ${current.gateName} · until ${new Date(current.endsAt).toLocaleTimeString([], { timeZone: current.timezone, hour: '2-digit', minute: '2-digit' })}`
     + (left !== null ? ` (gate access ends in ${countdown(left)})` : '') : undefined;
-  if (dashboard && !choosing) return <GuardWorkspace dashboard={dashboard} busy={busy} error={error} dutyNote={dutyNote}
+  if (dashboard && !choosing) return <GuardWorkspace dashboard={dashboard} busy={busy} error={error} dutyNote={dutyNote} maintenance={maintenance}
     canSelect={(selection?.assignments.length ?? 0) > 1} onSelect={() => setChoosing(true)} onRefresh={() => void load()} onChanged={refreshQuietly} onLogout={logout} />;
 
   return <GuardTheme theme={preferences.theme}><GuardHeader title={t('Select assignment')} back={dashboard ? () => setChoosing(false) : undefined} />

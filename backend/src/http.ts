@@ -22,6 +22,8 @@ export function errorResponse(error: unknown) {
   if (error instanceof HttpError) {
     // A `field` property names the input the message is about (credential policy errors), never any value.
     const field = 'field' in error && typeof error.field === 'string' ? error.field : undefined;
+    // Errors that carry their own details (MaintenanceError) pass them on as they are.
+    if ('details' in error && Array.isArray(error.details)) return { status: error.status, code: error.code, message: error.message, details: error.details as unknown[] };
     return { status: error.status, code: error.code, message: error.message, details: field ? [{ path: field, code: 'invalid' }] : [] };
   }
   if (typeof error === 'object' && error !== null && 'type' in error) {

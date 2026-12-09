@@ -14,7 +14,7 @@
     "docs:postman": "node scripts/generate-postman.cjs",
     "migrate:credentials": "node --env-file-if-exists=.env dist/migrate-credentials.js",
     "start": "node --env-file-if-exists=.env dist/serve.js",
-    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/otp-inbox.spec.cjs tests/credentials.spec.cjs tests/resident-auth.spec.cjs tests/resident-onboarding.spec.cjs tests/phase3.spec.cjs tests/locations.spec.cjs tests/locations-seed.spec.cjs tests/society-services.spec.cjs tests/household.spec.cjs tests/community.spec.cjs tests/society-settings.spec.cjs tests/daily-help.spec.cjs tests/add-society.spec.cjs",
+    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/otp-inbox.spec.cjs tests/credentials.spec.cjs tests/resident-auth.spec.cjs tests/resident-onboarding.spec.cjs tests/phase3.spec.cjs tests/locations.spec.cjs tests/locations-seed.spec.cjs tests/society-services.spec.cjs tests/household.spec.cjs tests/community.spec.cjs tests/society-settings.spec.cjs tests/daily-help.spec.cjs tests/add-society.spec.cjs tests/maintenance-mode.spec.cjs",
     "service-categories": "node --env-file-if-exists=.env dist/society-services/cli.js",
     "seed:locations": "npm run build && node --env-file-if-exists=.env dist/locations/seed.js",
     "locations:import": "node --env-file-if-exists=.env dist/locations/cli.js",

@@ -5,6 +5,7 @@ import { HttpError } from '../../../backend/src/http';
 import { forbidden, requireActiveSociety, type Permission } from './access';
 import { audit } from './setup/service';
 import * as data from './dashboard.service';
+import { societyDashboardStatistics } from './statistics';
 
 const scoped = z.strictObject({ societyId: objectId.optional() });
 const periods = ['today', 'last7', 'last30', 'thisMonth', 'lastMonth', 'custom'] as const;
@@ -62,6 +63,15 @@ const dashboard = z.object({ metrics, visitors: visitorActivity.nullable(), occu
   events: events.nullable(), approvals: approvals.nullable(), unreadNotifications: counter });
 const notification = z.object({ id: objectId, title: text, message: text, type: text, isRead: z.boolean(), createdAt: time });
 const empty = z.object({});
+/** Sections the administrator's role may not read are null. */
+const societyStatistics = z.object({
+  flats: occupancy.nullable(),
+  residents: z.object({ approvedMemberships: counter, members: counter, activeMembers: counter, inactiveMembers: counter, pendingMemberships: counter,
+    owners: counter, tenants: counter, familyMembers: counter }).nullable(),
+  guards: z.object({ guards: counter, activeGuards: counter, inactiveGuards: counter }).nullable(),
+  visitors: z.object({ insideNow: counter, today: counter, day: z.iso.date() }).nullable(),
+  generatedAt: time,
+});
 
 type Route = {
   method: 'get' | 'post' | 'patch' | 'delete'; path: string; permission: Permission;
@@ -89,6 +99,7 @@ export function dashboardRoutes(identity: (req: Request) => Promise<Identity>) {
     { method: 'get', path: '/admin/dashboard', dateRange: true, permission: overview, output: dashboard,
       run: (context, userId, _, range) => data.dashboard(context, userId, range) },
     { method: 'get', path: '/admin/dashboard/summary', permission: overview, output: metrics, run: context => data.summary(context) },
+    { method: 'get', path: '/admin/dashboard/statistics', permission: overview, output: societyStatistics, run: context => societyDashboardStatistics(context) },
     { method: 'get', path: '/admin/dashboard/visitor-activity', dateRange: true, permission: 'visitors:read', output: visitorActivity,
       run: async (context, _, req, range) => {
         const result = await data.visitorActivity(context, range ?? data.defaultRange(context.timezone), !req.query.societyId);

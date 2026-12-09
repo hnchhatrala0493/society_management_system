@@ -2,6 +2,7 @@ import { Stack, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppLoadingScreen } from '../startup/AppLoadingScreen';
+import { MaintenanceGate } from '../maintenance';
 import { usePushNotifications } from '../push';
 import { hideNativeSplash } from '../startup/nativeSplash';
 import { StartupRoutingContext } from '../startup/routing';
@@ -49,6 +50,8 @@ function StartupRoot() {
       >
         <Stack.Screen name="index" options={{ contentStyle: { backgroundColor: '#B6DDFF' }, animation: 'none' }} />
       </Stack>
+      {/* The active society's Resident App maintenance mode covers every screen except sign-in and switching society. */}
+      <MaintenanceGate enabled={canShowRoutes && !demoSignedIn} />
       {!canShowRoutes && <View style={StyleSheet.absoluteFill}>
         <AppLoadingScreen
           phase={state.status === 'loading' ? state.phase : state.status === 'ready' ? 'finalizing' : 'initializing'}

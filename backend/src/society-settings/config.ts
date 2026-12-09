@@ -11,7 +11,7 @@ import { z } from 'zod';
  * The general and maintenance categories are owned by Society and MaintenanceSetting (service.ts).
  * Every default is what the product did before the setting existed.
  */
-export type FieldType = 'boolean' | 'integer' | 'money' | 'text' | 'multiline' | 'email' | 'phone' | 'url' | 'date' | 'select' | 'choices' | 'list';
+export type FieldType = 'boolean' | 'integer' | 'money' | 'text' | 'multiline' | 'email' | 'phone' | 'url' | 'date' | 'datetime' | 'select' | 'choices' | 'list';
 export type Field = {
   key: string; label: string; type: FieldType; help?: string; group?: string;
   min?: number; max?: number; options?: readonly (readonly [string, string])[];
@@ -20,8 +20,10 @@ export type Field = {
   default?: unknown; store?: 'flag' | 'policy'; flag?: string;
   /** Society.moduleConfig key: when the platform switched that module off, the field is locked at false. */
   module?: string;
-  /** Asked before saving: on any change, or only when a switch is turned off. */
-  confirm?: { text: string; when?: 'off' };
+  /** Asked before saving: on any change, or only when a switch is turned off or on. */
+  confirm?: { text: string; when?: 'off' | 'on' };
+  /** A date and time that must be in the future when it is saved. */
+  future?: boolean;
 };
 export type Category = { key: string; path: string; title: string; description: string; icon: string; fields: Field[] };
 
@@ -34,6 +36,18 @@ const text = (key: string, label: string, max: number, more: Partial<Field> = {}
 export const publishingRoles = [['SOCIETY_MANAGER', 'Society manager'], ['COMMITTEE_MEMBER', 'Committee member'], ['ACCOUNTANT', 'Accountant'], ['SECURITY_SUPERVISOR', 'Security supervisor'], ['MAINTENANCE_MANAGER', 'Maintenance manager']] as const;
 export const committeePositions = [['CHAIRMAN', 'Chairman'], ['SECRETARY', 'Secretary'], ['TREASURER', 'Treasurer'], ['MANAGER', 'Manager'], ['MEMBER', 'Committee member']] as const;
 const codes = (list: readonly (readonly [string, string])[]) => list.map(([code]) => code);
+
+/** Maintenance mode of one app. Each app is its own category, so it is saved, dated and audited on its own. */
+function maintenanceMode(key: string, path: string, title: string, app: string, heading: string, message: string, warning: string): Category {
+  return { key, path, title, icon: 'construct', description: 'Show a maintenance screen in the ' + app, fields: [
+    off('enabled', 'Maintenance mode', 'While on, the ' + app + ' of this society shows the maintenance screen. The server enforces it.', { confirm: { text: warning, when: 'on' } }),
+    text('title', 'Maintenance title', 80, { optional: false, min: 3, default: heading, group: 'What people see' }),
+    { key: 'message', label: 'Maintenance message', type: 'multiline', max: 500, default: message, group: 'What people see' },
+    { key: 'expectedEndAt', label: 'Expected completion', type: 'datetime', optional: true, default: '', future: true, group: 'What people see',
+      help: 'Optional. Shown to people as an estimate; maintenance stays on until you switch it off.' },
+  ] };
+}
+export const maintenanceModeKeys = { residentApp: 'residentAppMaintenance', guardApp: 'guardAppMaintenance' } as const;
 
 export const categories: Category[] = [
   { key: 'general', path: 'general', title: 'General', icon: 'business', description: 'Name, address and office contacts', fields: [
@@ -118,6 +132,10 @@ export const categories: Category[] = [
     cap('defaultExpiryDays', 'Default expiry in days', 1, 365, 'For a notice without its own expiry. Leave empty for none.', { group: 'Publishing' }),
     { key: 'notify', label: 'Tell residents about', type: 'select', options: [['ALL', 'Every notice'], ['IMPORTANT', 'Important and urgent notices'], ['NONE', 'No notices']], default: 'ALL', group: 'Notifications' },
   ] },
+  maintenanceMode('residentAppMaintenance', 'resident-app-maintenance', 'Resident App maintenance', 'Resident App', 'App Under Maintenance', 'We are improving your experience. Please check again later.',
+    'Residents of this society will see the maintenance screen and cannot use the Resident App until you switch it off.'),
+  maintenanceMode('guardAppMaintenance', 'guard-app-maintenance', 'Guard App maintenance', 'Guard App', 'Guard App Under Maintenance', 'Maintenance is in progress. Visitor check-out, incident reports and emergency contacts remain available.',
+    'Guards of this society will only be able to check visitors out, report incidents and see emergency contacts until you switch it off.'),
   { key: 'security', path: 'security', title: 'Security & access', icon: 'shield', description: 'Roles, sign-up and change history', fields: [
     { key: 'committeeRoles', label: 'Approved society roles', type: 'choices', options: committeePositions, default: codes(committeePositions), group: 'Access', help: 'Roles that can be invited to your committee. People who already hold a role keep it.', confirm: { text: 'This changes which roles can be invited to your society.' } },
     on('residentRegistrationEnabled', 'Residents may ask to join', 'New people can request to join the society from the app.', { store: 'flag', flag: 'residentRegistrationEnabled', group: 'Access', confirm: { text: 'New residents will not be able to request to join.', when: 'off' } }),
@@ -146,6 +164,8 @@ function rule(field: Field): z.ZodType {
     case 'url': return blank(z.url({ protocol: /^https$/ }).max(600));
     case 'phone': return phone;
     case 'date': return z.iso.date();
+    // Any offset is accepted and stored in UTC, so every app reads the same moment.
+    case 'datetime': return blank(z.iso.datetime({ offset: true }).transform(value => new Date(value).toISOString()));
     case 'select': return z.enum(codes(field.options!) as [string, ...string[]]);
     case 'choices': return z.array(z.enum(codes(field.options!) as [string, ...string[]])).refine(list => new Set(list).size === list.length)
       .transform(list => codes(field.options!).filter(code => list.includes(code))); // always in the listed order

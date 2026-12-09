@@ -4,6 +4,7 @@
  * routes/v1.routes.ts). Scope always comes from the authenticated context.
  */
 import { DeviceToken } from '../models/guard';
+import { guardMaintenance, MAINTENANCE_ALLOWED_OPERATIONS } from '../services/maintenance.service';
 import { Visitor, type VisitorDoc } from '../models/shared';
 import type { Services } from '../services';
 import { buildTimeline } from '../services/visitor.service';
@@ -27,7 +28,18 @@ export const v1Controller = (s: Services) => ({
   },
   sessions: async ({ identity }: In) => ({ data: await s.auth.sessions(identity.claims) }),
   /** On/off duty from server time; available without a shift so the off-duty dashboard can show the schedule. */
-  dutyStatus: async ({ identity }: In) => ({ data: await s.assignments.dutyStatus(identity.userId) }),
+  dutyStatus: async ({ identity }: In) => {
+    const status = await s.assignments.dutyStatus(identity.userId);
+    // Maintenance mode of the duty society, so the app shows the notice without probing a gate route.
+    return { data: { ...status, maintenance: status.society ? await guardMaintenance(status.society.id) : null } };
+  },
+  /** Guard App maintenance of the guard's current society (the one duty-status reports). */
+  maintenance: async ({ identity }: In) => {
+    const { society } = await s.assignments.dutyStatus(identity.userId);
+    const status = society ? await guardMaintenance(society.id) : { enabled: false, title: null, message: null, expectedEndAt: null };
+    return { data: { society: society ? { id: society.id, name: society.name } : null, ...status, ...(!status.enabled && { title: null, message: null, expectedEndAt: null }),
+      allowedOperations: status.enabled ? [...MAINTENANCE_ALLOWED_OPERATIONS] : null, checkedAt: new Date().toISOString() } };
+  },
   revokeSession: async ({ identity, params }: In<undefined, undefined, typeof v.sessionParams>) =>
     ({ data: await s.auth.revokeSession(identity.claims, params.id), message: 'Session revoked' }),
 

@@ -2272,6 +2272,34 @@
       }
     },
     {
+      "name": "GET app/maintenance",
+      "request": {
+        "method": "GET",
+        "description": "Whether the Resident App of your active society is in maintenance, with the notice to show. Answers during maintenance too.\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/app/maintenance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "app",
+            "maintenance"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "GET app/version",
       "request": {
         "method": "GET",
@@ -8888,6 +8916,82 @@
             "society",
             "settings",
             "notice-board"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/resident-app-maintenance",
+      "request": {
+        "method": "PUT",
+        "description": "Save the resident app maintenance settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/resident-app-maintenance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "resident-app-maintenance"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT society/settings/guard-app-maintenance",
+      "request": {
+        "method": "PUT",
+        "description": "Save the guard app maintenance settings. Send every value of the category, with the revision that GET society/settings returned\n\nRequires a live account session (Bearer access token). Roles: SOCIETY_ADMIN of the active society.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": \"\",\n  \"values\": {}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/society/settings/guard-app-maintenance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "society",
+            "settings",
+            "guard-app-maintenance"
           ]
         },
         "auth": {

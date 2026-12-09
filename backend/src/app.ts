@@ -41,6 +41,8 @@ import { invitationRoutes } from './visitors/invitations.js';
 import { residentVisitorRoutes } from './visitors/resident.js';
 import { pushDeviceRoutes } from './push-devices.js';
 import { visitRoutes } from './visitors/visits.js';
+import { residentMaintenance } from './society-settings/maintenance-mode.js';
+import { membershipContext } from './resident/service.js';
 
 function securityHeaders(res: Response, production: boolean, docs = false) {
   res.set({
@@ -147,6 +149,9 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   app.use('/api/v1/auth', auth.router);
   app.use('/api/v1/resident/auth', residentAuth.router);
   if (config.GUARD_AUTH_TEST_PREVIEW === '1') app.use('/api/v1/guard', guardRoutes(service, challenges, ensureDataServices));
+  // A Society Admin may put the Resident App of one society in maintenance; the server refuses that society's routes.
+  app.use('/api/v1', residentMaintenance({ authenticate: header => service.authenticate(header), connect: ensureDataServices,
+    activeSociety: async identity => (await membershipContext(identity as Parameters<typeof membershipContext>[0])).active?.society.id }));
   app.use('/api/v1', publicApp.router);
   app.use('/api/v1', resident.router);
   app.use('/api/v1', platform.router);

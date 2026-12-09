@@ -42,7 +42,9 @@ export const Society = model('Society', new Schema({
   timezone: { type: String, default: function (this: { country?: string }) { return this.country === 'IN' ? 'Asia/Kolkata' : undefined; }, validate: validTimezone },
   status: { type: String, enum: ['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'], default: 'ACTIVE', required: true },
 }, options).index({ status: 1, city: 1, state: 1 }).index({ city: 1, state: 1 }).index({ status: 1, name: 1 })
-  .index({ cityId: 1, status: 1 }, { partialFilterExpression: { cityId: { $exists: true } } }));
+  .index({ cityId: 1, status: 1 }, { partialFilterExpression: { cityId: { $exists: true } } })
+  // Society lists of the Super Admin dashboard, newest or oldest first.
+  .index({ status: 1, createdAt: -1 }));
 
 const block = new Schema({
   societyId, blockName: { type: String, required: true }, blockCode: { type: String, required: true, uppercase: true },

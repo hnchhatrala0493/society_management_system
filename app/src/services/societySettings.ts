@@ -1,10 +1,10 @@
 import { apiRequest } from './api';
 
 /* Settings of the active society, for its Society Admins. The form is drawn from the field list the API sends; web/src/society-settings/fields.ts has the same field rules. */
-export type FieldType = 'boolean' | 'integer' | 'money' | 'text' | 'multiline' | 'email' | 'phone' | 'url' | 'date' | 'select' | 'choices' | 'list';
+export type FieldType = 'boolean' | 'integer' | 'money' | 'text' | 'multiline' | 'email' | 'phone' | 'url' | 'date' | 'datetime' | 'select' | 'choices' | 'list';
 export type Field = {
   key: string; label: string; type: FieldType; help: string | null; group: string | null; min: number | null; max: number | null;
-  options: [string, string][] | null; optional: boolean; confirm: { text: string; when?: 'off' } | null; locked: boolean;
+  options: [string, string][] | null; optional: boolean; confirm: { text: string; when?: 'off' | 'on' } | null; locked: boolean;
 };
 export type Category = {
   key: string; path: string; title: string; description: string; icon: string; fields: Field[]; values: Record<string, unknown>;
@@ -98,9 +98,15 @@ export function display(change: Pick<Change, 'type' | 'options'>, value: unknown
   if (value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)) return 'None';
   const label = (code: unknown) => change.options?.find(([option]) => option === code)?.[1] ?? String(code);
   if (Array.isArray(value)) return value.map(label).join(', ');
+  if (change.type === 'datetime') return new Date(String(value)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
   return change.type === 'money' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(Number(value) / 100) : label(value);
 }
 
-export const getSettings = (signal?: AbortSignal) => apiRequest<Settings>('/society/settings', { signal });
+/** Maintenance mode of the apps is switched in the Admin Web only: from inside the Resident App it could lock out the admin using it. */
+export const maintenanceCategories = ['residentAppMaintenance', 'guardAppMaintenance'];
+export const getSettings = async (signal?: AbortSignal) => {
+  const settings = await apiRequest<Settings>('/society/settings', { signal });
+  return { ...settings, categories: settings.categories.filter(item => !maintenanceCategories.includes(item.key)) };
+};
 export const saveCategory = (category: Category, values: Record<string, unknown>) => apiRequest<Category>('/society/settings/' + category.path, { method: 'PUT', body: JSON.stringify({ revision: category.revision, values }) });
 export const getSettingsHistory = (page: number, signal?: AbortSignal) => apiRequest<History>('/society/settings/history?page=' + page + '&limit=20', { signal });

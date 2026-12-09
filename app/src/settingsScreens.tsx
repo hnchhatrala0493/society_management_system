@@ -37,6 +37,7 @@ export function SettingsList() {
       {settings.categories.length ? settings.categories.map(category => <Row key={category.key} icon={icons[category.icon] ?? 'settings-outline'} title={category.title} subtitle={category.description}
         onPress={() => router.push({ pathname: '/resident/settings/[category]', params: { category: category.path } })} />) : <Notice icon="settings-outline" title="No settings available" text="Your society has no settings yet." />}
       <Row icon="time-outline" title="Change history" subtitle="Who changed what, and when" onPress={() => router.push('/resident/settings/history')} />
+      <Text style={s.body}>Maintenance mode of the Resident App and Guard App is switched in the MyEgate Admin Web.</Text>
     </>}
   </Screen>;
 }

@@ -176,6 +176,9 @@ export async function updateSettings(actor: SettingsActor, category: Category, b
   const changed = category.fields.filter(field => !same(before[field.key], next[field.key])).map(field => field.key);
   if (!changed.length) return (await views(loaded)).find(item => item.key === category.key)!;
   if (changed.some(key => loaded.locked.has(category.key + '.' + key))) throw conflict('PLATFORM_FEATURE_DISABLED', 'MyEgate has switched this feature off for your society');
+  for (const field of category.fields) if (field.future && changed.includes(field.key) && next[field.key] && Date.parse(String(next[field.key])) <= Date.now()) {
+    throw bad('PAST_DATE_TIME', 'values.' + field.key, 'Choose a time in the future');
+  }
   if (category.key === 'general') await saveGeneral(actor, loaded, before, next);
   else if (category.key === 'maintenance') await saveMaintenance(actor, loaded, next);
   else await saveStored(actor, category, loaded, next, changed);

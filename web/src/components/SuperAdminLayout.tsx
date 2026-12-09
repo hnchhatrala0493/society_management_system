@@ -16,6 +16,7 @@ import PlatformSettings from './PlatformSettings';
 import SocietyRoles from './SocietyRoles';
 import LocationMaster from './LocationMaster';
 import { PlatformVehicles } from '../dashboard/ParkingManagement';
+import { PlatformOverview, SocietyStatisticsTable } from './Statistics';
 
 type PlatformDashboard = Listing & { administrators: number; months: { month: string; total: number; cumulative: number }[]; statuses: { _id: string; total: number }[] };
 
@@ -25,15 +26,15 @@ function Dashboard() {
   if (result.isError) return <p role="alert">{errorMessage(result.error)}</p>;
   const { totals, administrators, months, statuses, items } = result.data;
   const metrics = [
-    ['Total societies', totals.all], ['Active societies', totals.active], ['Inactive societies', totals.inactive],
-    ['Suspended societies', statuses.find(row => row._id === 'SUSPENDED')?.total ?? 0],
-    ['Society administrators', administrators], ['Residents', totals.residents], ['Flats', totals.flats],
+    ['Society administrators', administrators], ['Residents, summed per society', totals.residents], ['Flats', totals.flats],
     ['New societies this month', months.at(-1)?.total ?? 0],
   ] as const;
   return <div className="dashboard-flow">
     <header className="setup-title"><div className="workspace-heading"><h1>Platform Dashboard</h1></div>
       <Link to="/super-admin/societies/create" className="button primary">Add Society</Link></header>
+    <PlatformOverview />
     <div className="setup-summary">{metrics.map(([label, count]) => <section className="panel" key={label}><span>{label}</span><strong>{count.toLocaleString()}</strong></section>)}</div>
+    <SocietyStatisticsTable />
     <section className="panel setup-section"><h2>Monthly society registrations</h2><div className="platform-chart">
       {months.map(row => <div key={row.month}><span>{row.month}</span><meter min={0} max={Math.max(1, ...months.map(item => item.total))} value={row.total} aria-label={row.month} /><strong>{row.total}</strong></div>)}
     </div></section>

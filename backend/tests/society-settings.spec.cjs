@@ -78,7 +78,7 @@ describe('Society settings (Resident App)', { skip: !enabled, timeout: 180000 },
   test('1. the Society Admin of A reads and updates A, and the change is recorded', async () => {
     const first = (await read('admin')).data;
     assert.equal(first.society.id, socs.a);
-    assert.deepEqual(first.categories.map(item => item.path), ['general', 'maintenance', 'visitors', 'vehicles', 'parking', 'amenities', 'events', 'notifications', 'notice-board', 'security']);
+    assert.deepEqual(first.categories.map(item => item.path), ['general', 'maintenance', 'visitors', 'vehicles', 'parking', 'amenities', 'events', 'notifications', 'notice-board', 'resident-app-maintenance', 'guard-app-maintenance', 'security']);
     const saved = (await save('admin', 'visitors', { maxGuests: 3 })).data;
     assert.equal(saved.values.maxGuests, 3);
     assert.equal(saved.updatedBy, 'Fictional admin');

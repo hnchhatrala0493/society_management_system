@@ -15,7 +15,11 @@ export type Rules = {
   notifications: { push: boolean; visitors: boolean; maintenance: boolean; events: boolean; amenities: boolean; noticeBoard: boolean };
   noticeBoard: { enabled: boolean; publishingRoles: string[]; defaultExpiryDays: number | null; notify: 'ALL' | 'IMPORTANT' | 'NONE' };
   security: { committeeRoles: string[]; historyDays: string; adminActionNotifications: boolean };
+  residentAppMaintenance: MaintenanceValues;
+  guardAppMaintenance: MaintenanceValues;
 };
+/** expectedEndAt is an ISO time, or '' when none was given. */
+export type MaintenanceValues = { enabled: boolean; title: string; message: string; expectedEndAt: string };
 type Doc = Record<string, unknown> | null;
 export const settingsDocument = async (societyId: string) => (await mongoose.models.SocietySettings?.findOne({ societyId }).lean() ?? null) as Doc;
 export function rulesFrom(doc: Doc) {

@@ -3,6 +3,7 @@ import multer from 'multer';
 import { guardRepository } from '../repositories/guard.repository';
 import type { Services } from '../services';
 import { isGraceRoute } from '../services/duty-policy';
+import { enforceGuardMaintenance } from '../services/maintenance.service';
 import { MAX_UPLOAD_BYTES } from '../services/storage.service';
 import type { AnyRoute, HandlerInput } from '../types';
 import { AppError, errors, respond } from '../utils/http';
@@ -14,7 +15,7 @@ const ip = (req: Request) => req.ip ?? 'unknown';
 /**
  * Builds an Express router from route definitions. For every protected route:
  * JWT + live guard session → active guard record → (assignment routes) the
- * session's authorized society/gate → module enabled → rate limit → Zod
+ * session's authorized society/gate → society maintenance mode → module enabled → rate limit → Zod
  * validation of params, query and body. Client-supplied society, gate or guard
  * identifiers are never used for scoping; scope comes from the server context.
  */
@@ -49,6 +50,8 @@ export function buildRouter(routes: AnyRoute[], services: Services) {
         const { assignments, assignment, assigned } = await services.assignments.resolve(input.identity.userId, input.identity.sessionId, input.identity.activeShiftId, { grace });
         if (!assigned) throw errors.guardAssignmentRequired();
         if (!assignment) throw assignments.length ? errors.selectAssignment() : errors.assignmentRequired();
+        // Society maintenance mode of the Guard App: only exits, incidents and emergency work stay open (maintenance.service.ts).
+        await enforceGuardMaintenance(def.method, def.path, assignment.societyId);
         if (def.module && !assignment.enabledModules.includes(def.module)) throw errors.moduleDisabled(def.module);
         if (!grace && await services.assignments.needsCheckIn(assignment)) throw errors.attendanceRequired();
         input.ctx = { userId: input.identity.userId, sessionId: input.identity.sessionId, assignment };
