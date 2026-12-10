@@ -18,6 +18,8 @@ export type ResidentDashboard = {
   memberships: Membership[];
   /** Society Admin of the active society. */
   canManageSociety?: boolean;
+  /** Visitors, deliveries and notices of the flat, newest first (same items as /dashboard/recent-activity). */
+  recentActivity?: { type: 'VISITOR' | 'DELIVERY' | 'NOTICE'; id: string; title: string; status: string; at: string }[];
 };
 export type DashboardResult = ResidentDashboard | {
   nextAction: 'COMPLETE_PROFILE' | 'SELECT_SOCIETY' | 'SELECT_MEMBERSHIP' | 'PENDING_APPROVAL';

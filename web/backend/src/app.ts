@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { Challenges } from '../../../backend/src/auth/challenges';
 import type { OtpProvider } from '../../../backend/src/auth/delivery';
 import { mountDevOtpInbox } from '../../../backend/src/auth/dev-inbox';
+import { configurePush } from '../../../backend/src/core/push';
 import { objectId, normalizeMobile, schemas } from '../../../backend/src/auth/schemas';
 import { AuthService } from '../../../backend/src/auth/service';
 import { Session, User } from '../../../backend/src/auth/models';
@@ -21,6 +22,7 @@ import type { Config } from '../../../backend/src/config';
 import { errorResponse, HttpError, respond, unauthorized } from '../../../backend/src/http';
 import { openApi } from '../../../backend/src/openapi';
 import { guardManagementRoutes } from './guard-management';
+import { serviceDeskRoutes } from './service-desk-admin';
 import { assignedSocieties, requireActiveSociety, requirePortal, requireSociety, selectedSociety, type Permission } from './access';
 import { adminActionRoutes } from './admin-actions';
 import { credentialAdminRoutes } from './credential-admin';
@@ -98,6 +100,10 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   app.use(helmet());
   app.use('/api/v1/public', cors({ origin: '*', methods: ['GET', 'OPTIONS'] }));
   const landingCors = config.demoOrigin && cors({ origin: config.demoOrigin, methods: ['POST', 'OPTIONS'], allowedHeaders: ['Content-Type'] });
+  // Landing page brochure form (landingPage/brochure-api.ts). The brochure workflow (published PDF, email delivery, download links,
+  // follow-up) is not built yet: it waits for the owner's brochure file and email provider. Until then the form is switched off here,
+  // so the landing page shows its "currently unavailable" state instead of a service error.
+  app.get('/api/public/brochure-config', cors({ origin: config.demoOrigin || false, methods: ['GET'] }), (_req, res) => { res.json({ data: { enabled: false } }); });
   app.use('/api/demo-requests', (req, res, next) => {
     if (landingCors && req.path === '/' && ['POST', 'OPTIONS'].includes(req.method) &&
       req.get('origin') === config.demoOrigin && !config.CORS_ORIGINS.includes(config.demoOrigin!)) {
@@ -118,6 +124,8 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   const challenges = new Challenges(config, redis, provider, { namespace: 'myegate:portal:otp:v2' });
   const auth = new AuthService(config, challenges);
   const production = config.NODE_ENV === 'production';
+  // Notifications written through the shared notify() (notices, maintenance, events…) are pushed to phones too.
+  configurePush({ accessToken: process.env.EXPO_ACCESS_TOKEN, enabled: config.NODE_ENV !== 'test' });
   const cookieName = production ? '__Host-myegate-admin' : 'myegate-admin';
   const cookieOptions = { secure: production, httpOnly: true, sameSite: 'strict' as const, path: '/' };
   const receiveCookie = (req: Request) => {
@@ -350,7 +358,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     { mailer: config.mailer ?? createMailer(emailConfig, logger), settings: emailConfig.settings, logger });
   routes.push(...dashboardRoutes(operationalIdentity), searchRoute(operationalIdentity), ...setupRoutes(actorFor, context, invitationProvider),
     ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity), ...adminActionRoutes(operationalIdentity),
-    ...guardManagementRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS, userId => isPlatform(userId)),
+    ...guardManagementRoutes(operationalIdentity), ...serviceDeskRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS, userId => isPlatform(userId)),
     ...residentOnboardingAdminRoutes(operationalIdentity), ...locationAdminRoutes(actorFor), ...locationChoiceRoutes(actorFor),
     ...societyServiceAdminRoutes(operationalIdentity), ...visitorReportRoutes(operationalIdentity),
     ...noticeAdminRoutes(operationalIdentity), ...societySettingsAdminRoutes(operationalIdentity), ...vehicleAdminRoutes(operationalIdentity), ...dailyHelpAdminRoutes(operationalIdentity), ...communityAdminRoutes(operationalIdentity), ...vehiclePlatformRoutes(actorFor));
@@ -394,6 +402,8 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
   Object.assign(spec.paths, demoSpec.paths);
   const components = spec.components as { schemas?: object };
   components.schemas = { ...components.schemas, ...demoSpec.schemas };
+  // SEC-08: the route map is not published by a production server unless API_DOCS_PUBLIC=true.
+  if (production && process.env.API_DOCS_PUBLIC !== 'true') app.use(['/api/openapi.json', '/api/docs'], (_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Endpoint not found')));
   app.get('/api/openapi.json', (_, res) => res.json(spec));
   app.use('/api/docs', helmet({ contentSecurityPolicy: { directives: { scriptSrc: ["'self'", "'unsafe-inline'"] } } }), swagger.serve, swagger.setup(spec));
   if (config.OTP_DEV_INBOX === '1' && config.OTP_PROVIDER === 'mock' && config.NODE_ENV !== 'production') mountDevOtpInbox(app);

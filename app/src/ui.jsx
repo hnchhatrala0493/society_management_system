@@ -92,6 +92,7 @@ const statuses = {
   Replaced: ['#475569', '#E9EDF4'], Outside: ['#225fc7', '#edf4ff'], Charging: ['#5338E8', '#EEF0FF'], Booked: ['#225fc7', '#edf4ff'],
   Paid: ['#08723e', '#e7f8ef'], Received: ['#08723e', '#e7f8ef'], Reversed: ['#475569', '#E9EDF4'], Overdue: ['#b63243', '#fff0f1'], 'Part paid': ['#9e5200', '#fff3e3'], 'Payment due': ['#9e5200', '#fff3e3'],
   Going: ['#08723e', '#e7f8ef'], 'RSVP open': ['#225fc7', '#edf4ff'], Available: ['#08723e', '#e7f8ef'], New: ['#225fc7', '#edf4ff'],
+  'At the gate': ['#9e5200', '#fff3e3'], Collected: ['#08723e', '#e7f8ef'], Returned: ['#475569', '#E9EDF4'], Open: ['#9e5200', '#fff3e3'], 'In progress': ['#5338E8', '#EEF0FF'],
 };
 
 export function Badge({ status }) {

@@ -19,20 +19,25 @@ import { Loading, Notice, message, useLoad, when } from './visitorScreens';
 
 const modules = {
   visitors: { name: 'Visitors', icon: 'people-outline', tint: '#0052E0', bg: '#E8F2FF' },
-  deliveries: { name: 'Deliveries', icon: 'cube-outline', tint: '#A34E07', bg: '#FFF2DB', tabs: ['All', 'Pending', 'Collected'], unavailable: 'Parcel records and collection actions require an authorized society connection.', scene: 'delivery' },
+  deliveries: { name: 'Deliveries', icon: 'cube-outline', tint: '#A34E07', bg: '#FFF2DB' },
   notices: { name: 'Notice Board', icon: 'megaphone-outline', tint: '#5338E8', bg: '#EEF0FF', },
   maintenance: { name: 'Maintenance', icon: 'receipt-outline', tint: '#087754', bg: '#E4F7EE' },
   'maintenance-requests': { name: 'Repair Requests', icon: 'construct-outline', tint: '#087754', bg: '#E4F7EE', tabs: ['New Request', 'My Requests'] },
-  'daily-help': { name: 'Daily Help', icon: 'person-outline', tint: '#7850BA', bg: '#F1ECFF', unavailable: 'Staff records and access schedules require an authorized society connection.' },
+  'daily-help': { name: 'Daily Help', icon: 'person-outline', tint: '#7850BA', bg: '#F1ECFF' },
   family: { name: 'Family Members', icon: 'people-circle-outline', tint: '#0052E0', bg: '#E8F2FF' },
   vehicles: { name: 'My Vehicles', icon: 'car-outline', tint: '#A34E07', bg: '#FFF2DB' },
   amenities: { name: 'Amenities', icon: 'fitness-outline', tint: '#087754', bg: '#E4F7EE' },
   events: { name: 'Events', icon: 'calendar-outline', tint: '#A34E07', bg: '#FFF2DB' },
-  helpdesk: { name: 'Helpdesk', icon: 'headset-outline', tint: '#5338E8', bg: '#EEF0FF', unavailable: 'Society support and complaint tracking require a connected society.' },
-  security: { name: 'Contact Security', icon: 'shield-checkmark-outline', tint: '#0052E0', bg: '#E8F2FF', unavailable: 'Verified security and emergency contacts will appear when a society is connected.' },
-  notifications: { name: 'Notifications', icon: 'notifications-outline', tint: '#0052E0', bg: '#E8F2FF', tabs: ['All', 'Visitors', 'Deliveries', 'Notices', 'Maintenance', 'General'], unavailable: 'Updates will appear when your society is connected.' },
-  pass: { name: 'Visitor Pass', icon: 'qr-code-outline', tint: '#0052E0', bg: '#E8F2FF', unavailable: 'An authorized society service must issue a valid visitor pass before it can be displayed or shared.' },
+  helpdesk: { name: 'Helpdesk', icon: 'headset-outline', tint: '#5338E8', bg: '#EEF0FF' },
+  security: { name: 'Contact Security', icon: 'shield-checkmark-outline', tint: '#0052E0', bg: '#E8F2FF' },
+  notifications: { name: 'Notifications', icon: 'notifications-outline', tint: '#0052E0', bg: '#E8F2FF' },
+  pass: { name: 'Visitor Pass', icon: 'qr-code-outline', tint: '#0052E0', bg: '#E8F2FF' },
 };
+
+const activityIcons = { VISITOR: 'people-outline', DELIVERY: 'cube-outline', NOTICE: 'megaphone-outline' };
+const activityLabels = { VISITOR: 'Visitor', DELIVERY: 'Delivery', NOTICE: 'Notice' };
+const activityStatus = status => status ? status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ') : null;
+const activityPath = item => item.type === 'VISITOR' ? '/visitor-visit/' + item.id : item.type === 'DELIVERY' ? '/resident/deliveries/' + item.id : '/notice/' + item.id;
 
 const actions = ['visitors', 'deliveries', 'notices', 'maintenance', 'invite', 'services', 'daily-help', 'family', 'vehicles', 'amenities', 'events', 'helpdesk', 'security'];
 const guestTypes = ['Guest', 'Family', 'Friend', 'Delivery', 'Cab Driver', 'Daily Help', 'Service Provider', 'Other'];
@@ -105,7 +110,9 @@ export function ResidentHome() {
       })}
     </View>
     <Text accessibilityRole="header" style={s.section}>Recent activity</Text>
-    <Unavailable title="Activity unavailable" icon="time-outline" description="Visitor entries, deliveries, and notices will appear here when your society is connected." />
+    {data?.recentActivity?.length ? data.recentActivity.map(item => <Row key={item.type + item.id} icon={activityIcons[item.type] ?? 'time-outline'} title={item.title}
+      subtitle={[activityLabels[item.type], item.type === 'NOTICE' ? null : activityStatus(item.status), when(item.at)].filter(Boolean).join(' · ')} onPress={() => router.push(activityPath(item))} />)
+      : <Unavailable title={data ? 'No recent activity' : 'Activity unavailable'} icon="time-outline" description={data ? 'Visitors, deliveries and notices for your flat will appear here.' : 'Visitor entries, deliveries, and notices will appear here when your society is connected.'} />}
   </Frame>;
 }
 
@@ -125,7 +132,6 @@ export function ResidentModule({ module }) {
         : <Button label="Raise Request" disabled={!category} onPress={() => setShowRequest(true)} />}
     </>}
     {module === 'maintenance-requests' && tab === 'My Requests' && <RepairList />}
-    {config.unavailable && <Unavailable title={config.name + ' unavailable'} description={config.unavailable} icon={config.icon} scene={config.scene} />}
   </Frame>;
 }
 
@@ -370,6 +376,7 @@ export function PickerField({ mode, label, placeholder, value, onChange, onBlur 
 
 export function ResidentProfileLinks() {
   const { data } = useResidentDashboard();
+  const session = useSession();
   // Only decides what is shown: the server checks the role for every settings request.
   const canManageSociety = data?.nextAction === 'DASHBOARD' && data.canManageSociety === true;
   return <>
@@ -379,6 +386,7 @@ export function ResidentProfileLinks() {
     <Row title="Family Members" icon="people-outline" onPress={() => router.push('/resident/family')} />
     <Row title="My Vehicles" icon="car-outline" onPress={() => router.push('/resident/vehicles')} />
     <Row title="Help & Support" icon="headset-outline" onPress={() => router.push('/resident/helpdesk')} />
+    {session && <Row title="Delete Account" subtitle="Ask for your account to be deleted" icon="trash-outline" onPress={() => router.push('/resident/delete-account')} />}
     <View style={s.card}><Text style={s.section}>About MyEgate</Text><Text style={s.body}>Smart Living. Secure Community.</Text></View>
   </>;
 }

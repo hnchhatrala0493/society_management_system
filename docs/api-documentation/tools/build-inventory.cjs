@@ -416,10 +416,10 @@ function humanSummary(method, p) {
 
 // ---------------------------------------------------------------- client calls with no backend
 const notImplemented = [
-  ...['brochure-config', 'product-features', 'subscription-plans'].map(name => ({ app: 'Landing Page', method: 'GET', path: '/api/public/' + name, file: 'landingPage/brochure-api.ts:41', fn: 'loadBrochureOptions', screen: 'landingPage/brochure-form.tsx' })),
+  ...['product-features', 'subscription-plans'].map(name => ({ app: 'Landing Page', method: 'GET', path: '/api/public/' + name, file: 'landingPage/brochure-api.ts:41', fn: 'loadBrochureOptions', screen: 'landingPage/brochure-form.tsx' })),
   { app: 'Landing Page', method: 'POST', path: '/api/public/brochure-requests', file: 'landingPage/brochure-api.ts:56', fn: 'submitBrochure', screen: 'landingPage/brochure-form.tsx' },
   { app: 'Landing Page', method: 'GET', path: '/api/public/brochure-download/{token}', file: 'landingPage/brochure-api.ts:64', fn: 'brochureDownload', screen: 'landingPage/brochure-form.tsx' },
-].map(item => ({ ...item, note: 'No backend registers /api/public/*. The routes are described only in landingPage/README.md and the database plan.' }));
+].map(item => ({ ...item, note: 'Not built: the brochure workflow waits for the owner\'s brochure file and email provider. GET /api/public/brochure-config (Admin API) switches the form off meanwhile. Described in landingPage/README.md and the database plan.' }));
 
 // Calls the scanner could not place, for the record (route paths, socket.io, composed fragments).
 const unresolved = Object.entries(clientCalls.apps).flatMap(([app, a]) => a.unmatched.map(u => ({ app: appNames[app] ?? app, method: u.method ?? '?', pattern: u.pattern, file: u.file + ':' + u.line, via: u.via, reason: u.reason })));
@@ -429,14 +429,9 @@ const mock = [
   { app: 'Guard App', screen: 'guard-app/src/guard/workspace.tsx:311', where: 'AI Guard Assistant', what: 'Static "Coming Soon" card. No backend API exists for it.', severity: 'Placeholder' },
   { app: 'Guard App', screen: 'guard-app/src/guard/workspace.tsx:308-310', where: 'Help & Support, About', what: 'Static text (contact your society office; app version). No API by design.', severity: 'Static content' },
   { app: 'Guard App', screen: 'guard-app/src/guard/workspace.tsx:221', where: 'Operational screens without a live screen', what: '"This workflow is not connected" empty state when a screen in the operational list has no live implementation for the current category or module.', severity: 'Guard rail' },
-  { app: 'Resident App', screen: 'app/src/resident.jsx:20,111-141', where: 'Deliveries (/resident/deliveries)', what: 'Renders the "Deliveries unavailable" placeholder with All / Pending / Collected tabs. The Resident Backend has no delivery or parcel endpoint; parcels exist only in the Guard Backend.', severity: 'Placeholder, API missing' },
-  { app: 'Resident App', screen: 'app/src/resident.jsx:23,129-141', where: 'Repair Requests (/resident/maintenance-requests)', what: 'Category grid and request form with a permanently disabled "Submit Request" button. No resident maintenance-request endpoint exists (the Admin Backend has /admin/maintenance/requests for staff).', severity: 'Placeholder, API missing' },
-  { app: 'Resident App', screen: 'app/src/resident.jsx:29', where: 'Helpdesk (/resident/helpdesk)', what: '"Helpdesk unavailable" placeholder. No complaint or helpdesk endpoint exists in any backend.', severity: 'Placeholder, API missing' },
-  { app: 'Resident App', screen: 'app/src/resident.jsx:30', where: 'Contact Security (/resident/security)', what: '"Contact Security unavailable" placeholder. Emergency contacts are served to guards only (Guard Backend).', severity: 'Placeholder, API missing' },
-  { app: 'Resident App', screen: 'app/src/app/pass.jsx → resident.jsx:32', where: 'Visitor Pass (/pass)', what: '"Visitor Pass unavailable" placeholder. The pass API exists (GET /api/v1/visitors/invitations/{id}/pass, …/qr) and is used from the invitation detail screen, but this route is not wired to it.', severity: 'Placeholder, API available' },
   { app: 'Resident App', screen: 'app/src/screens.jsx, app/src/visits.jsx, app/src/registration.jsx', where: 'Sample-data demo (development builds without EXPO_PUBLIC_API_URL)', what: 'Locally stored demo visits, demo profile ("Profile updated for this session"), demo QR lookup ("No approved demo visit matches this code"). demoAvailable = __DEV__ && !apiConfigured, so release builds never show it. Only /profile still routes to it when signed out in development.', severity: 'Development only' },
   { app: 'Admin Web', screen: 'web/src/mpin/preview.tsx', where: 'MPIN component preview page', what: 'Separate preview entry with fixture trusted devices ("Example laptop") and a 250 ms simulated wait. Not part of the portal routes.', severity: 'Development only' },
-  { app: 'Landing Page', screen: 'landingPage/brochure-form.tsx', where: 'Brochure request form', what: 'Calls /api/public/brochure-config, product-features, subscription-plans, brochure-requests and brochure-download, none of which exist in any backend. The form shows "The brochure service is unavailable".', severity: 'Broken integration' },
+  { app: 'Landing Page', screen: 'landingPage/brochure-form.tsx', where: 'Brochure request form', what: 'GET /api/public/brochure-config (Admin API) answers enabled: false, so the form shows "Brochure requests are currently unavailable". product-features, subscription-plans, brochure-requests and brochure-download are not built: they wait for the owner\'s brochure file and email provider.', severity: 'Switched off, API pending' },
 ];
 
 // ---------------------------------------------------------------- metrics

@@ -158,11 +158,15 @@ export const Visitor = model('Visitor', scopedActivity(new Schema<VisitorRecord>
   preCheckoutConfirmedAt: Date, preCheckoutConfirmedBy: { type: oid, ref: 'User' },
 }, options)).index({ societyId: 1, checkedInAt: 1 }).index({ societyId: 1, status: 1, approvalExpiresAt: 1 })
   .index({ societyId: 1, flatId: 1, createdAt: -1 }).index({ invitationId: 1 }, { sparse: true }));
-export const Delivery = model('Delivery', scopedActivity(new Schema({ ...flatStatus, carrier: String }, options)));
+export const Delivery = model('Delivery', scopedActivity(new Schema({ ...flatStatus, carrier: String,
+  // Written by the Guard API (Parcel, same collection) and by the office when it hands a parcel over (Admin Portal).
+  collectedAt: Date, collectedByName: String, collectionHandledBy: { type: oid, ref: 'User' } }, options)));
 export const MaintenanceRequest = model('MaintenanceRequest', scopedActivity(new Schema({
   ...flatStatus, title: String, category: String, priority: String,
   // Set when a resident raises the request from the Resident App (resident/maintenance-requests.ts).
   description: { type: String, maxlength: 1000 }, createdBy: { type: oid, ref: 'User' }, source: { type: String, enum: ['ADMIN', 'RESIDENT'] },
+  // Set by the society office in the Admin Portal (web/backend/src/service-desk-admin.ts).
+  assignedTo: { type: String, maxlength: 80 }, officeNote: { type: String, maxlength: 500 }, resolvedAt: Date,
 }, options)));
 export const Notice = model('Notice', new Schema({
   societyId, blockId: { type: oid, ref: 'Block' }, title: String, category: String,

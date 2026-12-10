@@ -41,7 +41,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     await mongoose.connect(config.MONGODB_URI, { dbName: 'myegate_portal_test_' + random().slice(0, 16), serverSelectionTimeoutMS: 4000 });
     await Promise.all([User.init(), AdminGrant.init(), Session.init(), Society.init(), DemoRequest.init(), PlatformSetting.init(),
       SocietyRoleRevision.init(), SocietyRoleBaseline.init(), ...setupModels.map(model => model.init())]);
-    assert.deepEqual(await seedRoleRegistry(true), { modules: 15, permissions: 35, templates: 10 });
+    assert.deepEqual(await seedRoleRegistry(true), { modules: 15, permissions: 37, templates: 10 });
     assert.equal(await PortalModule.countDocuments(), 0);
     await seedRoleRegistry();
     redis = new Redis(config.REDIS_URL, { lazyConnect: true, connectTimeout: 4000 });
@@ -373,6 +373,10 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     await bearer(production.get('/api/v1/admin/bootstrap'), token).expect(403);
     await browser(production.post('/api/v1/auth/logout')).set('Cookie', cookie(signed)).expect(200);
     await bearer(production.get('/api/v1/admin/bootstrap'), token).expect(401);
+    // SEC-08: a production server does not publish its route map; development still does.
+    await production.get('/api/openapi.json').expect(404);
+    await production.get('/api/docs/').expect(404);
+    assert.ok((await api.get('/api/openapi.json').expect(200)).body.openapi);
   });
 
   test('dashboard aggregate reads actual society records and filters private notifications by account', async () => {

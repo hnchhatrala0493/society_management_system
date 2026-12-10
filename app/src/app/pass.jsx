@@ -1,5 +1,6 @@
-import { ResidentOnly, ResidentModule } from '../resident';
+import { ResidentOnly } from '../resident';
+import { VisitorPassScreen } from '../serviceScreens';
 
 export default function Screen() {
-  return <ResidentOnly><ResidentModule module="pass" /></ResidentOnly>;
+  return <ResidentOnly><VisitorPassScreen /></ResidentOnly>;
 }

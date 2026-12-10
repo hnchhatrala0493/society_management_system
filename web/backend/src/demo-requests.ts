@@ -140,7 +140,8 @@ export function registerDemoRoutes(app: Express, authorize: (req: Request) => Pr
     await deliver(lead._id, 'team', email?.settings.team.length ? teamNotification(summary, email.settings.team) : null);
     let requester: ReturnType<typeof requesterAcknowledgement> | null = null;
     if (email?.settings.requester) {
-      const recent = await DemoRequest.countDocuments({ email: lead.email, createdAt: { $gt: new Date(Date.now() - 86_400_000) } });
+      // Counts this lead and the earlier ones only: emails go out after the response, so a later request may already be stored.
+      const recent = await DemoRequest.countDocuments({ email: lead.email, createdAt: { $gt: new Date(Date.now() - 86_400_000) }, _id: { $lte: lead._id } });
       if (recent <= REQUESTER_EMAILS_PER_DAY) requester = requesterAcknowledgement(summary);
     }
     await deliver(lead._id, 'requester', requester);

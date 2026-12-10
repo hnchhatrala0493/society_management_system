@@ -105,9 +105,19 @@ describe('Logs, history and reports', () => {
   });
 
   test('reports are scoped to the society and validate their range', async () => {
-    for (const path of ['/reports/deliveries', '/reports/staff-attendance', '/reports/shift-summary']) {
-      await api().get(V1 + path).set(auth).expect(200);
-    }
+    const deliveries = (await api().get(V1 + '/reports/deliveries').set(auth).expect(200)).body.data;
+    expect(deliveries.parcels).toEqual(expect.objectContaining({ received: expect.any(Number), collected: expect.any(Number), pending: expect.any(Number) }));
+    const staff = (await api().get(V1 + '/reports/staff-attendance').set(auth).expect(200)).body.data;
+    expect(staff.totals).toEqual(expect.objectContaining({ entries: expect.any(Number), uniqueStaff: expect.any(Number) }));
+    // The Guard App's Gate Reports screen reads these fields (src/guard/live-reports.tsx).
+    const shifts = (await api().get(V1 + '/reports/shift-summary').set(auth).expect(200)).body.data;
+    expect(shifts.pagination).toEqual(expect.objectContaining({ page: 1, hasNextPage: expect.any(Boolean) }));
+    for (const row of shifts.items) expect(row).toEqual(expect.objectContaining({ shiftId: expect.any(String), status: expect.any(String),
+      attendance: expect.objectContaining({ workedMinutes: expect.any(Number) }), activity: expect.objectContaining({ visitorCheckIns: expect.any(Number) }) }));
+    const daily = (await api().get(V1 + '/reports/daily').set(auth).expect(200)).body.data;
+    expect(daily).toEqual(expect.objectContaining({ gate: expect.objectContaining({ name: expect.any(String) }), parcelsReceived: expect.any(Number),
+      staffEntries: expect.any(Number), visitorsByCategory: expect.any(Array), checkInsByHour: expect.any(Array) }));
+    expect(daily.statistics).toEqual(expect.objectContaining({ todaysVisitors: expect.any(Number), visitorsInside: expect.any(Number), pendingParcelCollections: expect.any(Number) }));
     await api().get(V1 + '/reports/deliveries?from=not-a-date').set(auth).expect(400);
   });
 });

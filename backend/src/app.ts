@@ -27,6 +27,10 @@ import { residentOnboardingRoutes } from './resident-onboarding/routes.js';
 import { locationRoutes } from './locations/routes.js';
 import { familyRoutes } from './family/routes.js';
 import { maintenanceRequestRoutes } from './resident/maintenance-requests.js';
+import { residentDeliveryRoutes } from './resident/deliveries.js';
+import { securityContactRoutes } from './resident/security-contacts.js';
+import { accountDeletionRoutes } from './residents/account-deletion.js';
+import { residentComplaintRoutes } from './helpdesk/complaints.js';
 import { noticeRoutes } from './notices/routes.js';
 import { dailyHelpRoutes } from './daily-help/routes.js';
 import { vehicleRoutes } from './vehicles/routes.js';
@@ -41,6 +45,7 @@ import { securityRoutes } from './security/routes.js';
 import { invitationRoutes } from './visitors/invitations.js';
 import { residentVisitorRoutes } from './visitors/resident.js';
 import { pushDeviceRoutes } from './push-devices.js';
+import { configurePush } from './core/push.js';
 import { visitRoutes } from './visitors/visits.js';
 import { residentMaintenance } from './society-settings/maintenance-mode.js';
 import { membershipContext } from './resident/service.js';
@@ -96,6 +101,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
     next();
   });
   const production = config.NODE_ENV === 'production';
+  configurePush({ accessToken: config.EXPO_ACCESS_TOKEN, enabled: config.NODE_ENV !== 'test' });
   app.use((_, res, next) => {
     securityHeaders(res, production);
     next();
@@ -124,7 +130,7 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
   const residentAuth = residentAuthRoutes(new ResidentAuthService(config, service, credentials, challenges, redis), service, challenges, logger, ensureDataServices);
   const limit = challenges.limit.bind(challenges);
   const publicApp = publicAppRoutes(config);
-  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...residentOnboardingRoutes(limit), ...locationRoutes(limit), ...societyServiceRoutes(), ...societySettingsRoutes(), ...noticeRoutes(), ...familyRoutes(), ...maintenanceRequestRoutes(limit), ...vehicleRoutes(limit), ...dailyHelpRoutes(limit), ...billingRoutes(), ...eventRoutes(), ...amenityRoutes(), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
+  const platform = mount([...appRoutes(config), ...onboardingRoutes(limit), ...accountDeletionRoutes(limit), ...residentOnboardingRoutes(limit), ...locationRoutes(limit), ...societyServiceRoutes(), ...societySettingsRoutes(), ...noticeRoutes(), ...familyRoutes(), ...maintenanceRequestRoutes(limit), ...residentDeliveryRoutes(), ...securityContactRoutes(limit), ...residentComplaintRoutes(limit), ...vehicleRoutes(limit), ...dailyHelpRoutes(limit), ...billingRoutes(), ...eventRoutes(), ...amenityRoutes(), ...societyRoutes(), ...residentAdminRoutes(), ...accessRoutes(),
     ...invitationRoutes(config, limit), ...visitRoutes(config, limit), ...residentVisitorRoutes(config, limit), ...pushDeviceRoutes(), ...securityRoutes()],
     { auth: service, connect: ensureDataServices, limit });
   const spec = openApi([
@@ -140,6 +146,8 @@ export function createApp(config: Config, redis: Redis, provider: OtpProvider, r
     if (!await ready()) throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
     respond(res, { status: 'ready', dependencies: { mongodb: 'ok', redis: 'ok' } });
   });
+  // SEC-08: the route map is not published by a production server unless API_DOCS_PUBLIC=true.
+  if (production && process.env.API_DOCS_PUBLIC !== 'true') app.use(['/api/openapi.json', '/api/docs'], (_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Endpoint not found')));
   app.get('/api/openapi.json', (_, res) => res.json(spec));
   app.use('/api/docs', (_, res, next) => {
     securityHeaders(res, production, true);

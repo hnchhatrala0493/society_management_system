@@ -9496,6 +9496,174 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET /admin/complaints — admin/complaints",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/complaints",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "complaints"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/complaints/{id} — admin/complaints/:id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/complaints/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "complaints",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/complaints/{id}/status — admin/complaints/:id/status",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/complaints/{{id}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "complaints",
+            "{{id}}",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/complaints/{id}/comments — admin/complaints/:id/comments",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/complaints/{{id}}/comments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "complaints",
+            "{{id}}",
+            "comments"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/maintenance/requests/{id}/status — admin/maintenance/requests/:id/status",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/maintenance/requests/{{id}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "maintenance",
+            "requests",
+            "{{id}}",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/deliveries/{id}/handover — admin/deliveries/:id/handover",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/deliveries/{{id}}/handover",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "deliveries",
+            "{{id}}",
+            "handover"
+          ]
+        }
+      }
     }
   ],
   "variable": [

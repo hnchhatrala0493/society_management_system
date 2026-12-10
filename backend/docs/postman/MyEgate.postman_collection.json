@@ -9874,6 +9874,488 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET profile/deletion-request",
+      "request": {
+        "method": "GET",
+        "description": "Your latest account deletion request, or null\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/profile/deletion-request",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profile",
+            "deletion-request"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST profile/deletion-request",
+      "request": {
+        "method": "POST",
+        "description": "Ask for your account to be deleted. Recorded and audited; the office processes it. Nothing is deleted automatically. 3 per day\n\nRequires a live account session (Bearer access token).",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"confirm\": \"DELETE\",\n  \"reason\": \"Reason for the record\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/profile/deletion-request",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profile",
+            "deletion-request"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST profile/deletion-request/cancel",
+      "request": {
+        "method": "POST",
+        "description": "Withdraw your pending account deletion request\n\nRequires a live account session (Bearer access token).",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/profile/deletion-request/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profile",
+            "deletion-request",
+            "cancel"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/deliveries",
+      "request": {
+        "method": "GET",
+        "description": "Parcels of your active flat, newest first. status=PENDING lists those waiting at the gate\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/deliveries?status=PENDING&before={{before}}&limit=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "deliveries"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "PENDING",
+              "disabled": true
+            },
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/deliveries/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One parcel of your active flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/deliveries/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "deliveries",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/security-contacts",
+      "request": {
+        "method": "GET",
+        "description": "Security, emergency and office contacts of your society, and its gates with guards on duty\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/security-contacts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "security-contacts"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/security-alerts",
+      "request": {
+        "method": "POST",
+        "description": "Alert the guards on duty. 5 per hour per resident; audited\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kind\": \"EMERGENCY\",\n  \"message\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/security-alerts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "security-alerts"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/complaints",
+      "request": {
+        "method": "GET",
+        "description": "Complaints of your active flat, newest first\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/complaints?status=OPEN&before={{before}}&limit=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "complaints"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "OPEN",
+              "disabled": true
+            },
+            {
+              "key": "before",
+              "value": "{{before}}",
+              "disabled": true
+            },
+            {
+              "key": "limit",
+              "value": "20",
+              "disabled": true
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/complaints",
+      "request": {
+        "method": "POST",
+        "description": "Raise a complaint for your active flat. 10 per hour; at most 20 open per flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"category\": \"Security\",\n  \"title\": \"text\",\n  \"description\": \"text\",\n  \"priority\": \"MEDIUM\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/complaints",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "complaints"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET resident/complaints/{id}",
+      "request": {
+        "method": "GET",
+        "description": "One complaint of your flat with its timeline\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/complaints/:id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "complaints",
+            ":id"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/complaints/{id}/comments",
+      "request": {
+        "method": "POST",
+        "description": "Add a comment for the society office (not on closed complaints)\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"note\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/complaints/:id/comments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "complaints",
+            ":id",
+            "comments"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/complaints/{id}/reopen",
+      "request": {
+        "method": "POST",
+        "description": "Reopen a resolved complaint within 7 days, with the reason\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"note\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/complaints/:id/reopen",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "complaints",
+            ":id",
+            "reopen"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/complaints/{id}/close",
+      "request": {
+        "method": "POST",
+        "description": "Confirm a resolved complaint is fixed and close it\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/complaints/:id/close",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "complaints",
+            ":id",
+            "close"
+          ],
+          "variable": [
+            {
+              "key": "id",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
     }
   ]
 }

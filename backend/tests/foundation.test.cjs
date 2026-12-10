@@ -65,8 +65,16 @@ test('production security headers protect API responses and allow Swagger to boo
     .expect(200);
   expect(health.headers['content-security-policy']).toContain("script-src 'self';");
   expect(health.headers['content-security-policy']).toContain('upgrade-insecure-requests');
-  const docs = await api.get('/api/docs/').expect(200);
-  expect(docs.headers['content-security-policy']).toContain("script-src 'self' 'unsafe-inline';");
+  // SEC-08: production hides the route map unless API_DOCS_PUBLIC=true.
+  await api.get('/api/openapi.json').expect(404);
+  await api.get('/api/docs/').expect(404);
+  process.env.API_DOCS_PUBLIC = 'true';
+  try {
+    const published = request(createApp(config, { eval: async () => 1 }, { mode: 'local', send: async () => {} }, async () => false, pino({ level: 'silent' })));
+    const docs = await published.get('/api/docs/').expect(200);
+    expect(docs.headers['content-security-policy']).toContain("script-src 'self' 'unsafe-inline';");
+    await published.get('/api/openapi.json').expect(200);
+  } finally { delete process.env.API_DOCS_PUBLIC; }
   const local = await request(app).get('/api/health').expect(200);
   expect(local.headers['strict-transport-security']).toBeUndefined();
 });

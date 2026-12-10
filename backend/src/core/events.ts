@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { Notification, SocietyMembership } from '../resident/models.js';
 import { notificationAllowed } from '../society-settings/rules.js';
+import { pushNotifications } from './push.js';
 
 /**
  * Domain events. Every event becomes an in-app Notification for its recipients; a realtime transport
@@ -30,7 +31,10 @@ export async function flatResidentIds(societyId: string | Types.ObjectId, flatId
 export async function notify(userIds: string[], societyId: string, note: { title: string; message: string; type: string; resourceType?: string; resourceId?: string },
   app: 'resident' | 'guard' = 'resident') {
   if (!userIds.length || (app === 'resident' && !await notificationAllowed(societyId, note.type))) return;
-  const data = note.resourceType ? { resourceType: note.resourceType, resourceId: note.resourceId, app } : undefined;
+  // `app` is always stored: the shared push retry worker uses it to pick the right phones.
+  const data = { app, ...(note.resourceType && { resourceType: note.resourceType, resourceId: note.resourceId }) };
   const rows = await Notification.insertMany(userIds.map(userId => ({ userId, societyId, title: note.title, message: note.message, type: note.type, data })));
   for (const row of rows) emit([rooms.user(String(row.userId))], 'notification:new', { id: String(row._id), title: row.title, type: row.type });
+  pushNotifications(rows, societyId, app, { title: note.title, body: note.message,
+    data: { type: note.type, ...(note.resourceType && { resourceType: note.resourceType }), ...(note.resourceId && { resourceId: note.resourceId }) } });
 }

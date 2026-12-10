@@ -34,10 +34,12 @@ export const permissionCatalog = [
   { code: 'dailyHelp:read', module: 'Daily help', category: 'Security management', action: 'View', description: 'View daily help registrations, attendance and reports.' },
   { code: 'dailyHelp:approve', module: 'Daily help', category: 'Security management', action: 'Approve', description: 'Approve and reject daily help registered by residents.' },
   { code: 'dailyHelp:manage', module: 'Daily help', category: 'Security management', action: 'Manage', description: 'Suspend and reactivate daily help.' },
+  { code: 'maintenance:manage', module: 'Maintenance requests', category: 'Community management', action: 'Manage', description: 'Progress repair requests and helpdesk complaints: assign, resolve, close and reply to residents.' },
+  { code: 'deliveries:manage', module: 'Deliveries', category: 'Visitor management', action: 'Manage', description: 'Hand parcels over: mark them collected or returned.' },
 ] as const;
 /** Permissions added after the first registry release. The registry seed grants them once to unchanged role baselines. */
 export const addedPermissions = ['residents:create', 'visitors:create', 'deliveries:create', 'maintenance:create', 'notices:create', 'amenities:book', 'security:manage', 'services:read', 'services:manage',
-  'notices:update', 'notices:publish', 'notices:archive', 'parking:approve', 'parking:manage', 'billing:read', 'billing:manage', 'events:manage', 'amenities:manage', 'dailyHelp:read', 'dailyHelp:approve', 'dailyHelp:manage'] as const;
+  'notices:update', 'notices:publish', 'notices:archive', 'parking:approve', 'parking:manage', 'billing:read', 'billing:manage', 'events:manage', 'amenities:manage', 'dailyHelp:read', 'dailyHelp:approve', 'dailyHelp:manage', 'maintenance:manage', 'deliveries:manage'] as const;
 export type Permission = typeof permissionCatalog[number]['code'];
 export const permissions = permissionCatalog.map(item => item.code);
 export const societyRoles = ['SOCIETY_ADMIN', 'SOCIETY_MANAGER', 'COMMITTEE_MEMBER', 'ACCOUNTANT', 'SECURITY_SUPERVISOR', 'MAINTENANCE_MANAGER'] as const;
@@ -50,8 +52,8 @@ export const rolePermissions: Record<typeof roles[number], readonly Permission[]
   SOCIETY_MANAGER: permissions.filter(permission => !['residents:approve', 'residents:reject', 'services:manage', 'billing:manage', ...dailyHelpPermissions].includes(permission)),
   // Managing notices is granted to committee members one role at a time (Roles and Permissions), never to all of them.
   COMMITTEE_MEMBER: ['dashboard:read', 'notices:read', 'events:read'], ACCOUNTANT: ['dashboard:read'],
-  SECURITY_SUPERVISOR: ['dashboard:read', 'visitors:read', 'deliveries:read', 'parking:read', 'security:read', 'security:manage', 'visitors:create', 'deliveries:create'],
-  MAINTENANCE_MANAGER: ['dashboard:read', 'maintenance:read', 'maintenance:create'],
+  SECURITY_SUPERVISOR: ['dashboard:read', 'visitors:read', 'deliveries:read', 'parking:read', 'security:read', 'security:manage', 'visitors:create', 'deliveries:create', 'deliveries:manage'],
+  MAINTENANCE_MANAGER: ['dashboard:read', 'maintenance:read', 'maintenance:create', 'maintenance:manage'],
 };
 /** Permissions a role does not have by default but may be given: to the whole role, or only to a custom role based on it (for example Secretary). */
 export const grantablePermissions: Partial<Record<SocietyRole, readonly Permission[]>> = {

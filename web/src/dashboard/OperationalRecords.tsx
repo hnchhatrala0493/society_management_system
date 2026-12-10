@@ -9,6 +9,7 @@ import { localTime, roleLabel } from '../format';
 import type { Page } from '../setup/types';
 import type { Society } from '../types';
 import { CredentialAccess } from './CredentialAccess';
+import { RecordActionDrawer, recordAction } from './ServiceDesk';
 import '../setup/setup.css';
 
 type Resident = { _id: string; userId?: string; fullName?: string; flatNumber?: string; residentType: string; accountStatus?: string };
@@ -31,20 +32,23 @@ export function OperationalRecords({ society, type }: { society: Society; type: 
   const [page, setPage] = useState(1);
   const [residentType, setResidentType] = useState('');
   const [access, setAccess] = useState<string | null>(null);
+  const [acting, setActing] = useState<{ id: string; status: string; title: string } | null>(null);
   const residentParams = { page, residentType: residentType || undefined };
   const residents = type === 'residents';
   const config = type === 'residents' ? undefined : records[type];
   // Login access (status, one-time codes, trusted phones) for residents and guards of this society.
   const loginAccess = (residents && society.permissions.includes('residents:read')) || (type === 'guards' && society.permissions.includes('security:read'));
+  // Office actions: repair status (maintenance:manage) and parcel handover (deliveries:manage).
+  const actions = (type === 'maintenance' && society.permissions.includes('maintenance:manage')) || (type === 'deliveries' && society.permissions.includes('deliveries:manage'));
   const entries = useQuery({
     queryKey: ['society', society.id, type, page, residentType, society.permissionVersion],
     queryFn: async ({ signal }) => {
       if (!config) {
         const result = await request<Page<Resident>>('/admin/residents', { signal, params: residentParams });
-        return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, cells: residentValues(row) })) };
+        return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, status: '', cells: residentValues(row) })) };
       }
       const result = await request<Page<{ _id: string; userId?: string; status: string; createdAt?: string }>>(config.path, { signal, params: { page } });
-      return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, cells: config.values(row, society.timezone) })) };
+      return { ...result, items: result.items.map(row => ({ id: row._id, userId: row.userId, status: row.status, cells: config.values(row, society.timezone) })) };
     },
   });
   const exportPage = useMutation({
@@ -77,9 +81,10 @@ export function OperationalRecords({ society, type }: { society: Society; type: 
       entries.isError ? <div><p role="alert">{errorMessage(entries.error)}</p><Button variant="outline" onClick={() => void entries.refetch()}>Retry</Button></div> :
       entries.data.items.length ? <div className="setup-table"><table>
         <thead><tr>{(residents ? residentColumns : config?.columns ?? []).map(label => <th scope="col" key={label}>{label}</th>)}
-          {loginAccess && <th scope="col">Login access</th>}</tr></thead>
+          {loginAccess && <th scope="col">Login access</th>}{actions && <th scope="col">Action</th>}</tr></thead>
         <tbody>{entries.data.items.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={index}>{index ? cell || '—' : <AvatarCell name={cell} single={!residents && type !== 'guards'}>{cell || '—'}</AvatarCell>}</td>)}
-          {loginAccess && <td>{row.userId ? <Button variant="outline" onClick={() => setAccess(row.userId ?? null)}>Manage</Button> : '—'}</td>}</tr>)}</tbody>
+          {loginAccess && <td>{row.userId ? <Button variant="outline" onClick={() => setAccess(row.userId ?? null)}>Manage</Button> : '—'}</td>}
+          {actions && <td>{recordAction(type, row.status, society) ? <Button variant="outline" onClick={() => setActing({ id: row.id, status: row.status, title: row.cells[0] || 'Record' })}>{type === 'deliveries' ? 'Hand over' : 'Update'}</Button> : '—'}</td>}</tr>)}</tbody>
       </table></div> : <p>No records found.</p>}
     {entries.data && entries.data.pagination.total > entries.data.pagination.limit && <div className="setup-actions">
       <Button variant="outline" disabled={page <= 1 || exportPage.isPending} onClick={() => setPage(page - 1)}>Previous</Button>
@@ -87,5 +92,6 @@ export function OperationalRecords({ society, type }: { society: Society; type: 
         onClick={() => setPage(page + 1)}>Next</Button>
     </div>}
     {access && <CredentialAccess key={access} society={society} userId={access} onClose={() => setAccess(null)} />}
+    {acting && (type === 'maintenance' || type === 'deliveries') && <RecordActionDrawer key={acting.id} type={type} row={acting} society={society} onClose={() => setActing(null)} />}
   </section>;
 }

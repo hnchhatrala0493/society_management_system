@@ -49,6 +49,8 @@ const schema = z.object({
   /** Minutes after a password/OTP/activation sign-in during which MPIN setup and device registration are allowed. */
   RECENT_AUTH_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
   CREDENTIAL_CODE_TTL_HOURS: z.coerce.number().int().min(1).max(72).default(24),
+  /** Optional Expo access token for push delivery (Expo projects with enhanced push security). */
+  EXPO_ACCESS_TOKEN: z.string().trim().optional(),
   GUARD_AUTH_TEST_PREVIEW: z.enum(['0', '1']).default('0'),
   /** 1 = the mock provider records codes in the loopback-only dev inbox (GET /__dev/otp-inbox). Development/test only. */
   OTP_DEV_INBOX: z.enum(['0', '1']).default('0'),

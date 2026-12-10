@@ -19,6 +19,7 @@ import { clearOpenedAlert, useOpenedAlert } from '../push';
 import { LiveAttendance, LiveHandover, LiveIncidents, LiveNotifications, LiveParcels, LiveProfile, LiveShift } from './live-operations';
 import { LiveEvents } from './live-events';
 import { LiveVehicles } from './live-vehicles';
+import { LiveReports } from './live-reports';
 import { useAndroidBack } from '../hooks/useAndroidBack';
 import { LiveOverstay, OverstayCard } from './live-overstay';
 import { VisitorTimeline } from './visitor-timeline';
@@ -28,7 +29,7 @@ const tabs = [
   ['Home', 'home-outline'], ['Visitors', 'people-outline'], ['Scan QR', 'qr-code-outline'], ['History', 'time-outline'], ['More', 'grid-outline'],
 ] as const satisfies readonly [string, IconName][];
 type Screen = (typeof tabs)[number][0] | 'New visitor' | 'Visitor details' | 'Visitor exit' | 'Expected visitors' | 'My Shift' |
-  'Attendance' | 'Shift Handover' | 'Incident Report' | 'Flat Directory' | 'Notifications' | 'My Profile' | 'Settings' | 'Help & Support' | 'About' | 'AI Guard Assistant' | 'Parcels' | 'Event Entry' | 'Overstay Visitors' | 'Visitor Timeline';
+  'Attendance' | 'Shift Handover' | 'Incident Report' | 'Gate Reports' | 'Flat Directory' | 'Notifications' | 'My Profile' | 'Settings' | 'Help & Support' | 'About' | 'AI Guard Assistant' | 'Parcels' | 'Event Entry' | 'Overstay Visitors' | 'Visitor Timeline';
 type MenuItem = [Screen, Category | 'All'];
 const quick: { title: string; screen: Screen; icon: IconName; tint: string; category?: Category }[] = [
   { title: 'New Guest Entry', screen: 'New visitor', icon: 'person-add-outline', tint: '#DCEFFF', category: 'Guest' },
@@ -40,7 +41,7 @@ const quick: { title: string; screen: Screen; icon: IconName; tint: string; cate
   { title: 'Vehicle Entry', screen: 'New visitor', icon: 'car-sport-outline', tint: '#D9F7ED', category: 'Vehicle' },
   { title: 'Guest Check-out', screen: 'Visitor exit', icon: 'exit-outline', tint: '#FFF0D5' },
 ];
-const operational: Screen[] = ['Visitors', 'Expected visitors', 'Scan QR', 'History', 'New visitor', 'Visitor details', 'Visitor exit', 'Attendance', 'Shift Handover', 'Incident Report', 'Flat Directory', 'Notifications', 'Event Entry', 'Overstay Visitors', 'Visitor Timeline'];
+const operational: Screen[] = ['Visitors', 'Expected visitors', 'Scan QR', 'History', 'New visitor', 'Visitor details', 'Visitor exit', 'Attendance', 'Shift Handover', 'Incident Report', 'Gate Reports', 'Flat Directory', 'Notifications', 'Event Entry', 'Overstay Visitors', 'Visitor Timeline'];
 const format = (date: number | string, timezone?: string | null) => {
   const value = new Date(date);
   try { return value.toLocaleString(undefined, { timeZone: timezone || undefined }); }
@@ -208,6 +209,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
       case 'Attendance': return <LiveAttendance key={key} />;
       case 'Shift Handover': return <LiveHandover key={key} />;
       case 'Incident Report': return <LiveIncidents key={key} />;
+      case 'Gate Reports': return <LiveReports key={key} />;
       case 'Notifications': return <LiveNotifications key={key} />;
       case 'My Profile': return <LiveProfile key={key} />;
       case 'Event Entry': return <LiveEvents key={key} />;
@@ -276,7 +278,7 @@ export function GuardWorkspace({ dashboard, preview = false, error, busy, canSel
           <GuardButton label="Parcel Management" secondary onPress={() => open(preview ? 'Visitors' : 'Parcels', 'Delivery')} />
           <GuardButton label="Event Entry" secondary onPress={() => open('Event Entry')} />
           <GuardButton label="Flat Directory" secondary onPress={() => open('Flat Directory')} /></View></GuardCard>
-          <GuardCard><GuardTitle>Duty management</GuardTitle><View style={guardStyles.wrap}>{(['My Shift', 'Attendance', 'Shift Handover', 'Incident Report'] as const).map(item =>
+          <GuardCard><GuardTitle>Duty management</GuardTitle><View style={guardStyles.wrap}>{(['My Shift', 'Attendance', 'Shift Handover', 'Incident Report', 'Gate Reports'] as const).map(item =>
             <GuardButton key={item} label={t(item)} secondary onPress={() => open(item)} />)}</View></GuardCard>
           <GuardCard><GuardTitle>Account</GuardTitle><View style={guardStyles.wrap}>{(['My Profile', 'Settings', 'Help & Support', 'About', 'AI Guard Assistant'] as const).map(item =>
             <GuardButton key={item} label={t(item)} secondary onPress={() => open(item)} />)}<GuardButton label={logout} icon="log-out-outline" onPress={() => setConfirmed(true)} /></View></GuardCard>

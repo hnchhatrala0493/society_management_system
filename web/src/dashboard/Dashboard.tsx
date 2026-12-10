@@ -8,6 +8,7 @@ import type { Activity as Item, Dashboard as DashboardData, Event, Notice, Appro
 import { navigation } from './navigation';
 import { GuardManagement } from './GuardManagement';
 import { OperationalRecords } from './OperationalRecords';
+import { ComplaintDesk } from './ServiceDesk';
 import { VisitorReport } from './VisitorReport';
 import { ResidentRequests } from './ResidentRequests';
 import { ServiceDirectory } from './ServiceDirectory';
@@ -181,7 +182,7 @@ export function Workspace({ data, society, sessionId, path }: { data: DashboardD
     {path === '/residents' && <>{data.occupancy && <Occupancy value={data.occupancy} />}<ResidentRequests key={'requests-' + society.id} society={society} />
         <OperationalRecords key={society.id} society={society} type="residents" /></>}
     {path === '/deliveries' && <OperationalRecords key={society.id} society={society} type="deliveries" />}
-    {path === '/maintenance' && <OperationalRecords key={society.id} society={society} type="maintenance" />}
+    {path === '/maintenance' && <><OperationalRecords key={society.id} society={society} type="maintenance" /><ComplaintDesk key={'complaints-' + society.id} society={society} /></>}
     {path === '/service-directory' && <ServiceDirectory key={society.id} society={society} />}
     {path === '/guards' && <GuardManagement key={society.id} society={society} />}
     {path === '/notices' && <NoticeManagement key={society.id} society={society} />}

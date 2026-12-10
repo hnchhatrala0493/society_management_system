@@ -23,11 +23,12 @@ const create = z.strictObject({
   priority: z.enum(requestPriorities).default('MEDIUM'), description: text(1000).optional(),
 });
 const item = z.object({ id: z.string(), title: z.string(), category: z.string().nullable(), priority: z.string().nullable(), description: z.string().nullable(),
-  status: z.string(), raisedByMe: z.boolean(), createdAt: z.string(), updatedAt: z.string() });
+  status: z.string(), raisedByMe: z.boolean(), assignedTo: z.string().nullable(), officeNote: z.string().nullable(), createdAt: z.string(), updatedAt: z.string() });
 type Row = { _id: unknown; title?: string | null; category?: string | null; priority?: string | null; description?: string | null; status: string;
-  createdBy?: unknown; createdAt: Date; updatedAt: Date };
+  createdBy?: unknown; assignedTo?: string | null; officeNote?: string | null; createdAt: Date; updatedAt: Date };
 const view = (row: Row, userId: string) => ({ id: String(row._id), title: row.title ?? '', category: row.category ?? null, priority: row.priority ?? null,
   description: row.description ?? null, status: row.status, raisedByMe: String(row.createdBy ?? '') === userId,
+  assignedTo: row.assignedTo ?? null, officeNote: row.officeNote ?? null,
   createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() });
 
 /** The flat, unless the society switched the maintenance module off. */
