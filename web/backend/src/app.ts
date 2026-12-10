@@ -268,7 +268,13 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
       const active = view.activeSociety;
       return active ? [active.role, ...(active.customRole ? [active.customRole] : [])] : [];
     } },
-    { method: 'get', path: '/auth/me/permissions', authenticated: true, output: z.array(z.string()), run: async req => (await boot(req)).permissions },
+    // The active society's effective permissions (custom role profiles applied). One handler only (API-04).
+    { method: 'get', path: '/auth/me/permissions', authenticated: true, output: z.object({ societyId: z.string(), role: z.string(), permissions: z.array(z.string()),
+      scope: z.literal('SOCIETY'), version: z.number() }), run: async req => {
+      const { claims, adminActiveSocietyId } = await identity(req);
+      const active = await requireActiveSociety(claims.sub, adminActiveSocietyId);
+      return { societyId: active.id, role: active.role, permissions: active.permissions, scope: 'SOCIETY' as const, version: active.permissionVersion };
+    } },
     { method: 'get', path: '/auth/me/modules', authenticated: true, output: z.array(z.string()), run: async req => (await boot(req)).enabledModules },
     { method: 'get', path: '/auth/me/navigation', authenticated: true, output: navigation, run: async req => (await boot(req)).navigation },
     { method: 'get', path: '/admin/bootstrap', authenticated: true, output: bootstrap, run: boot },
@@ -344,7 +350,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     { mailer: config.mailer ?? createMailer(emailConfig, logger), settings: emailConfig.settings, logger });
   routes.push(...dashboardRoutes(operationalIdentity), searchRoute(operationalIdentity), ...setupRoutes(actorFor, context, invitationProvider),
     ...platformRoutes(actorFor, recordFor, invitationProvider), ...operationalLists(operationalIdentity), ...adminActionRoutes(operationalIdentity),
-    ...guardManagementRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS),
+    ...guardManagementRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS, userId => isPlatform(userId)),
     ...residentOnboardingAdminRoutes(operationalIdentity), ...locationAdminRoutes(actorFor), ...locationChoiceRoutes(actorFor),
     ...societyServiceAdminRoutes(operationalIdentity), ...visitorReportRoutes(operationalIdentity),
     ...noticeAdminRoutes(operationalIdentity), ...societySettingsAdminRoutes(operationalIdentity), ...vehicleAdminRoutes(operationalIdentity), ...dailyHelpAdminRoutes(operationalIdentity), ...communityAdminRoutes(operationalIdentity), ...vehiclePlatformRoutes(actorFor));

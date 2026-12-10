@@ -9809,6 +9809,71 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET resident/maintenance-requests",
+      "request": {
+        "method": "GET",
+        "description": "Repair requests of your active flat, newest first (up to 100)\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/resident/maintenance-requests",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "maintenance-requests"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST resident/maintenance-requests",
+      "request": {
+        "method": "POST",
+        "description": "Raise a repair request for your active flat\n\nRequires a live account session (Bearer access token). Roles: approved resident of the flat.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"text\",\n  \"category\": \"Plumbing\",\n  \"priority\": \"MEDIUM\",\n  \"description\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/resident/maintenance-requests",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "resident",
+            "maintenance-requests"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -7838,6 +7838,1664 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET /admin/security/guards — admin/security/guards",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/guards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "guards"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/security/guards — admin/security/guards",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/guards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "guards"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/security/guards/{id} — admin/security/guards/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/guards/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "guards",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/security/guards/{id}/assignments — admin/security/guards/:id/assignments",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/guards/{{id}}/assignments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "guards",
+            "{{id}}",
+            "assignments"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/security/assignments/{id} — admin/security/assignments/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/assignments/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "assignments",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/security/gates — admin/security/gates",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/gates",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "gates"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/security/shifts — admin/security/shifts",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/shifts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "shifts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/security/shifts — admin/security/shifts",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/shifts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "shifts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/security/shifts/weekly — admin/security/shifts/weekly",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/shifts/weekly",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "shifts",
+            "weekly"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/security/shifts/{id} — admin/security/shifts/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/shifts/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "shifts",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/security/shifts/{id}/cancel — admin/security/shifts/:id/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/shifts/{{id}}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "shifts",
+            "{{id}}",
+            "cancel"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/security/attendance — admin/security/attendance",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/attendance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "attendance"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/security/handovers — admin/security/handovers",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/handovers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "handovers"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/security/policy — admin/security/policy",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/policy",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "policy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/security/policy — admin/security/policy",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/security/policy",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "security",
+            "policy"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/society-settings — admin/society settings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/society-settings/history — admin/society settings/history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/history",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "history"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/general — admin/society settings/general",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/general",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "general"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/maintenance — admin/society settings/maintenance",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/maintenance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "maintenance"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/visitors — admin/society settings/visitors",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/visitors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "visitors"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/vehicles — admin/society settings/vehicles",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/vehicles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "vehicles"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/parking — admin/society settings/parking",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/parking",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "parking"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/amenities — admin/society settings/amenities",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/amenities",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "amenities"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/events — admin/society settings/events",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "events"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/notifications — admin/society settings/notifications",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/notifications",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "notifications"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/notice-board — admin/society settings/notice board",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/notice-board",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "notice-board"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /admin/society-settings/security — admin/society settings/security",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/society-settings/security",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "society-settings",
+            "security"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/billing/settings — admin/billing/settings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/billing/settings — admin/billing/settings",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/billing/invoices — admin/billing/invoices",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/invoices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "invoices"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/billing/invoices — admin/billing/invoices",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/invoices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "invoices"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/billing/invoices/{id} — admin/billing/invoices/:id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/invoices/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "invoices",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/billing/invoices/{id}/payments — admin/billing/invoices/:id/payments",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/invoices/{{id}}/payments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "invoices",
+            "{{id}}",
+            "payments"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/billing/invoices/{id}/payments/{recordId}/reverse — admin/billing/invoices/:id/payments/{recordId}/reverse",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/invoices/{{id}}/payments/{{recordId}}/reverse",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "invoices",
+            "{{id}}",
+            "payments",
+            "{{recordId}}",
+            "reverse"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/billing/invoices/{id}/receipts/{recordId} — admin/billing/invoices/:id/receipts/{recordId}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/invoices/{{id}}/receipts/{{recordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "invoices",
+            "{{id}}",
+            "receipts",
+            "{{recordId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/billing/invoices/{id}/cancel — admin/billing/invoices/:id/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/billing/invoices/{{id}}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "billing",
+            "invoices",
+            "{{id}}",
+            "cancel"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/events — admin/events",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/events — admin/events",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/events/{id} — admin/events/:id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/events/{id} — admin/events/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/events/{id}/publish — admin/events/:id/publish",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}/publish",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}",
+            "publish"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/events/{id}/cancel — admin/events/:id/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}",
+            "cancel"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/events/{id}/complete — admin/events/:id/complete",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}/complete",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}",
+            "complete"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/events/{id}/image — admin/events/:id/image",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}/image",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}",
+            "image"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/events/{id}/image — admin/events/:id/image",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}/image",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}",
+            "image"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/events/{id}/rsvps — admin/events/:id/rsvps",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}/rsvps",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}",
+            "rsvps"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/events/{id}/rsvps/{recordId}/check-in — admin/events/:id/rsvps/{recordId}/check in",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}/rsvps/{{recordId}}/check-in",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}",
+            "rsvps",
+            "{{recordId}}",
+            "check-in"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/events/{id}/rsvps/{recordId}/payment — admin/events/:id/rsvps/{recordId}/payment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/events/{{id}}/rsvps/{{recordId}}/payment",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "events",
+            "{{id}}",
+            "rsvps",
+            "{{recordId}}",
+            "payment"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/amenity-settings — admin/amenity settings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/amenity-settings — admin/amenity settings",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/amenity-settings/{id} — admin/amenity settings/:id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-settings/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-settings",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/amenity-settings/{id} — admin/amenity settings/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-settings/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-settings",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/amenity-settings/{id}/image — admin/amenity settings/:id/image",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-settings/{{id}}/image",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-settings",
+            "{{id}}",
+            "image"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/amenity-settings/{id}/image — admin/amenity settings/:id/image",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-settings/{{id}}/image",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-settings",
+            "{{id}}",
+            "image"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/amenity-bookings — admin/amenity bookings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-bookings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-bookings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/amenity-bookings/{id} — admin/amenity bookings/:id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-bookings/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-bookings",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/amenity-bookings/{id}/approve — admin/amenity bookings/:id/approve",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-bookings/{{id}}/approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-bookings",
+            "{{id}}",
+            "approve"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/amenity-bookings/{id}/reject — admin/amenity bookings/:id/reject",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-bookings/{{id}}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-bookings",
+            "{{id}}",
+            "reject"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/amenity-bookings/{id}/cancel — admin/amenity bookings/:id/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-bookings/{{id}}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-bookings",
+            "{{id}}",
+            "cancel"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/amenity-bookings/{id}/remarks — admin/amenity bookings/:id/remarks",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/amenity-bookings/{{id}}/remarks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "amenity-bookings",
+            "{{id}}",
+            "remarks"
+          ]
+        }
+      }
     }
   ],
   "variable": [

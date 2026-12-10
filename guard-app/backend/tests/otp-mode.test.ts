@@ -30,6 +30,18 @@ describe('OTP_MODE configuration', () => {
     // Several explicitly listed local test accounts are fine on a developer machine.
     expect(loadEnv({ ...process.env, ...DEV, DEV_OTP_ALLOWED_MOBILES: '8780870844,9000000001,+919000000002' }).DEMO_OTP_ALLOWLIST).toHaveLength(3);
   });
+  test('SEC-03: a fixed OTP is refused on a network-reachable server that uses a remote database', () => {
+    const local = { ...process.env, ...DEV, DEV_OTP_ALLOWED_MOBILES: '8780870844' };
+    const atlas = 'mongodb+srv://fictional:fictional@cluster0.example.mongodb.net/myegate_staging';
+    expect(() => loadEnv({ ...local, HOST: '0.0.0.0', MONGODB_URI: atlas })).toThrow(/OTP_MODE/);
+    expect(() => loadEnv({ ...local, HOST: '0.0.0.0', MONGODB_URI: 'mongodb://127.0.0.1:27017,db.example.com:27017/x' })).toThrow(/OTP_MODE/);
+    // Either side local is fine: the server is unreachable from the network, or the database holds only local data.
+    expect(loadEnv({ ...local, HOST: '127.0.0.1', MONGODB_URI: atlas }).OTP_MODE).toBe('development');
+    expect(loadEnv({ ...local, HOST: '0.0.0.0', MONGODB_URI: 'mongodb://localhost:27017/myegate_dev' }).OTP_MODE).toBe('development');
+    // Live OTP on a reachable server with a remote database is the normal phone-testing setup.
+    expect(loadEnv({ ...process.env, NODE_ENV: 'development', HOST: '0.0.0.0', MONGODB_URI: atlas, OTP_PROVIDER: 'fast2sms',
+      FAST2SMS_API_KEY: 'k'.repeat(30) }).OTP_MODE).toBe('live');
+  });
 
   test('live production needs a real provider and never falls back to a fixed code', () => {
     const production = { ...process.env, NODE_ENV: 'production', OTP_MODE: 'live' };

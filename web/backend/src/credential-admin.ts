@@ -7,7 +7,7 @@ import { CredentialCode, DeviceCredential } from '../../../backend/src/credentia
 import { HttpError } from '../../../backend/src/http';
 import { SecurityGuard } from './dashboard.models';
 import { SocietyMembership } from '../../../backend/src/resident/models';
-import { forbidden, requireActiveSociety, type Permission } from './access';
+import { AdminGrant, forbidden, requireActiveSociety, type Permission } from './access';
 import { AuditLog } from './setup/models';
 
 /*
@@ -40,6 +40,25 @@ async function scope(context: Context, userId: string) {
   ]);
   if (!member && !guard) throw notInSociety();
   return { resident: Boolean(member), guard: Boolean(guard) };
+}
+
+/**
+ * Codes, usernames and account status change the person's single account, which every society and both apps share.
+ * A society may only do that for an account that is its own alone: no membership or guard record in another
+ * society, and no administrator or platform role anywhere. Otherwise a Society Admin could register someone else's
+ * number here and take over their account (SEC-02).
+ */
+async function assertOwnAccount(context: Context, userId: string, isPlatform: (userId: string) => Promise<boolean>) {
+  const [otherMemberships, otherGuards, adminGrant, platform] = await Promise.all([
+    SocietyMembership.exists({ userId, societyId: { $ne: context.id }, status: { $in: ['APPROVED', 'PENDING'] } }),
+    SecurityGuard.exists({ userId, societyId: { $ne: context.id } }),
+    AdminGrant.exists({ userId, status: { $in: ['APPROVED', 'PENDING'] } }),
+    isPlatform(userId),
+  ]);
+  if (adminGrant || platform) throw new HttpError(409, 'ADMIN_ACCOUNT', 'This person holds an administrator role. They manage their own sign-in.');
+  if (otherMemberships || otherGuards) {
+    throw new HttpError(409, 'MULTI_SOCIETY_ACCOUNT', 'This person also belongs to another society. They must use their own sign-in recovery.');
+  }
 }
 
 /** Credential changes need Society Admin approval rights for residents, or security management for guards. */
@@ -75,7 +94,8 @@ type Route = {
   run: (actor: { userId: string; context: Context }, userId: string, req: Request) => Promise<unknown>;
 };
 
-export function credentialAdminRoutes(identity: (req: Request) => Promise<Identity>, codeTtlHours: number) {
+export function credentialAdminRoutes(identity: (req: Request) => Promise<Identity>, codeTtlHours: number,
+  isPlatform: (userId: string) => Promise<boolean> = async () => false) {
   const entries: Route[] = [
     { method: 'get', path: '/admin/users/:id/credentials', id: true, permission: 'residents:read or security:read', output: status,
       async run({ context }, userId) {
@@ -90,6 +110,7 @@ export function credentialAdminRoutes(identity: (req: Request) => Promise<Identi
         const roles = await scope(context, userId);
         assertManage(context, roles);
         if ((input.app === 'RESIDENT' && !roles.resident) || (input.app === 'GUARD' && !roles.guard)) throw notInSociety();
+        await assertOwnAccount(context, userId, isPlatform);
         const user = await User.findById(userId).select('status passwordConfigured').lean();
         if (!user || user.status !== 'active') throw new HttpError(409, 'ACCOUNT_SUSPENDED', 'Activate the account before issuing a code');
         if (input.purpose === 'ACTIVATION' && user.passwordConfigured) {
@@ -130,6 +151,7 @@ export function credentialAdminRoutes(identity: (req: Request) => Promise<Identi
         const { username } = usernameBody.parse(req.body);
         const roles = await scope(context, userId);
         assertManage(context, roles);
+        await assertOwnAccount(context, userId, isPlatform);
         const problem = usernameProblem(username);
         if (problem) throw new HttpError(400, 'INVALID_USERNAME', problem);
         const user = await User.findById(userId).select('passwordConfigured enabledLoginMethods').lean();
@@ -152,13 +174,7 @@ export function credentialAdminRoutes(identity: (req: Request) => Promise<Identi
         const roles = await scope(context, userId);
         assertManage(context, roles);
         // The account is shared by every society the person belongs to: only one society may suspend it outright.
-        const [otherMemberships, otherGuards] = await Promise.all([
-          SocietyMembership.exists({ userId, societyId: { $ne: context.id }, status: { $in: ['APPROVED', 'PENDING'] } }),
-          SecurityGuard.exists({ userId, societyId: { $ne: context.id } }),
-        ]);
-        if (otherMemberships || otherGuards) {
-          throw new HttpError(409, 'MULTI_SOCIETY_ACCOUNT', 'This person also belongs to another society. Remove their membership or guard record here instead.');
-        }
+        await assertOwnAccount(context, userId, isPlatform);
         // Suspending also ends every session (authVersion); activating clears a sign-in lock.
         await User.updateOne({ _id: userId }, input.status === 'suspended'
           ? { $set: { status: 'suspended' }, $inc: { authVersion: 1 } }

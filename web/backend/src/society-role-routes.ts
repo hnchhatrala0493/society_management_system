@@ -111,11 +111,6 @@ export function registerSocietyRoleRoutes(app: Express, actorFor: (req: Request)
     const items = await portalModules();
     respond(res, { items: allowed ? items.filter(item => item.navigationPermission && allowed.has(item.navigationPermission)) : items });
   });
-  app.get('/api/v1/auth/me/permissions', async (req, res) => {
-    const actor = await actorFor(req);
-    const active = await requireActiveSociety(actor.id, actor.activeId);
-    respond(res, { societyId: active.id, role: active.role, permissions: active.permissions, scope: 'SOCIETY', version: active.permissionVersion });
-  });
   route('get', '/roles', async ({ societyId, policy }) => {
     const grants = await AdminGrant.find({ societyId, status: 'APPROVED', role: { $in: societyRoles } }).select('userId role').lean();
     const counts = new Map<string, number>();

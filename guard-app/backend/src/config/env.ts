@@ -245,7 +245,19 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     // Fixed OTPs are for an isolated local machine only, never a public staging or production deployment.
     throw new ConfigurationError([{ name: 'OTP_MODE', reason: `Fixed OTPs are not allowed on a hosted or staging environment (${hosted})` }]);
   }
+  if ((result.data.DEMO_OTP_ENABLED || result.data.OTP_MODE === 'development') && !loopbackHost(result.data.HOST) && !loopbackDatabase(result.data.MONGODB_URI)) {
+    // A fixed code on a network-reachable server signs anyone on that network in as a real guard of a shared database (SEC-03).
+    throw new ConfigurationError([{ name: 'OTP_MODE', reason: 'Fixed OTPs need HOST=127.0.0.1 or a local MongoDB. For phone testing over Wi-Fi use OTP_MODE=live with an SMS provider.' }]);
+  }
   return result.data;
+}
+
+const LOOPBACK = /^(?:localhost|127(?:\.\d{1,3}){3}|::1|\[::1\])$/i;
+const loopbackHost = (host: string) => LOOPBACK.test(host.trim());
+function loopbackDatabase(uri: string) {
+  // mongodb://h1:p,h2:p/db — every host must be local; mongodb+srv is always a remote cluster.
+  const match = /^mongodb:\/\/(?:[^@/]*@)?([^/?]+)/i.exec(uri.trim());
+  return Boolean(match) && match![1]!.split(',').every(entry => LOOPBACK.test(entry.replace(/:\d+$/, '')));
 }
 
 /** Names the hosting platform or declared stage when this process is not a local development machine. */

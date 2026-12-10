@@ -13,6 +13,7 @@
     "postbuild": "node scripts/mark-shared-esm.cjs",
     "start": "node --env-file-if-exists=.env dist/web/backend/src/server.js",
     "lint": "eslint src tests",
+    "docs:postman": "node scripts/sync-postman.cjs",
     "grant": "node --env-file-if-exists=.env dist/web/backend/src/grant.js",
     "seed:dev": "npm run build && node --env-file-if-exists=.env --env-file-if-exists=.env.development.local dist/web/backend/src/scripts/seed-dev-users.js",
     "seed:demo-leads": "npm run build && node --env-file-if-exists=.env dist/web/backend/src/scripts/seed-demo-leads.js",

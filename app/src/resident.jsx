@@ -14,13 +14,15 @@ import * as ImagePicker from 'expo-image-picker';
 import { createInvitation, inviteVisitor, uploadGuestPhoto, visitorTypeLabels } from './services/visitors';
 import { useResidentDashboard } from './hooks/useResidentDashboard';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
+import { listRepairs, raiseRepair, repairCategories, repairPriorities, repairStatusLabels } from './services/maintenanceRequests';
+import { Loading, Notice, message, useLoad, when } from './visitorScreens';
 
 const modules = {
   visitors: { name: 'Visitors', icon: 'people-outline', tint: '#0052E0', bg: '#E8F2FF' },
   deliveries: { name: 'Deliveries', icon: 'cube-outline', tint: '#A34E07', bg: '#FFF2DB', tabs: ['All', 'Pending', 'Collected'], unavailable: 'Parcel records and collection actions require an authorized society connection.', scene: 'delivery' },
   notices: { name: 'Notice Board', icon: 'megaphone-outline', tint: '#5338E8', bg: '#EEF0FF', },
   maintenance: { name: 'Maintenance', icon: 'receipt-outline', tint: '#087754', bg: '#E4F7EE' },
-  'maintenance-requests': { name: 'Repair Requests', icon: 'construct-outline', tint: '#087754', bg: '#E4F7EE', tabs: ['New Request', 'My Requests'], unavailable: 'Service requests require a connected society and flat.' },
+  'maintenance-requests': { name: 'Repair Requests', icon: 'construct-outline', tint: '#087754', bg: '#E4F7EE', tabs: ['New Request', 'My Requests'] },
   'daily-help': { name: 'Daily Help', icon: 'person-outline', tint: '#7850BA', bg: '#F1ECFF', unavailable: 'Staff records and access schedules require an authorized society connection.' },
   family: { name: 'Family Members', icon: 'people-circle-outline', tint: '#0052E0', bg: '#E8F2FF' },
   vehicles: { name: 'My Vehicles', icon: 'car-outline', tint: '#A34E07', bg: '#FFF2DB' },
@@ -33,7 +35,6 @@ const modules = {
 };
 
 const actions = ['visitors', 'deliveries', 'notices', 'maintenance', 'invite', 'services', 'daily-help', 'family', 'vehicles', 'amenities', 'events', 'helpdesk', 'security'];
-const maintenanceCategories = [['Plumbing', 'water-outline'], ['Electrical', 'flash-outline'], ['Elevator', 'swap-vertical-outline'], ['Housekeeping', 'sparkles-outline'], ['Security', 'shield-outline'], ['Other', 'ellipsis-horizontal-outline']];
 const guestTypes = ['Guest', 'Family', 'Friend', 'Delivery', 'Cab Driver', 'Daily Help', 'Service Provider', 'Other'];
 
 export function ResidentOnly({ children }) {
@@ -117,27 +118,56 @@ export function ResidentModule({ module }) {
     {config.tabs && <Segments labels={config.tabs} active={tab} onChange={setTab} wrap />}
     {module === 'maintenance-requests' && tab === 'New Request' && <>
       <Text style={s.section}>How can we help?</Text>
-      <View style={r.grid}>{maintenanceCategories.map(([label, icon]) => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: label === category }} onPress={() => { setCategory(label); setShowRequest(false); }} style={[r.tile, category === label && s.selected]}>
+      <View style={r.grid}>{repairCategories.map(([label, icon]) => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: label === category }} onPress={() => { setCategory(label); setShowRequest(false); }} style={[r.tile, category === label && s.selected]}>
         <Glyph name={icon} tint={modules.maintenance.tint} background={modules.maintenance.bg} /><Text style={r.tileTitle}>{label}</Text>
       </Pressable>)}</View>
-      {showRequest ? <MaintenanceForm key={category} category={category} /> : <Button label="Raise Request" disabled={!category} onPress={() => setShowRequest(true)} />}
+      {showRequest ? <MaintenanceForm key={category} category={category} onDone={() => { setShowRequest(false); setCategory(''); setTab('My Requests'); }} />
+        : <Button label="Raise Request" disabled={!category} onPress={() => setShowRequest(true)} />}
     </>}
-    <Unavailable title={config.name + ' unavailable'} description={config.unavailable} icon={config.icon} scene={config.scene} />
+    {module === 'maintenance-requests' && tab === 'My Requests' && <RepairList />}
+    {config.unavailable && <Unavailable title={config.name + ' unavailable'} description={config.unavailable} icon={config.icon} scene={config.scene} />}
   </Frame>;
 }
 
-function MaintenanceForm({ category }) {
+/** Raises a repair request for the active flat (POST /resident/maintenance-requests). */
+function MaintenanceForm({ category, onDone }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('Normal');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async () => {
+    setBusy(true); setError('');
+    try {
+      await raiseRepair({ title: title.trim().replace(/\s+/g, ' '), category, priority: Object.fromEntries(repairPriorities)[priority],
+        ...(description.trim() && { description: description.trim() }) });
+      onDone();
+    } catch (failure) { setError(message(failure, 'The request could not be sent. Please try again.')); }
+    finally { setBusy(false); }
+  };
   return <View style={s.card}>
     <Text style={s.section}>{category} request</Text>
-    <Field label="Request title" value={title} onChangeText={setTitle} maxLength={100} />
+    <Field label="Request title" value={title} onChangeText={setTitle} maxLength={120} />
     <Field label="Description" value={description} onChangeText={setDescription} multiline maxLength={1000} />
     <Text style={s.label}>Priority</Text>
-    <Segments labels={['Low', 'Normal', 'Urgent']} active={priority} onChange={setPriority} />
-    <Button label="Submit Request" disabled onPress={() => {}} />
+    <Segments labels={repairPriorities.map(([label]) => label)} active={priority} onChange={setPriority} />
+    {error ? <Text accessibilityRole="alert" style={s.body}>{error}</Text> : null}
+    <Button label={busy ? 'Sending…' : 'Submit Request'} disabled={busy || !title.trim() || !apiConfigured} onPress={() => void submit()} />
   </View>;
+}
+
+/** Repair requests of the active flat, newest first. */
+function RepairList() {
+  const { data, error, busy, reload } = useLoad(listRepairs);
+  if (!apiConfigured) return <Notice icon="construct-outline" title="Repair requests unavailable" text="Connect to your society to raise and track repair requests." />;
+  if (busy && !data) return <Loading label="Loading requests" />;
+  if (error && !data) return <Notice icon="cloud-offline-outline" title="Could not load requests" text={error} alert><Button label="Retry" onPress={() => void reload()} /></Notice>;
+  if (!data?.items.length) return <Notice icon="construct-outline" title="No repair requests" text="Requests you or your household raise appear here with their status." />;
+  return <>{data.items.map(item => <View key={item.id} style={s.card}>
+    <Text style={s.section}>{item.title}</Text>
+    <Text style={s.body}>{[item.category, repairStatusLabels[item.status] ?? item.status, when(item.createdAt)].filter(Boolean).join(' · ')}</Text>
+    {item.description ? <Text style={s.small}>{item.description}</Text> : null}
+  </View>)}</>;
 }
 
 export function DynamicResidentModule() {

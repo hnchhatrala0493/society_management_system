@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { Gate, GuardShift, Society, User } from '../src/models/shared';
+import { dayRange } from '../src/utils/time';
 import { createGuard, createSociety, login, setupApp, teardown, visitorBody } from './helpers';
 
 let ctx: Awaited<ReturnType<typeof setupApp>>;
@@ -43,8 +44,11 @@ describe('sign-in is separate from shift authorization', () => {
     const duty = (await ctx.api().get(V1 + '/duty-status').set(session.auth).expect(200)).body.data;
     expect(duty).toMatchObject({ onDuty: false, currentShift: null, nextShift: { shiftId: String(next._id), gateName: 'Back Gate' },
       message: 'You are currently off duty. Gate operations will be available during your authorized shift.' });
-    // Until the shift (minus the grace period) starts, server-computed.
-    const expected = (3 * HOUR - ctx.env.SHIFT_GRACE_MINUTES * 60_000) / 1000;
+    // Until the shift (minus the grace period) starts, server-computed. When the shift starts after midnight in the
+    // society timezone, the status already changes at midnight (OFF_DUTY -> SHIFT_NOT_STARTED), so that comes first.
+    const midnight = dayRange(new Date(), soc.society.timezone ?? 'Asia/Kolkata').end.getTime();
+    const changes = [next.startsAt.getTime() - ctx.env.SHIFT_GRACE_MINUTES * 60_000, ...(next.startsAt.getTime() >= midnight ? [midnight] : [])];
+    const expected = (Math.min(...changes) - Date.now()) / 1000;
     expect(Math.abs(duty.secondsUntilChange - expected)).toBeLessThan(30);
     await expectOffDuty(session.auth);
     // Off-duty screens keep working.

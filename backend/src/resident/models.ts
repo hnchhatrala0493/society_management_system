@@ -161,6 +161,8 @@ export const Visitor = model('Visitor', scopedActivity(new Schema<VisitorRecord>
 export const Delivery = model('Delivery', scopedActivity(new Schema({ ...flatStatus, carrier: String }, options)));
 export const MaintenanceRequest = model('MaintenanceRequest', scopedActivity(new Schema({
   ...flatStatus, title: String, category: String, priority: String,
+  // Set when a resident raises the request from the Resident App (resident/maintenance-requests.ts).
+  description: { type: String, maxlength: 1000 }, createdBy: { type: oid, ref: 'User' }, source: { type: String, enum: ['ADMIN', 'RESIDENT'] },
 }, options)));
 export const Notice = model('Notice', new Schema({
   societyId, blockId: { type: oid, ref: 'Block' }, title: String, category: String,

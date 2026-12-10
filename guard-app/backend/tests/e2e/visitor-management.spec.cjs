@@ -114,6 +114,8 @@ describe('Visitor management across the Resident and Guard APIs', { skip: !enabl
     }
     await h.as(resident).post(R + '/invitations').send(details({ expectedArrivalAt: iso(-HOUR) })).expect(409);
     await h.as(resident).post(R + '/invitations').send(details({ expectedDepartureAt: iso(0) })).expect(409);
+    // Invalid visit date: more than 30 days ahead.
+    await refused(h.as(resident).post(R + '/invitations').send(details({ expectedArrivalAt: iso(31 * 24 * HOUR) })), 409, 'INVALID_WINDOW');
   });
 
   test('2. a resident cannot invite into another society or flat', async () => {
@@ -371,6 +373,31 @@ describe('Visitor management across the Resident and Guard APIs', { skip: !enabl
     const visit = (await guardApi.post(G + '/passes/check-in').set(guard).send({ token: pass.token, clientRequestId: randomUUID() }).expect(201)).body.data;
     await guardApi.post(`${G}/visitors/${visit.id}/check-out`).set(guard).expect(200);
     assert.equal((await h.as(resident).get(`${R}/invitations/${old.id}`).expect(200)).body.data.status, 'COMPLETED', 'old invitations appear in the new screens');
+  });
+
+  test('21. the guard refuses entry; the household is told, the QR still works and the resident can still cancel', async () => {
+    const row = await invite();
+    const reject = (auth = guard) => guardApi.post(G + '/visitors/qr/reject').set(auth).send({ invitationId: row.id, gateId: mainGate.id, reason: 'Photo ID does not match' });
+    await refused(reject(), 409, 'QR_VALIDATION_REQUIRED');
+    await scan(row.qr.qrData).expect(200);
+    await refused(reject(secondGuard), 409, 'QR_VALIDATION_REQUIRED');
+    assert.equal((await reject().expect(200)).body.data.refused, true);
+    for (const account of [resident, spouse]) assert.ok(await noted(account, 'VISITOR_ENTRY_REFUSED', row.id), 'household told');
+    assert.ok(!await noted(neighbour, 'VISITOR_ENTRY_REFUSED', row.id), 'other flats hear nothing');
+    assert.ok(await models.AuditLog.exists({ action: 'guard.pass.entry_refused', resourceId: row.id }));
+    await refused(confirm(row.id), 409, 'QR_VALIDATION_REQUIRED');
+    assert.equal((await h.as(resident).get(`${R}/invitations/${row.id}`).expect(200)).body.data.status, 'ACTIVE');
+    await h.as(resident).post(`${R}/invitations/${row.id}/cancel`).expect(200);
+    await refused(scan(row.qr.qrData), 409, 'PASS_REVOKED');
+  });
+
+  test('22. a used invitation is listed under COMPLETED once the guest has left', async () => {
+    const { invitation, visit } = await admitted();
+    const listed = async status => (await h.as(resident).get(`${R}/invitations?status=${status}`).expect(200)).body.data.items.map(item => item.id);
+    assert.ok((await listed('CHECKED_IN')).includes(invitation.id));
+    await out(visit.id).expect(200);
+    assert.ok((await listed('COMPLETED')).includes(invitation.id));
+    assert.ok(!(await listed('UPCOMING')).includes(invitation.id));
   });
 
   test('QR validation is rate limited per guard', async () => {

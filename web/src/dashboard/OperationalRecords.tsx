@@ -22,8 +22,8 @@ const records = {
   maintenance: { path: '/admin/maintenance/requests', title: 'Maintenance Register', columns: ['Request', 'Category', 'Priority', 'Status', 'Created'],
     values: (row: { title?: string; category?: string; priority?: string; status: string; createdAt?: string }, timezone: string) =>
       [row.title ?? '', roleLabel(row.category ?? ''), roleLabel(row.priority ?? ''), roleLabel(row.status), row.createdAt ? localTime(row.createdAt, timezone) : ''] },
-  guards: { path: '/admin/guards', title: 'Security Guard Assignments', columns: ['Guard', 'Status'],
-    values: (row: { fullName?: string; status: string }) => [row.fullName ?? '', roleLabel(row.status)] },
+  guards: { path: '/admin/guards', title: 'Security Guard Assignments', columns: ['Guard', 'Username', 'Status'],
+    values: (row: { fullName?: string; username?: string | null; status: string }) => [row.fullName ?? '', row.username ?? '', roleLabel(row.status)] },
 };
 type RecordType = 'residents' | keyof typeof records;
 

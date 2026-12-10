@@ -150,4 +150,29 @@ describe('Credential administration', { skip: !(process.env.TEST_MONGODB_URI && 
     const row = rows.find(item => item.fullName === 'Fictional Resident');
     assert.equal(row.userId, resident.id);
   });
+
+  test('SEC-02: registering someone else\'s number does not hand over their account', async () => {
+    // A resident of another society is added here (as a pending resident and as a guard): their account stays theirs.
+    await SocietyMembership.create({ userId: otherResident.id, societyId: green.id, flatId: flat.id, residentType: 'TENANT', role: 'RESIDENT_TENANT', status: 'PENDING' });
+    await SecurityGuard.create({ societyId: green.id, userId: otherResident.id, status: 'ACTIVE' });
+    for (const app of ['RESIDENT', 'GUARD', 'ANY']) {
+      assert.equal((await post('admin', '/admin/users/' + otherResident.id + '/credential-codes', { purpose: 'ACTIVATION', app }).expect(409)).body.error.code,
+        'MULTI_SOCIETY_ACCOUNT');
+    }
+    assert.equal((await post('admin', '/admin/users/' + otherResident.id + '/username', { username: 'taken.over' }).expect(409)).body.error.code, 'MULTI_SOCIETY_ACCOUNT');
+    assert.equal((await post('admin', '/admin/users/' + otherResident.id + '/account-status', { status: 'suspended' }).expect(409)).body.error.code, 'MULTI_SOCIETY_ACCOUNT');
+    assert.equal(await CredentialCode.countDocuments({ userId: otherResident.id }), 0);
+
+    // An administrator (here: the other society's admin, registered as a guard in this one) is refused too.
+    const silverAdmin = await AdminGrant.findOne({ societyId: { $ne: green.id }, role: 'SOCIETY_ADMIN' }).lean();
+    await SecurityGuard.create({ societyId: green.id, userId: silverAdmin.userId, status: 'ACTIVE' });
+    assert.equal((await post('admin', '/admin/users/' + silverAdmin.userId + '/credential-codes', { purpose: 'ACTIVATION', app: 'GUARD' }).expect(409)).body.error.code,
+      'ADMIN_ACCOUNT');
+    // A Super Admin with no society grant is refused as well.
+    const platformUser = await User.create({ mobileNumber: '+919000003099', countryCode: '+91', fullName: 'Fictional Platform', platformRoles: ['SUPER_ADMIN'] });
+    await SecurityGuard.create({ societyId: green.id, userId: platformUser.id, status: 'ACTIVE' });
+    assert.equal((await post('admin', '/admin/users/' + platformUser.id + '/credential-codes', { purpose: 'ACTIVATION', app: 'GUARD' }).expect(409)).body.error.code,
+      'ADMIN_ACCOUNT');
+    assert.equal(await CredentialCode.countDocuments({ userId: { $in: [silverAdmin.userId, platformUser.id] } }), 0);
+  });
 });

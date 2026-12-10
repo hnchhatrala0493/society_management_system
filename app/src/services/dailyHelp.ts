@@ -1,7 +1,6 @@
-import createQrCode from 'qrcode-generator';
-import { Platform } from 'react-native';
 import type { HelperInput, HelperStatus, HelperType, IdentityType } from '../utils/dailyHelp';
 import { apiRequest } from './api';
+import { shareQrImage } from './qrShare';
 import { query, type Pagination } from './notices';
 
 /* Daily help of the active flat. The server takes the society and flat from the session. */
@@ -27,22 +26,4 @@ export const createHelperQr = (id: string) => send<HelperQr>('POST', '/' + id + 
 export const revokeHelperQr = (id: string) => send<HelperQr>('DELETE', '/' + id + '/qr');
 
 /** Sends the code to the helper as a picture: the share sheet on a phone, a download in the browser. */
-export async function shareHelperQr(token: string) {
-  const qr = createQrCode(0, 'M');
-  qr.addData(token);
-  qr.make();
-  const uri = qr.createDataURL(8, 32), name = 'myegate-entry-qr.gif';
-  if (Platform.OS === 'web') {
-    const link = document.createElement('a');
-    link.href = uri;
-    link.download = name;
-    link.click();
-    return;
-  }
-  const [{ File, Paths }, Sharing] = await Promise.all([import('expo-file-system'), import('expo-sharing')]);
-  if (!await Sharing.isAvailableAsync()) throw new Error('This device cannot share pictures from MyEgate.');
-  const file = new File(Paths.cache, name);
-  file.create({ overwrite: true });
-  await file.write(Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), char => char.charCodeAt(0)));
-  await Sharing.shareAsync(file.uri, Platform.OS === 'android' ? { mimeType: 'image/gif', dialogTitle: 'Entry QR code' } : {});
-}
+export const shareHelperQr = (token: string) => shareQrImage(token, 'myegate-entry-qr.gif', 'Entry QR code');

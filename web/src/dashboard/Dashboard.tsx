@@ -6,6 +6,7 @@ import { dayPart, localTime, roleLabel } from '../format';
 import type { Bootstrap, Society } from '../types';
 import type { Activity as Item, Dashboard as DashboardData, Event, Notice, Approval } from './types';
 import { navigation } from './navigation';
+import { GuardManagement } from './GuardManagement';
 import { OperationalRecords } from './OperationalRecords';
 import { VisitorReport } from './VisitorReport';
 import { ResidentRequests } from './ResidentRequests';
@@ -182,7 +183,7 @@ export function Workspace({ data, society, sessionId, path }: { data: DashboardD
     {path === '/deliveries' && <OperationalRecords key={society.id} society={society} type="deliveries" />}
     {path === '/maintenance' && <OperationalRecords key={society.id} society={society} type="maintenance" />}
     {path === '/service-directory' && <ServiceDirectory key={society.id} society={society} />}
-    {path === '/guards' && <OperationalRecords key={society.id} society={society} type="guards" />}
+    {path === '/guards' && <GuardManagement key={society.id} society={society} />}
     {path === '/notices' && <NoticeManagement key={society.id} society={society} />}
     {path === '/daily-help' && <DailyHelpManagement key={society.id} society={society} />}
     {path === '/parking' && <ParkingManagement key={society.id} society={society} sessionId={sessionId} />}

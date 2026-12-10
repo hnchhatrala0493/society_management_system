@@ -87,6 +87,9 @@ export function v1Routes(s: Services): AnyRoute[] {
         + 'intent=CHECK_OUT finds the visitor who entered with it. 30 scans per minute per guard.', handler: visitors.validateQr }),
     route({ method: 'post', path: '/visitors/check-in', tag: T.visitors, access: 'assignment', module: 'visitors', body: vv.invitationCheckInBody, response: doc.visitor, successStatus: 201,
       summary: 'Check in an invited visitor', description: 'Only for a QR this guard validated at this gate within the last QR_VALIDATION_MINUTES. Entry time is the server time. Repeats return 409.', handler: visitors.admit }),
+    route({ method: 'post', path: '/visitors/qr/reject', tag: T.visitors, access: 'assignment', module: 'visitors', body: vv.qrRefuseBody,
+      summary: 'Refuse entry to an invited visitor', description: 'Only for a QR this guard validated at this gate within QR_VALIDATION_MINUTES. Uses up that validation; '
+        + 'the invitation stays open and nothing is consumed. The household is notified with the reason. Audited.', handler: visitors.refuse }),
     route({ method: 'post', path: '/visitors/manual-check-in', tag: T.visitors, access: 'assignment', module: 'visitors', body: vv.manualCheckInBody, successStatus: 201,
       summary: 'Register a walk-in visitor', description: 'Asks the resident to approve when the society requires it (default); otherwise checks the visitor in at once. Idempotent on clientRequestId.', handler: visitors.manualCheckIn }),
     route({ method: 'get', path: '/visitors/invitations/:id/photo', tag: T.visitors, access: 'assignment', module: 'visitors', params: P,

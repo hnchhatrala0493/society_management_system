@@ -69,6 +69,8 @@ export const qrValidateBody = z.strictObject({ qrToken: z.string().trim().min(16
   .refine(value => Boolean(value.qrToken) !== Boolean(value.entryCode), 'Send qrToken or entryCode');
 export const invitationCheckInBody = z.strictObject({ invitationId: objectId, gateId: objectId, verificationNote,
   visitorCount: z.number().int().min(1).max(50).optional(), vehicleNumber: vehicleNumber.optional() });
+/** Turning away a guest whose QR this guard has just validated; the reason is sent to the household. */
+export const qrRefuseBody = z.strictObject({ invitationId: objectId, gateId: objectId, reason: text(200, 3) });
 const { requestApproval: _derived, ...manual } = base;
 export const manualCheckInBody = z.strictObject({ ...manual, mobileNumber, category: categoryInput, gateId: objectId.optional(), verificationNote,
   deliveryCategory: looseEnum(DELIVERY_CATEGORIES).optional(), serviceType: looseEnum(SERVICE_TYPES).optional() }).transform(withKey);

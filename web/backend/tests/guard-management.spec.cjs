@@ -69,6 +69,17 @@ describe('Guard management', { skip: !(process.env.TEST_MONGODB_URI && process.e
     await mongoose.disconnect();
   });
 
+  test('register a guard with an optional sign-in username; invalid or taken usernames are refused', async () => {
+    const created = (await post('admin', '/admin/security/guards', guardBody({ username: 'Gate.Ramesh' })).expect(200)).body.data;
+    const account = await User.findById(created.userId).select('username normalizedUsername').lean();
+    assert.equal(account.username, 'Gate.Ramesh');
+    assert.equal(account.normalizedUsername, 'gate.ramesh');
+    const listed = (await get('admin', '/admin/guards').expect(200)).body.data.items.find(row => row.userId === created.userId);
+    assert.equal(listed.username, 'Gate.Ramesh');
+    assert.equal((await post('admin', '/admin/security/guards', guardBody({ username: '9876543210' }))).body.error.code, 'INVALID_USERNAME');
+    assert.equal((await post('admin', '/admin/security/guards', guardBody({ username: 'gate.ramesh' }))).body.error.code, 'USERNAME_TAKEN');
+  });
+
   test('register a guard with authorized gates and a primary gate; gates of other societies or inactive gates are refused', async () => {
     const created = (await post('admin', '/admin/security/guards', guardBody({ employeeCode: 'G-1', authorizedGateIds: [main.id, back.id], primaryGateId: main.id })).expect(200)).body.data;
     assert.equal(created.status, 'ACTIVE');
@@ -80,6 +91,9 @@ describe('Guard management', { skip: !(process.env.TEST_MONGODB_URI && process.e
     const list = (await get('admin', '/admin/security/guards').expect(200)).body.data.items;
     assert.ok(list.some(row => row.id === created.id && row.assignments.length === 1));
     assert.ok(await AuditLog.exists({ action: 'guard.registered', resourceId: created.id }));
+    // The guard screen's gate choices: only this society's ACTIVE gates.
+    const gates = (await get('admin', '/admin/security/gates').expect(200)).body.data.items.map(row => row.id);
+    assert.deepEqual(gates.sort(), [main.id, back.id].sort());
   });
 
   test('society-level authorization: other societies see 404, roles without security:manage get 403', async () => {

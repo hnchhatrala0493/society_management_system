@@ -94,6 +94,44 @@ export class PassService {
    * what lets `admit` accept an invitation id instead of the token. CHECK_OUT: finds the guest who entered with this pass.
    */
   async validateQr(ctx: GuardContext, lookup: Lookup, intent: 'CHECK_IN' | 'CHECK_OUT') {
+    // Every scan is audited, accepted or refused. Only identifiers and the refusal code are stored, never the token.
+    const societyId = ctx.assignment.societyId;
+    try {
+      const result = await this.scan(ctx, lookup, intent);
+      if (result.action === 'CHECK_IN') await audit({ actorId: ctx.userId, societyId, action: 'guard.pass.validated', resourceType: 'VisitorInvitation', resourceId: result.invitationId });
+      else await audit({ actorId: ctx.userId, societyId, action: 'guard.pass.exit_scanned', resourceType: 'visitor', resourceId: result.visitor.id });
+      return result;
+    } catch (error) {
+      if (error instanceof AppError) {
+        await audit({ actorId: ctx.userId, societyId, action: 'guard.pass.scan_refused', resourceType: 'VisitorPass', changedFields: [error.code, intent] });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * The guard turns away a guest whose QR they have just validated at this gate (wrong person, ID mismatch, resident
+   * unreachable…). Nothing is consumed and the invitation stays open, but the validation is used up, so letting the guest
+   * in afterwards needs a new scan. The household is told, with the guard's reason.
+   */
+  async refuse(ctx: GuardContext, input: { invitationId: string; gateId?: string; reason: string }) {
+    this.visitors.requireGate(ctx, input.gateId);
+    const { societyId, gateId, gateName } = ctx.assignment;
+    const since = new Date(Date.now() - this.validationMinutes * 60_000);
+    const pass = await VisitorPass.findOneAndUpdate({ societyId, invitationId: input.invitationId, validatedBy: ctx.userId, validatedGateId: gateId, validatedAt: { $gt: since } },
+      { $unset: { validatedBy: 1, validatedGateId: 1, validatedAt: 1 } }, { sort: { validatedAt: -1 } }).lean();
+    if (!pass) throw passError('QR_VALIDATION_REQUIRED', "Scan the visitor's QR code again before deciding");
+    const invitation = await VisitorInvitation.findOne({ _id: pass.invitationId, societyId }).lean();
+    if (!invitation) throw errors.notFound('Invitation');
+    await audit({ actorId: ctx.userId, societyId, action: 'guard.pass.entry_refused', resourceType: 'VisitorInvitation', resourceId: invitation._id });
+    await notify({ userIds: await this.visitors.residentIds(societyId, invitation.flatId), societyId, app: 'resident', type: NOTIFICATION_TYPES.visitorEntryRefused,
+      title: 'Entry refused at the gate', message: `${invitation.guestName ?? 'Your guest'} was not let in at ${gateName}. Reason: ${input.reason}`,
+      resourceType: 'VisitorInvitation', resourceId: String(invitation._id) });
+    publish([rooms.gate(societyId, gateId), rooms.society(societyId)], REALTIME_EVENTS.passRefused, { invitationId: String(invitation._id) });
+    return { invitationId: String(invitation._id), refused: true, refusedAt: new Date(), gate: { id: gateId, name: gateName } };
+  }
+
+  private async scan(ctx: GuardContext, lookup: Lookup, intent: 'CHECK_IN' | 'CHECK_OUT') {
     const { societyId, societyName, gateId, gateName } = ctx.assignment;
     const pass = await this.find(ctx, lookup);
     if (!pass || String(pass.societyId) !== societyId) throw invalid();

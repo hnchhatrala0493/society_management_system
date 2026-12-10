@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Types } from 'mongoose';
-import { AuditLog, SocietySettings, Visitor, VisitorInvitation, VisitorInvitationPhoto, VisitorPass } from '../src/models/shared';
+import { AuditLog, Notification, SocietySettings, Visitor, VisitorInvitation, VisitorInvitationPhoto, VisitorPass } from '../src/models/shared';
 import { sha256 } from '../src/utils/crypto';
 import { createGuard, createSociety, login, setupApp, teardown } from './helpers';
 
@@ -78,4 +78,42 @@ test('a walk-in waits for the resident, or enters at once when the society does 
   expect(entered).toMatchObject({ approvalRequired: false, checkedIn: true, visitor: { visitStatus: 'CHECKED_IN' } });
   expect(await AuditLog.countDocuments({ action: 'guard.visitor.manual_entry', resourceId: entered.visitor.id })).toBe(1);
   expect((await v1.get('/visitors/inside?search=Ravi').expect(200)).body.data.items.map((row: { id: string }) => row.id)).toEqual([entered.visitor.id]);
+});
+
+test('the guard can refuse entry after a scan; the invitation stays open and the household is told', async () => {
+  const { token, id } = await invite();
+  const refuse = { invitationId: id, gateId: String(soc.gate._id), reason: 'Photo ID does not match' };
+  // Refusing needs this guard's own fresh scan, like check-in.
+  expect((await v1.post('/visitors/qr/reject', refuse).expect(409)).body.error.code).toBe('QR_VALIDATION_REQUIRED');
+  await v1.post('/visitors/qr/validate', { qrToken: token }).expect(200);
+  await v1.post('/visitors/qr/reject', { ...refuse, reason: 'no' }).expect(res => expect(res.status).toBeGreaterThanOrEqual(400));
+  const refused = (await v1.post('/visitors/qr/reject', refuse).expect(200)).body.data;
+  expect(refused).toMatchObject({ invitationId: id, refused: true, gate: { id: String(soc.gate._id) } });
+  expect(await AuditLog.countDocuments({ action: 'guard.pass.entry_refused', resourceId: id })).toBe(1);
+  const note = await Notification.findOne({ type: 'VISITOR_ENTRY_REFUSED', resourceId: id }).lean();
+  expect(note).toMatchObject({ title: 'Entry refused at the gate' });
+  expect(String((note as { message?: string }).message)).toContain('Photo ID does not match');
+
+  // The validation is used up: no check-in and no second refusal without a new scan. Nothing was consumed.
+  expect((await v1.post('/visitors/check-in', { invitationId: id, gateId: String(soc.gate._id) }).expect(409)).body.error.code).toBe('QR_VALIDATION_REQUIRED');
+  expect((await v1.post('/visitors/qr/reject', refuse).expect(409)).body.error.code).toBe('QR_VALIDATION_REQUIRED');
+  const unused = await VisitorPass.findOne({ invitationId: id }).lean();
+  expect(unused?.useCount ?? 0).toBe(0);
+  expect(unused?.consumedAt).toBeUndefined();
+  expect(await VisitorInvitation.findById(id).lean()).toMatchObject({ status: 'PENDING' });
+  await v1.post('/visitors/qr/validate', { qrToken: token }).expect(200);
+  expect((await v1.post('/visitors/check-in', { invitationId: id, gateId: String(soc.gate._id) }).expect(201)).body.data.visitStatus).toBe('CHECKED_IN');
+});
+
+test('every scan is audited, accepted or refused, without storing the token', async () => {
+  const { token, id } = await invite();
+  const unknown = randomBytes(32).toString('base64url');
+  expect((await v1.post('/visitors/qr/validate', { qrToken: unknown }).expect(404)).body.error.code).toBe('PASS_INVALID');
+  const refused = await AuditLog.findOne({ action: 'guard.pass.scan_refused', societyId: soc.society._id }).sort({ _id: -1 }).lean();
+  expect(refused?.changedFields).toEqual(['PASS_INVALID', 'CHECK_IN']);
+  await v1.post('/visitors/qr/validate', { qrToken: token }).expect(200);
+  expect(await AuditLog.countDocuments({ action: 'guard.pass.validated', resourceId: id })).toBe(1);
+  const logged = JSON.stringify(await AuditLog.find({ societyId: soc.society._id }).lean());
+  expect(logged).not.toContain(token);
+  expect(logged).not.toContain(unknown);
 });

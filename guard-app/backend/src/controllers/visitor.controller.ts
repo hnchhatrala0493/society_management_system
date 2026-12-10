@@ -3,7 +3,7 @@ import type { VisitorInput } from '../services/visitor.service';
 import type { HandlerInput } from '../types';
 import type { idParams } from '../validators/common';
 import type { expectedVisitorsQuery } from '../validators/operations.validators';
-import type { cancelBody, categoryPageQuery, checkOutBody, historyQuery, insideQuery, invitationCheckInBody, manualCheckInBody, qrValidateBody, updateVisitorBody, visitorListQuery } from '../validators/visitor.validators';
+import type { cancelBody, categoryPageQuery, checkOutBody, historyQuery, insideQuery, invitationCheckInBody, manualCheckInBody, qrRefuseBody, qrValidateBody, updateVisitorBody, visitorListQuery } from '../validators/visitor.validators';
 
 type P = typeof idParams;
 const created = (result: { visitor: unknown; duplicate: boolean }, label: string) => ({ data: result.visitor, status: result.duplicate ? 200 : 201,
@@ -25,6 +25,10 @@ export const visitorController = (s: Services, categories?: string[], label = 'V
   validateQr: async ({ ctx, body }: HandlerInput<typeof qrValidateBody, undefined, undefined>) => {
     await s.limiter.consume('qr-validate', ctx.userId, 30, 60);
     return { data: await s.passes.validateQr(ctx, body.qrToken ? { token: body.qrToken } : { code: body.entryCode! }, body.intent), message: 'QR code is valid' };
+  },
+  refuse: async ({ ctx, body }: HandlerInput<typeof qrRefuseBody, undefined, undefined>) => {
+    await s.limiter.consume('qr-refuse', ctx.userId, 30, 60);
+    return { data: await s.passes.refuse(ctx, body), message: 'Entry refused. The household has been told.' };
   },
   admit: async ({ ctx, body }: HandlerInput<typeof invitationCheckInBody, undefined, undefined>) => ({ data: await s.passes.admit(ctx, body), message: 'Visitor checked in' }),
   manualCheckIn: async ({ ctx, body }: HandlerInput<typeof manualCheckInBody, undefined, undefined>) => {

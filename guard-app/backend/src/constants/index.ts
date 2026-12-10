@@ -79,6 +79,8 @@ export const NOTIFICATION_TYPES = {
   visitorCancelled: 'VISITOR_CANCELLED',
   preCheckoutConfirmed: 'VISITOR_PRE_CHECKOUT_CONFIRMED',
   invitationExpiring: 'VISITOR_INVITATION_EXPIRING',
+  /** The guard turned an invited guest away at the gate. */
+  visitorEntryRefused: 'VISITOR_ENTRY_REFUSED',
   staffEntry: 'DAILY_HELP_ENTRY',
   staffExit: 'DAILY_HELP_EXIT',
   guestInvitation: 'GUEST_INVITATION',
@@ -109,6 +111,8 @@ export const REALTIME_EVENTS = {
   dashboardUpdated: 'dashboard:updated',
   visitorExpired: 'visitor:expired',
   passRedeemed: 'pass:redeemed',
+  /** A guard turned away a guest after validating their QR; the invitation stays open. */
+  passRefused: 'pass:refused',
   assignmentUpdated: 'assignment:updated',
   incidentUpdated: 'incident:updated',
 } as const;
@@ -124,6 +128,7 @@ export const REALTIME_EVENT_ALIASES: Record<string, string> = {
   [REALTIME_EVENTS.visitorCheckedIn]: 'visitor.checked_in',
   [REALTIME_EVENTS.visitorCheckedOut]: 'visitor.checked_out',
   [REALTIME_EVENTS.passRedeemed]: 'visitor.pass.redeemed',
+  [REALTIME_EVENTS.passRefused]: 'visitor.pass.refused',
   [REALTIME_EVENTS.assignmentUpdated]: 'guard.assignment.updated',
   [REALTIME_EVENTS.shiftUpdated]: 'guard.shift.updated',
   [REALTIME_EVENTS.notificationNew]: 'notification.created',

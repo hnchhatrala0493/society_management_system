@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import { z } from 'zod';
 import { User } from '../../../backend/src/auth/models';
 import { normalizeMobile, objectId, schemas } from '../../../backend/src/auth/schemas';
+import { normalizeUsername, usernameProblem } from '../../../backend/src/credentials/core';
 import { HttpError } from '../../../backend/src/http';
 import { forbidden, requireActiveSociety, type Permission } from './access';
 import { zonedInstant } from './admin-actions';
@@ -40,6 +41,8 @@ const inputs = {
     fullName: phrase(100), countryCode: schemas.send.shape.countryCode, mobileNumber: schemas.send.shape.mobileNumber,
     employeeCode: phrase(40).optional(), agencyName: phrase(80).optional(),
     authorizedGateIds: oidList.optional(), primaryGateId: objectId.optional(),
+    /** Optional sign-in username (never a password: the guard activates the account and sets their own). */
+    username: z.string().trim().min(1).max(64).optional(),
   }),
   guardChanges: z.strictObject({ fullName: phrase(100).optional(), employeeCode: phrase(40).optional(), agencyName: phrase(80).optional(),
     status: z.enum(['ACTIVE', 'INACTIVE']).optional() }).refine(value => Object.keys(value).length > 0, 'Provide at least one change'),
@@ -172,7 +175,7 @@ export function guardManagementRoutes(identity: (req: Request) => Promise<Identi
       const guards = await SecurityGuard.find({ societyId: actor.context.id }).sort({ _id: -1 }).limit(500).lean();
       const ids = guards.map(row => row._id);
       const [users, assignments, shifts, open] = await Promise.all([
-        User.find({ _id: { $in: guards.map(row => row.userId) } }).select('fullName mobileNumber mobileVerifiedAt').lean(),
+        User.find({ _id: { $in: guards.map(row => row.userId) } }).select('fullName mobileNumber mobileVerifiedAt username').lean(),
         GuardAssignment.find({ societyId: actor.context.id, guardId: { $in: ids }, status: 'ACTIVE' }).sort({ effectiveFrom: -1 }).lean(),
         GuardShift.find({ societyId: actor.context.id, guardId: { $in: ids }, status: 'SCHEDULED', endsAt: { $gt: now } }).sort({ startsAt: 1 }).lean(),
         GuardAttendance.find({ societyId: actor.context.id, guardId: { $in: ids }, open: true }).select('guardId inAt').lean(),
@@ -180,7 +183,7 @@ export function guardManagementRoutes(identity: (req: Request) => Promise<Identi
       return { items: guards.map(row => {
         const user = users.find(item => item._id.equals(row.userId));
         const next = shifts.find(item => item.guardId.equals(row._id));
-        return { id: String(row._id), userId: String(row.userId), fullName: user?.fullName ?? null, mobileNumber: user?.mobileNumber ?? null,
+        return { id: String(row._id), userId: String(row.userId), fullName: user?.fullName ?? null, mobileNumber: user?.mobileNumber ?? null, username: user?.username ?? null,
           verified: Boolean(user?.mobileVerifiedAt), status: row.status, employeeCode: row.employeeCode ?? null, agencyName: row.agencyName ?? null,
           assignments: assignments.filter(item => item.guardId.equals(row._id)).map(assignmentView),
           nextShift: next ? { ...shiftView(next), current: next.startsAt <= now } : null,
@@ -190,6 +193,8 @@ export function guardManagementRoutes(identity: (req: Request) => Promise<Identi
     { method: 'post', path: '/admin/security/guards', permission: 'security:manage', body: inputs.guard, output: anything, async run(actor, req) {
       const input = inputs.guard.parse(req.body);
       const mobileNumber = normalizeMobile({ countryCode: input.countryCode, mobileNumber: input.mobileNumber });
+      const usernameIssue = input.username ? usernameProblem(input.username) : undefined;
+      if (usernameIssue) throw new HttpError(400, 'INVALID_USERNAME', usernameIssue);
       // Only an unverified account record is created; the guard signs in with their own OTP.
       const user = await User.findOneAndUpdate({ mobileNumber }, { $setOnInsert: { mobileNumber, countryCode: input.countryCode, fullName: input.fullName,
         profileCompleted: true } }, { upsert: true, returnDocument: 'after', runValidators: true }).select('_id status').lean();
@@ -199,6 +204,16 @@ export function guardManagementRoutes(identity: (req: Request) => Promise<Identi
       const gateIds = input.authorizedGateIds ? await societyGates(actor, input.authorizedGateIds) : [];
       if (input.primaryGateId && !gateIds.some(id => id.equals(input.primaryGateId!))) throw new HttpError(400, 'INVALID_PRIMARY_GATE', 'The primary gate must be one of the authorized gates');
       if (await SecurityGuard.exists({ societyId: actor.context.id, userId: user._id, status: 'ACTIVE' })) throw conflict('GUARD_EXISTS', 'This guard is already registered');
+      if (input.username) {
+        // Only an account without a username gets one here; an existing sign-in name is never changed silently.
+        try {
+          await User.updateOne({ _id: user._id, normalizedUsername: { $exists: false } },
+            { $set: { username: input.username, normalizedUsername: normalizeUsername(input.username) } });
+        } catch (error) {
+          if (typeof error === 'object' && error && 'code' in error && error.code === 11000) throw conflict('USERNAME_TAKEN', 'This username is taken');
+          throw error;
+        }
+      }
       const guard = (await SecurityGuard.findOneAndUpdate({ societyId: actor.context.id, userId: user._id }, { $set: { status: 'ACTIVE',
         ...(input.employeeCode && { employeeCode: input.employeeCode }), ...(input.agencyName && { agencyName: input.agencyName }) } },
       { upsert: true, returnDocument: 'after', runValidators: true }).lean())!;
@@ -281,6 +296,11 @@ export function guardManagementRoutes(identity: (req: Request) => Promise<Identi
     } },
 
     // Shifts
+    // Choices for the guard screens: the society's ACTIVE gates (a Security Supervisor has no setup access).
+    { method: 'get', path: '/admin/security/gates', permission: 'security:read', output: anything, async run(actor) {
+      const gates = await Gate.find({ societyId: actor.context.id, status: 'ACTIVE' }).select('name direction').sort({ name: 1 }).limit(200).lean();
+      return { items: gates.map(row => ({ id: String(row._id), name: row.name, direction: row.direction })) };
+    } },
     { method: 'get', path: '/admin/security/shifts', permission: 'security:read', output: anything, async run(actor, req) {
       const query = inputs.range.parse(req.query);
       const { from, to } = range(actor, query);

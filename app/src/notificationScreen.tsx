@@ -11,6 +11,7 @@ function target(row: AppNotification): Href | null {
   if (row.resourceType === 'MaintenanceBilling' || row.resourceType === 'MaintenanceInvoice') return '/resident/maintenance';
   if (row.resourceType === 'CommunityEvent' && row.resourceId) return `/resident/events/${row.resourceId}`;
   if (row.resourceType === 'AmenityBooking' && row.resourceId) return `/resident/amenities/booking/${row.resourceId}`;
+  if (row.resourceType === 'VisitorInvitation' && row.resourceId) return `/visitor-invitation/${row.resourceId}`;
   if (row.resourceType === 'Visitor' && row.resourceId && row.type !== 'VISITOR_APPROVAL_ESCALATED') return `/visitor-request/${row.resourceId}`;
   // Requests are for the office; the rest concern the flat of the person reading.
   if (row.resourceType === 'DailyHelp' && row.resourceId && !row.type.endsWith('REQUESTED')) return `/resident/daily-help/${row.resourceId}`;

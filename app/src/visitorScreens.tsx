@@ -6,6 +6,7 @@ import { InitialAvatar } from './components/InitialAvatar';
 import { QrCode } from './components/QrCode';
 import { Skeleton } from './components/community';
 import { apiConfigured } from './services/api';
+import { shareQrImage } from './services/qrShare';
 import {
   approveVisit, cancelInvitation, cancelPreCheckout, getInvitation, getInvitationQr, getPendingVisits, getVisit, getVisitorSummary, listInvitations, listVisits,
   rejectVisit, requestPreCheckout, visitorTypeLabels, type InvitationQr, type ResidentInvitation, type Visit, type VisitorSummary,
@@ -51,7 +52,7 @@ const tabs = ['Upcoming', 'Inside', 'History'] as const;
 type Tab = typeof tabs[number];
 export type Option = readonly [label: string, value: string];
 const statusOptions: Record<Tab, readonly Option[]> = {
-  Upcoming: [['Open', 'UPCOMING'], ['Usable now', 'ACTIVE'], ['Later', 'APPROVED'], ['Cancelled', 'CANCELLED'], ['Expired', 'EXPIRED']],
+  Upcoming: [['Open', 'UPCOMING'], ['Usable now', 'ACTIVE'], ['Later', 'APPROVED'], ['Used', 'COMPLETED'], ['Cancelled', 'CANCELLED'], ['Expired', 'EXPIRED']],
   Inside: [],
   History: [['All', 'HISTORY'], ['Completed', 'CHECKED_OUT'], ['Rejected', 'REJECTED'], ['Cancelled', 'CANCELLED'], ['Expired', 'EXPIRED']],
 };
@@ -242,8 +243,16 @@ function ShareButton({ invitation, qr }: { invitation: ResidentInvitation; qr: I
       else { await globalThis.navigator?.clipboard?.writeText(text); setNote('Copied.'); }
     } catch { /* the person closed the share sheet */ }
   }
-  return <View style={v.stretch}><Button label="Share Entry Code" icon="share-social-outline" onPress={() => void share()} />
-    <Text style={[s.small, v.text]}>{note || 'To send the QR itself, share a screenshot of this screen.'}</Text></View>;
+  async function sharePicture() {
+    if (!qr.qrData) return;
+    setNote('');
+    try { await shareQrImage(qr.qrData, 'myegate-guest-pass.gif', 'Guest QR pass'); }
+    catch (cause) { setNote(message(cause, 'Could not share the QR code.')); }
+  }
+  return <View style={v.stretch}>
+    {qr.qrData ? <Button label="Share QR Code" icon="qr-code-outline" onPress={() => void sharePicture()} /> : null}
+    <Button label="Share Entry Code" icon="share-social-outline" variant={qr.qrData ? 'outline' : undefined} onPress={() => void share()} />
+    <Text style={[s.small, v.text]}>{note || 'The QR picture holds only a random code: no names or numbers. The guard can also type the entry code.'}</Text></View>;
 }
 
 /* -------------------------------------------------------------------- visit */

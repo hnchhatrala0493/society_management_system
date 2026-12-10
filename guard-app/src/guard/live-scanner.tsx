@@ -21,6 +21,7 @@ type Validated = {
 type Expected = { invitationId: string; guestName: string; guestCount: number; category: string; purpose: string | null; vehicleNumber: string | null; company: string | null;
   maskedMobile: string | null; invitedBy: string; flat: FlatRef | null; expectedArrivalAt: string; expiresAt: string };
 
+const refusalReasons = ['ID does not match', 'Resident not reachable', 'Guest declined'];
 const entryCode = /^[A-Fa-f0-9]{5}[-\s]?[A-Fa-f0-9]{5}$/;
 const validate = <T,>(value: string, intent: 'CHECK_IN' | 'CHECK_OUT') =>
   post<T>('/guard/visitors/qr/validate', { ...(entryCode.test(value) ? { entryCode: value } : { qrToken: value }), intent });
@@ -39,14 +40,19 @@ export function LiveScanner({ enabled }: { enabled: boolean }) {
   const [vehicle, setVehicle] = useState('');
   const [note, setNote] = useState('');
   const [asking, setAsking] = useState(false);
+  const [refusing, setRefusing] = useState(false);
+  const [reason, setReason] = useState('');
+  const [refused, setRefused] = useState<{ name: string; flat: string; text: string }>();
   const action = useAction();
   const scanned = useRef(false);
 
-  const reset = () => { setPass(undefined); setLeaving(undefined); setDone(undefined); setCode(''); setPhoto(''); setNote(''); setAsking(false); };
+  const reset = () => { setPass(undefined); setLeaving(undefined); setDone(undefined); setRefused(undefined); setCode(''); setPhoto(''); setNote(''); setAsking(false);
+    setRefusing(false); setReason(''); };
   useAndroidBack(() => {
     if (action.busy) return true;
     if (camera) setCamera(false);
-    else if (pass || leaving || done) reset();
+    else if (refusing) setRefusing(false);
+    else if (pass || leaving || done || refused) reset();
     else return false;
     return true;
   });
@@ -84,6 +90,16 @@ export function LiveScanner({ enabled }: { enabled: boolean }) {
     reset();
     setDone({ visitor, text: 'Checked in at ' + when(visitor.entryTime) });
   });
+  /** Turns the guest away. The invitation stays open; the household is told the reason. */
+  const refuseEntry = () => action.run(async () => {
+    if (!pass) return;
+    const text = reason.trim();
+    if (text.length < 3) throw new Error('Give a short reason (at least 3 characters).');
+    await post('/guard/visitors/qr/reject', { invitationId: pass.invitationId, gateId: pass.gate.id, reason: text });
+    const flat = pass.flat?.label ?? 'Flat';
+    reset();
+    setRefused({ name: pass.guestName, flat, text: 'Entry refused. The household has been told: ' + text });
+  });
   const confirmExit = () => action.run(async () => {
     if (!leaving) return;
     const visitor = await post<ApiVisitor>('/guard/visitors/' + encodeURIComponent(leaving.id) + '/check-out', note.trim() ? { verificationNote: note.trim() } : {});
@@ -93,7 +109,7 @@ export function LiveScanner({ enabled }: { enabled: boolean }) {
 
   if (!enabled) return <GuardEmpty icon="qr-code-outline" title="QR passes are not enabled" copy="Your society has not enabled resident QR visitor passes." />;
   return <>
-    {!pass && !leaving && !done && <GuardCard><GuardTitle>Scan a visitor pass</GuardTitle>
+    {!pass && !leaving && !done && !refused && <GuardCard><GuardTitle>Scan a visitor pass</GuardTitle>
       <GuardText muted>Scan when the visitor arrives, and again when they leave.</GuardText>
       {camera ? <><View style={{ height: 270, backgroundColor: '#102744', borderRadius: 15, overflow: 'hidden' }}>
         <CameraView style={{ flex: 1 }} enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
@@ -125,8 +141,15 @@ export function LiveScanner({ enabled }: { enabled: boolean }) {
       <GuardField label="Number of visitors" keyboardType="number-pad" maxLength={2} value={count} onChangeText={value => setCount(value.replace(/\D/g, ''))} />
       <GuardField label="Vehicle number (optional)" autoCapitalize="characters" maxLength={16} value={vehicle} onChangeText={setVehicle} />
       <GuardField label="Note (optional)" maxLength={200} value={note} onChangeText={setNote} />
-      <View style={guardStyles.wrap}><GuardButton label="Check in" disabled={action.busy} onPress={() => setAsking(true)} />
-        <GuardButton label="Cancel" secondary disabled={action.busy} onPress={reset} /></View>
+      {refusing ? <>
+        <GuardTitle>Reject entry</GuardTitle>
+        <View style={guardStyles.wrap}>{refusalReasons.map(text => <GuardButton key={text} label={text} secondary disabled={action.busy} onPress={() => setReason(text)} />)}</View>
+        <GuardField label="Reason (sent to the household)" maxLength={200} value={reason} onChangeText={setReason} />
+        <View style={guardStyles.wrap}><GuardButton label="Confirm rejection" disabled={action.busy || reason.trim().length < 3} onPress={() => void refuseEntry()} />
+          <GuardButton label="Back" secondary disabled={action.busy} onPress={() => setRefusing(false)} /></View>
+      </> : <View style={guardStyles.wrap}><GuardButton label="Approve entry" icon="checkmark-circle-outline" disabled={action.busy} onPress={() => setAsking(true)} />
+        <GuardButton label="Reject entry" icon="close-circle-outline" secondary disabled={action.busy} onPress={() => setRefusing(true)} />
+        <GuardButton label="Cancel" secondary disabled={action.busy} onPress={reset} /></View>}
     </GuardCard>}
 
     {leaving && <GuardCard>
@@ -142,6 +165,10 @@ export function LiveScanner({ enabled }: { enabled: boolean }) {
 
     {done && <GuardCard><GuardBadge label={done.visitor.visitStatus === 'CHECKED_IN' ? 'Inside' : 'Completed'} tone="success" /><GuardTitle>{done.visitor.name}</GuardTitle>
       <GuardText>{done.visitor.flat.label}</GuardText><GuardNotice text={done.text} />
+      <GuardButton label="Scan next visitor" icon="scan-outline" onPress={reset} /></GuardCard>}
+
+    {refused && <GuardCard><GuardBadge label="Entry refused" tone="warning" /><GuardTitle>{refused.name}</GuardTitle>
+      <GuardText>{refused.flat}</GuardText><GuardNotice text={refused.text} />
       <GuardButton label="Scan next visitor" icon="scan-outline" onPress={reset} /></GuardCard>}
 
     {asking && pass && <GuardConfirm title="Confirm check-in" copy={pass.guestName + ' · ' + (pass.flat?.label ?? 'Flat') + ' · ' + pass.gate.name} confirm="Confirm check-in"

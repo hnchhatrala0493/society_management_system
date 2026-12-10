@@ -139,9 +139,10 @@ export function operationalLists(identity: (req: Request) => Promise<Identity>) 
       ]);
       if (path === '/admin/guards') {
         const ids = items.flatMap(item => item.userId ? [item.userId] : []);
-        const profiles = await User.find({ _id: { $in: ids } }).select('fullName').lean();
-        const names = new Map(profiles.map(profile => [String(profile._id), profile.fullName]));
-        return { items: items.map(item => ({ ...item, fullName: names.get(String(item.userId)) })), pagination: { page, limit, total } };
+        const profiles = await User.find({ _id: { $in: ids } }).select('fullName username').lean();
+        const byId = new Map(profiles.map(profile => [String(profile._id), profile]));
+        return { items: items.map(item => ({ ...item, fullName: byId.get(String(item.userId))?.fullName,
+          username: byId.get(String(item.userId))?.username ?? null })), pagination: { page, limit, total } };
       }
       return { items, pagination: { page, limit, total } };
     },
