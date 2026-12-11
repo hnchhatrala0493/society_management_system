@@ -2,10 +2,11 @@ import axios, { type AxiosRequestConfig } from 'axios';
 import { QueryClient } from '@tanstack/react-query';
 import { signedIn, signedOut, store } from './state';
 import type { Bootstrap, Session, Society } from './types';
+import { apiBaseUrl } from './api-base';
 
 type Envelope<T> = { success: true; data: T };
 const publicApi = axios.create({
-  baseURL: (import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:5001/api/v1').replace(/\/+$/, ''),
+  baseURL: apiBaseUrl(import.meta.env),
   timeout: 12000,
   withCredentials: true,
   headers: { 'X-MyEgate-Portal': '1', Accept: 'application/json' },

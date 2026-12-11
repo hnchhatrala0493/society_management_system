@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Brand } from './components/Brand';
 import scene from '../society.webp';
-import { errorCode, errorMessage, passwordLogin } from './api';
+import { errorCode, errorMessage, passwordLogin, restoreSession } from './api';
 import { Button } from './components/ui/button';
 
 /*
@@ -73,7 +73,8 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
           <p className="muted">Sign in with the username and password issued to you.</p>
         </div>
         {reason === 'expired' && <p role="status" className="status-info">Your session expired. Sign in to continue.</p>}
-        {reason === 'unavailable' && <p role="status" className="status-info">The portal could not restore your session. Sign in again.</p>}
+        {reason === 'unavailable' && <div role="status" className="status-info">The portal could not be reached to restore your session.
+          {' '}<button type="button" className="link-button" onClick={() => void restoreSession()}>Try again</button></div>}
         {reason === 'unauthorized' && <p role="alert" className="status-error">Your access has changed. Contact your administrator if you still need it.</p>}
         {error && <p role="alert" className="status-error">{error}</p>}
         <form onSubmit={submit} noValidate>
@@ -98,7 +99,7 @@ export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavai
           {errors.password && <p id="password-error" className="field-error">{errors.password.message}</p>}
 
           <label className="remember-option"><input type="checkbox" {...form.register('remember')} /> Remember my username on this device</label>
-          <Button type="submit" className="w-full" disabled={isSubmitting} aria-busy={isSubmitting}>{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
+          <Button type="submit" className="w-full" loading={isSubmitting}>{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
         </form>
         <p className="auth-help muted">Sign-in details are issued by your Super Admin or Society Admin. Contact them if you cannot sign in.</p>
         <div className="auth-footer"><LockKeyhole size={14} /> Approved society administrators and staff only</div>

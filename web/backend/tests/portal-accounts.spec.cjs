@@ -181,6 +181,46 @@ describe('Admin Portal accounts', { skip: !(process.env.TEST_MONGODB_URI && proc
     }
   });
 
+  test('a page refresh restores the session from the HttpOnly cookie until it is expired, revoked, logged out or deactivated', async () => {
+    const created = (await call(platformToken, 'post', '/super-admin/society-admins', { societyId: societyA.id, fullName: 'Ravi Refresh',
+      mobileNumber: '+919811100066', username: name('ravi') }).expect(200)).body.data;
+    const { password } = await activate(name('ravi'), created.temporaryPassword);
+    const cookieOf = response => response.headers['set-cookie'].find(item => item.startsWith('myegate-admin=')).split(';')[0];
+    const refresh = cookie => browser(api.post('/api/v1/auth/refresh')).set('Cookie', cookie);
+    const signed = await login(name('ravi'), password).expect(200);
+    const setCookie = signed.headers['set-cookie'].find(item => item.startsWith('myegate-admin='));
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Strict/i);
+    assert.equal(signed.body.data.refreshToken, undefined); // never readable by page scripts
+
+    // Reload: no access token in memory, only the cookie. The server restores identity, role and society context itself.
+    const restored = await refresh(cookieOf(signed)).expect(200);
+    const boot = (await call(restored.body.data.accessToken, 'get', '/admin/bootstrap').expect(200)).body.data;
+    assert.equal(boot.activeSociety.id, societyA.id);
+    assert.equal(boot.activeSociety.role, 'SOCIETY_ADMIN');
+    await call(restored.body.data.accessToken, 'post', '/auth/switch-society', { societyId: societyB.id }).expect(403);
+    // The cookie rotates on every refresh; replaying an old one is refused and ends that session.
+    const next = await refresh(cookieOf(restored)).expect(200);
+    await refresh(cookieOf(signed)).expect(401);
+    await refresh(cookieOf(next)).expect(401);
+
+    // An expired refresh session is refused and the cookie is cleared.
+    const second = await login(name('ravi'), password).expect(200);
+    await Session.updateOne({ _id: second.body.data.sessionId }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    const expired = await refresh(cookieOf(second)).expect(401);
+    assert.ok(expired.headers['set-cookie'].some(item => /^myegate-admin=;/.test(item)));
+
+    // Logout revokes the refresh session: reloading afterwards stays signed out.
+    const third = await login(name('ravi'), password).expect(200);
+    await browser(api.post('/api/v1/auth/logout')).set('Cookie', cookieOf(third)).expect(200);
+    await refresh(cookieOf(third)).expect(401);
+
+    // Deactivation by the Super Admin: the next reload is refused.
+    const fourth = await login(name('ravi'), password).expect(200);
+    await call(platformToken, 'patch', '/super-admin/society-admins/' + created.userId + '/status', { status: 'DISABLED' }).expect(200);
+    await refresh(cookieOf(fourth)).expect(401);
+  });
+
   test('a Society Admin manages only their own society staff, never admins, themselves or shared accounts', async () => {
     const admin = (await call(platformToken, 'post', '/super-admin/society-admins', { societyId: societyA.id, fullName: 'Esha Admin',
       mobileNumber: '+919811100050', username: name('esha') }).expect(200)).body.data;

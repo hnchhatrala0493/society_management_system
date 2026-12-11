@@ -1,7 +1,9 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { endSession, restoreSession } from '../services/api';
-import { GuardButton, GuardHeader, GuardHero, GuardLoading, GuardNotice, GuardScroll, GuardTheme } from '../guard/ui';
+import { View } from 'react-native';
+import { GuardButton } from '../guard/ui';
+import { GuardStartupLoader } from '../guard/startup-loader';
 
 export default function Startup() {
   const [attempt, setAttempt] = useState(0);
@@ -18,11 +20,7 @@ export default function Startup() {
   }, [attempt]);
   if (state === 'ready') return <Redirect href="/guard" />;
   if (state === 'sign-in') return <Redirect href="/guard-login" />;
-  return <GuardTheme theme="system"><GuardHeader title="Guard workspace" /><GuardScroll>
-    <GuardHero title="MyEgate Guard" copy="Smart Security. Seamless Access." />
-    {state === 'loading' ? <GuardLoading label="Checking your guard session" /> : <>
-      <GuardNotice text="The guard session could not be restored. Check your connection and try again." error />
-      <GuardButton label="Retry" onPress={() => { setState('loading'); setAttempt(value => value + 1); }} />
-    </>}
-  </GuardScroll></GuardTheme>;
+  if (state === 'loading') return <GuardStartupLoader />;
+  return <GuardStartupLoader title="Unable to restore your session" tagline="Check your connection and try again."
+    action={<View style={{ width: 260, maxWidth: '84%' }}><GuardButton label="Retry" onPress={() => { setState('loading'); setAttempt(value => value + 1); }} /></View>} />;
 }

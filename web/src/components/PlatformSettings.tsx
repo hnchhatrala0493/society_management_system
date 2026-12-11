@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { errorMessage, queryClient, request } from '../api';
 import { Button } from './ui/button';
+import { apiBaseUrl } from '../api-base';
 import './platform-settings.css';
 
 type Value = string | number | boolean;
@@ -16,7 +17,7 @@ type Snapshot = Category & { values: Record<string, Value>; version: number; upd
 type Entry = { _id: string; version: number; reason: string; requestId: string; updatedAt: string; updatedBy: string; updatedByName?: string;
   changes: Record<string, { before: Value; after: Value }> };
 const path = '/platform-settings';
-const api = import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:5001/api/v1';
+const api = apiBaseUrl(import.meta.env);
 const assetUrl = (value: Value) => new URL(String(value), new URL(api, window.location.origin)).href;
 const reasonSchema = z.object({ reason: z.string().trim().min(5, 'Enter a change reason of at least five characters.').max(500) });
 const format = (value: Value) => typeof value === 'boolean' ? value ? 'On' : 'Off' : String(value || (value === 0 ? '0' : 'Empty'));

@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import icon from '../../myegate-logo.png';
+import { apiBaseUrl } from '../api-base';
 
-const api = (import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:5001/api/v1').replace(/\/+$/, '');
+const api = apiBaseUrl(import.meta.env);
 type PublicBrand = { icon?: string; primaryLogo?: string; favicon?: string };
 export function usePublicBrand() {
   return useQuery({ queryKey: ['platform-settings', 'public-branding'],

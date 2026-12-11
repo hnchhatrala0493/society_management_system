@@ -19,13 +19,15 @@ import { PlatformVehicles } from '../dashboard/ParkingManagement';
 import { PlatformOverview, SocietyStatisticsTable } from './Statistics';
 import SocietyAdminAccounts from './SocietyAdminAccounts';
 import { PasswordChange } from '../PasswordChange';
+import { InlineLoader } from './BrandLoader';
 
 type PlatformDashboard = Listing & { administrators: number; months: { month: string; total: number; cumulative: number }[]; statuses: { _id: string; total: number }[] };
 
 function Dashboard() {
   const result = useQuery({ queryKey: ['setup', 'platform-dashboard'], queryFn: ({ signal }) => request<PlatformDashboard>('/super-admin/dashboard', { signal }) });
-  if (result.isPending) return <p role="status">Loading platform dashboard...</p>;
-  if (result.isError) return <p role="alert">{errorMessage(result.error)}</p>;
+  if (result.isPending) return <InlineLoader label="Loading platform dashboard…" />;
+  if (result.isError) return <div className="panel"><p role="alert">{errorMessage(result.error)}</p>
+    <Button variant="outline" onClick={() => void result.refetch()}>Retry</Button></div>;
   const { totals, administrators, months, statuses, items } = result.data;
   const metrics = [
     ['Society administrators', administrators], ['Residents, summed per society', totals.residents], ['Flats', totals.flats],

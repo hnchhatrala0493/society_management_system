@@ -11,6 +11,7 @@ import { Button } from './components/ui/button';
 import { administratorHome, portalGate } from './guard';
 import { useAuth } from './state';
 import { PasswordChange } from './PasswordChange';
+import { BrandLoader } from './components/BrandLoader';
 import type { Society } from './types';
 
 const Login = lazy(() => import('./Login').then(module => ({ default: module.Login })));
@@ -43,8 +44,8 @@ export function Portal() {
   function signOut() {
     void logout().catch(() => toast.error('Signed out locally. Server session revocation could not be confirmed.'));
   }
-  if (gate === 'login') return <Suspense fallback={<main className='gate' role='status'>Loading sign-in...</main>}><Login reason={auth.reason} /></Suspense>;
-  if (gate === 'loading') return <main className="gate"><div className="gate-card" role="status">Restoring your MyEgate session…</div></main>;
+  if (gate === 'login') return <Suspense fallback={<BrandLoader title="Loading MyEgate..." />}><Login reason={auth.reason} /></Suspense>;
+  if (gate === 'loading') return <BrandLoader />;
   if (gate === 'unauthorized' || gate === 'expired') return <main className="gate"><div className="gate-card">
     <h1>{gate === 'expired' ? 'Session expired' : 'Administrator access required'}</h1>
     <p>{gate === 'expired' ? 'Sign in again to continue.' : data.isError ? errorMessage(data.error) : 'Contact your society office to request access.'}</p>
@@ -54,7 +55,7 @@ export function Portal() {
   if (data.data?.passwordChangeRequired) return <PasswordChange forced username={data.data.administrator.username} signOut={signOut} />;
   const redirect = data.data && administratorHome(data.data.platformAdmin, location.pathname);
   if (redirect) return <Navigate to={redirect} replace />;
-  if (data.data?.platformAdmin) return <Suspense fallback={<main className="gate" role="status">Loading platform...</main>}><SuperAdminLayout administrator={data.data.administrator} links={data.data.navigation} signOut={signOut} /></Suspense>;
+  if (data.data?.platformAdmin) return <Suspense fallback={<BrandLoader />}><SuperAdminLayout administrator={data.data.administrator} links={data.data.navigation} signOut={signOut} /></Suspense>;
   if (!society && data.data?.canSetup && (options.length === 0 || /^\/setup(?:\/|$)/.test(location.pathname))) {
     return <main className="workspace">
       <div className="panel flex items-center justify-between gap-3 mb-4"><Brand />
@@ -77,7 +78,7 @@ export function Portal() {
     <Button variant="ghost" onClick={signOut}><LogOut size={16} />Log out</Button>
   </div></main>;
   if (!data.data || !society || !auth.session) return null;
-  return <Suspense fallback={<main className="gate"><div className="gate-card" role="status">Loading workspace...</div></main>}>
+  return <Suspense fallback={<BrandLoader />}>
     <SocietyAdminLayout key={auth.session.sessionId} administrator={data.data.administrator} society={society} societies={options}
       sessionId={auth.session.sessionId} canSetup={data.data.canSetup} manageActive={data.data.platformAdmin || data.data.setupSocietyIds.includes(society.id)} platformAdmin={data.data.platformAdmin} switching={busy} choose={choose} signOut={signOut} />
   </Suspense>;

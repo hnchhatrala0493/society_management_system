@@ -5,6 +5,7 @@ import { CalendarCheck, CircleCheck, Clock3, Download, Users } from 'lucide-reac
 import { toast } from 'sonner';
 import { download, errorMessage, queryClient, request } from '../api';
 import { Button } from './ui/button';
+import { apiBaseUrl } from '../api-base';
 import { blobErrorMessage, deliveryLabel, emptyFilters, filterParams, filtersValid, leadStatuses as statuses, statusLabel, statusTone,
   type LeadFilters, type LeadStatus as Status } from './demo-leads';
 
@@ -20,7 +21,7 @@ type List = { items: Lead[]; page: number; limit: number; total: number; totalPa
 type Stats = { total: number; statuses: Record<Status, number>; conversionRate: number; pending: number; scheduled: number;
   upcomingDemos: number; completed: number; trial: number; converted: number; last30Days: number };
 type Option = { _id: string; fullName?: string; mobileNumber: string; status: string; platformRoles?: string[] };
-const configured = (import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:5001/api/v1').replace(/\/+$/, '');
+const configured = apiBaseUrl(import.meta.env);
 const baseURL = new URL(configured, window.location.origin).origin;
 const leadPath = '/api/demo-requests';
 
