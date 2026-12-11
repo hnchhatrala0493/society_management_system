@@ -162,13 +162,20 @@ export async function hasActiveCommitteeInvitation(mobileNumber: string) {
   const societyIds = await SocietyCommittee.distinct('societyId', { phone: mobileNumber, acceptedAt: { $exists: false }, userId: { $exists: false } });
   return Boolean(await Society.exists({ _id: { $in: societyIds }, status: 'ACTIVE' }));
 }
-export async function acceptInvitations(userId: string) {
-  const user = await User.findOne({ _id: userId, status: 'active', mobileVerifiedAt: { $type: 'date' } }).select('mobileNumber').lean();
+/**
+ * Accepts pending Society Admin assignments and committee invitations addressed to this person's mobile number.
+ * Without `issuedFor`, only for a person who proved the number themselves (mobileVerifiedAt). With it, an administrator
+ * has just issued the person's portal sign-in and vouches for them, but only within their own authority: every society
+ * for a Super Admin, their own society for a Society Admin, so an issued password never opens another society's invitation.
+ */
+export async function acceptInvitations(userId: string, issuedFor?: 'ALL' | string) {
+  const user = await User.findOne({ _id: userId, status: 'active', ...(issuedFor ? {} : { mobileVerifiedAt: { $type: 'date' } }) }).select('mobileNumber').lean();
   if (!user) return;
-  const pending = await AdminGrant.find({ userId, status: 'PENDING', role: 'SOCIETY_ADMIN' }).select('societyId').lean();
+  const scope = issuedFor && issuedFor !== 'ALL' ? { societyId: issuedFor } : {};
+  const pending = await AdminGrant.find({ userId, status: 'PENDING', role: 'SOCIETY_ADMIN', ...scope }).select('societyId').lean();
   const eligible = await Society.find({ _id: { $in: pending.map(item => item.societyId) }, status: 'ACTIVE' }).distinct('_id');
   await AdminGrant.updateMany({ userId, societyId: { $in: eligible }, status: 'PENDING', role: 'SOCIETY_ADMIN' }, { $set: { status: 'APPROVED', approvedAt: new Date() } });
-  const invitations = await SocietyCommittee.find({ phone: user.mobileNumber, acceptedAt: { $exists: false } }).lean();
+  const invitations = await SocietyCommittee.find({ phone: user.mobileNumber, acceptedAt: { $exists: false }, ...scope }).lean();
   const active = new Set((await Society.find({ _id: { $in: invitations.map(row => row.societyId) }, status: 'ACTIVE' }).distinct('_id')).map(String));
   const priority = (position: string) => position === 'ADMINISTRATOR' ? 0 : position === 'MANAGER' ? 1 : 2;
   invitations.sort((a, b) => priority(a.position) - priority(b.position));

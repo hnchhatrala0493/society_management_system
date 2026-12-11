@@ -13,7 +13,6 @@ const { AmenityBooking, Vehicle, CommunityEvent, SecurityGuard } = require('../d
 const { AuthService } = require('../dist/backend/src/auth/service');
 const { Challenges } = require('../dist/backend/src/auth/challenges');
 const { AdminGrant } = require('../dist/web/backend/src/access');
-const { devAccounts } = require('../dist/web/backend/src/dev-accounts');
 const { DemoRequest } = require('../dist/web/backend/src/demo-requests');
 const { PlatformSetting, SettingsService } = require('../dist/web/backend/src/settings-service');
 const { SocietyRoleRevision } = require('../dist/web/backend/src/society-role-policy');
@@ -21,6 +20,8 @@ const { PortalModule, PortalPermission, seedRoleRegistry } = require('../dist/we
 const { SocietyRoleBaseline, seedSocietyRoleBaselines } = require('../dist/web/backend/src/society-role-policy');
 const { Floor, SocietyCommittee, setupModels } = require('../dist/web/backend/src/setup/models');
 const { residentDashboard } = require('../dist/backend/src/resident/service');
+const { PortalCredential } = require('../dist/web/backend/src/portal-auth/models');
+const { hashPassword } = require('../dist/backend/src/credentials/core');
 
 describe('Portal integration with shared identity and MongoDB', { skip: !(process.env.TEST_MONGODB_URI && process.env.TEST_REDIS_URL), timeout: 60000 }, () => {
   const random = () => randomBytes(32).toString('hex');
@@ -40,7 +41,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
   before(async () => {
     await mongoose.connect(config.MONGODB_URI, { dbName: 'myegate_portal_test_' + random().slice(0, 16), serverSelectionTimeoutMS: 4000 });
     await Promise.all([User.init(), AdminGrant.init(), Session.init(), Society.init(), DemoRequest.init(), PlatformSetting.init(),
-      SocietyRoleRevision.init(), SocietyRoleBaseline.init(), ...setupModels.map(model => model.init())]);
+      SocietyRoleRevision.init(), SocietyRoleBaseline.init(), PortalCredential.init(), ...setupModels.map(model => model.init())]);
     assert.deepEqual(await seedRoleRegistry(true), { modules: 15, permissions: 37, templates: 10 });
     assert.equal(await PortalModule.countDocuments(), 0);
     await seedRoleRegistry();
@@ -55,12 +56,28 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
   });
-  async function otp(number, expected, client = api) {
-    const sent = await browser(client.post('/api/v1/auth/otp/send')).send({ countryCode: '+91', mobileNumber: number }).expect(200);
-    assert.equal(sent.body.data.otp, undefined);
-    const payload = { challengeId: sent.body.data.challengeId, otp: codes.get('+91' + number),
-      device: { deviceId: 'portal-test-' + number, platform: 'web', appVersion: '1.0.0' } };
-    return browser(client.post('/api/v1/auth/otp/verify')).send(payload).expect(expected);
+  const fixturePassword = 'integration fixture ' + random().slice(0, 12);
+  let fixtureHash;
+  /** Username/password sign-in. An existing account without portal sign-in gets a ready one (password already changed). */
+  async function signIn(number, expected, client = api) {
+    const username = 'p' + number.slice(-6);
+    const user = await User.findOne({ mobileNumber: '+91' + number }).lean();
+    if (user && !await PortalCredential.exists({ userId: user._id })) {
+      fixtureHash ??= await hashPassword(fixturePassword);
+      await PortalCredential.create({ userId: user._id, username, normalizedUsername: username, passwordHash: fixtureHash, mustChangePassword: false });
+    }
+    return browser(client.post('/api/v1/auth/login')).send({ username, password: fixturePassword,
+      device: { deviceId: 'portal-test-' + number, platform: 'web', appVersion: '1.0.0' } }).expect(expected);
+  }
+  /** First sign-in with an issued temporary password: only the password change is allowed until it is replaced. */
+  async function firstSignIn(client, username, temporaryPassword) {
+    const signed = await browser(client.post('/api/v1/auth/login')).send({ username, password: temporaryPassword }).expect(200);
+    const token = signed.body.data.accessToken;
+    assert.equal(signed.body.data.account.passwordChangeRequired, true);
+    await bearer(client.get('/api/v1/admin/societies'), token).expect(403);
+    await browser(bearer(client.post('/api/v1/auth/password/change'), token)).send({ currentPassword: temporaryPassword,
+      newPassword: 'replacement passphrase ' + random().slice(0, 8) }).expect(200);
+    return token;
   }
   async function grant(number, role = 'SOCIETY_ADMIN') {
     const admin = await User.create({ fullName: 'MyEgate Test Administrator', mobileNumber: '+91' + number, countryCode: '+91',
@@ -285,47 +302,10 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     assert.equal(retained.notes[0].text, 'Pilot walkthrough scheduled');
   });
 
-  test('developer login uses only seeded administrators, rotates sessions and maintains tenant boundaries', async () => {
-    const [platform, admin, resident] = devAccounts;
-    const dev = request(createApp({ ...config, NODE_ENV: 'development', HOST: '127.0.0.1',
-      MONGODB_URI: 'mongodb://127.0.0.1/myegate_staging', REDIS_URL: 'redis://127.0.0.1',
-      devLogin: { otp: '123456', mobiles: new Set([platform.mobileNumber, admin.mobileNumber]) },
-    }, redis, provider, logger));
-    const login = (mobileNumber, code = '123456') => browser(dev.post('/api/v1/auth/dev/login')).send({ mobileNumber, otp: code });
-    await login(platform.mobileNumber).expect(401);
-    for (const fixture of [platform, admin, resident]) {
-      await User.create({ _id: fixture.id, mobileNumber: fixture.mobileNumber, countryCode: '+91',
-        fullName: fixture.fullName, platformRoles: fixture === platform ? ['SUPER_ADMIN'] : [] });
-    }
-    await login(admin.mobileNumber).expect(403);
-    await AdminGrant.create({ userId: admin.id, societyId: first.id, role: 'SOCIETY_ADMIN' });
-    await login(admin.mobileNumber, '999999').expect(401);
-    await login(resident.mobileNumber).expect(401);
-    const owner = await login(platform.mobileNumber).expect(200);
-    assert.equal(owner.body.data.account.administrator.role, 'SUPER_ADMIN');
-    await bearer(dev.get('/api/v1/super-admin/societies'), owner.body.data.accessToken).expect(200);
-    const signed = await login(admin.mobileNumber).expect(200);
-    assert.equal(signed.body.data.account.administrator.role, 'SOCIETY_ADMIN');
-    assert.equal(signed.body.data.account.activeSociety.id, first.id);
-    assert.equal(signed.body.data.refreshToken, undefined);
-    assert.match(signed.headers['set-cookie'][0], /HttpOnly; SameSite=Strict/);
-    await bearer(dev.get('/api/v1/auth/me'), signed.body.data.accessToken).expect(200);
-    await browser(bearer(dev.post('/api/v1/auth/switch-society'), signed.body.data.accessToken)).send({ societyId: second.id }).expect(403);
-    const restored = await browser(dev.post('/api/v1/auth/refresh')).set('Cookie', cookie(signed)).expect(200);
-    assert.notEqual(cookie(restored), cookie(signed));
-    await browser(dev.post('/api/v1/auth/logout')).set('Cookie', cookie(restored)).expect(200);
-    await bearer(dev.get('/api/v1/auth/me'), restored.body.data.accessToken).expect(401);
-    const stored = await User.findById(admin.id);
-    assert.ok(stored.lastLoginAt);
-    assert.equal(stored.mobileVerifiedAt, undefined);
-    await User.updateOne({ _id: admin.id }, { $set: { status: 'suspended' } });
-    await login(admin.mobileNumber).expect(403);
-  });
-
-  test('OTP grants a portal session only to a seeded administrator and restores it by rotating its HttpOnly cookie', async () => {
+  test('password sign-in grants a portal session only to an administrator and restores it by rotating its HttpOnly cookie', async () => {
     const number = '9876543241';
     const admin = await grant(number);
-    const signed = await otp(number, 200);
+    const signed = await signIn(number, 200);
     assert.equal(signed.body.data.refreshToken, undefined);
     assert.match(signed.headers['set-cookie'][0], /HttpOnly; SameSite=Strict/);
     const access = signed.body.data.accessToken;
@@ -342,10 +322,10 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     await bearer(api.get('/api/v1/admin/bootstrap'), restored.body.data.accessToken).expect(401);
   });
 
-  test('resident OTP creates no administrator session and mobile credentials cannot enter the portal', async () => {
+  test('a resident with portal sign-in gets no administrator session and mobile credentials cannot enter the portal', async () => {
     const number = '9876543242';
     const resident = await User.create({ mobileNumber: '+91' + number, countryCode: '+91' });
-    const denied = await otp(number, 403);
+    const denied = await signIn(number, 403);
     assert.equal(denied.headers['set-cookie'], undefined);
     assert.equal(await Session.countDocuments({ userId: resident.id }), 0);
     const challenges = new Challenges(config, redis, provider);
@@ -364,7 +344,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     const number = '9876543244';
     const admin = await grant(number, 'MAINTENANCE_MANAGER');
     const production = request(createApp({ ...config, NODE_ENV: 'production' }, redis, provider, logger));
-    const signed = await otp(number, 200, production);
+    const signed = await signIn(number, 200, production);
     assert.match(signed.headers['set-cookie'][0], /^__Host-myegate-admin=.*; HttpOnly; Secure; SameSite=Strict/);
     const token = signed.body.data.accessToken;
     const session = await bearer(production.get('/api/v1/auth/sessions'), token).expect(200);
@@ -382,7 +362,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
   test('dashboard aggregate reads actual society records and filters private notifications by account', async () => {
     const number = '9876543245';
     const admin = await grant(number);
-    const signed = await otp(number, 200);
+    const signed = await signIn(number, 200);
     const token = signed.body.data.accessToken;
     const dashboardPath = '/api/v1/admin/dashboard?societyId=';
     const block = await Block.create({ societyId: first.id, blockName: 'A Wing', blockCode: 'A', totalFloors: 8 });
@@ -431,7 +411,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
   test('role permissions redact dashboard sections and block direct access to their corresponding APIs', async () => {
     const number = '9876543246';
     await grant(number, 'MAINTENANCE_MANAGER');
-    const token = (await otp(number, 200)).body.data.accessToken;
+    const token = (await signIn(number, 200)).body.data.accessToken;
     const query = '?societyId=' + first.id;
     const overview = (await bearer(api.get('/api/v1/admin/dashboard' + query), token).expect(200)).body.data;
     assert.equal(overview.metrics.totalResidents, null);
@@ -445,7 +425,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
   test('visitor dates use the society timezone and validate custom ranges', async () => {
     const number = '9876543247';
     await grant(number);
-    const token = (await otp(number, 200)).body.data.accessToken;
+    const token = (await signIn(number, 200)).body.data.accessToken;
     const unit = await Flat.findOne({ societyId: first.id, flatNumber: '302' });
     await Visitor.collection.insertMany([
       { societyId: first._id, flatId: unit._id, status: 'REJECTED', createdAt: new Date('2026-07-18T18:29:59Z') },
@@ -465,7 +445,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     const number = '9876543248';
     const admin = await grant(number);
     await AdminGrant.create({ userId: admin.id, societyId: second.id, role: 'SOCIETY_ADMIN' });
-    const token = (await otp(number, 200)).body.data.accessToken;
+    const token = (await signIn(number, 200)).body.data.accessToken;
     const get = path => bearer(api.get('/api/v1' + path), token);
     const choose = id => browser(bearer(api.post('/api/v1/auth/switch-society'), token)).send({ societyId: id });
     await get('/admin/dashboard/overview').expect(409);
@@ -517,7 +497,7 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     await User.create({ mobileNumber: '+91' + number, countryCode: '+91', platformRoles: ['SUPER_ADMIN'] });
     const invitations = [];
     const registrationApi = request(createApp(config, redis, provider, logger, async (mobile, society) => { invitations.push({ mobile, society }); }));
-    const platformToken = (await otp(number, 200, registrationApi)).body.data.accessToken;
+    const platformToken = (await signIn(number, 200, registrationApi)).body.data.accessToken;
     const call = (method, path, body, token = platformToken) => {
       const req = bearer(registrationApi[method]('/api/v1' + path), token);
       if (method !== 'get') browser(req);
@@ -546,7 +526,10 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     await call('post', path + '/admins', { mobileNumber: pending.mobileNumber }).expect(200);
     assert.equal(await AdminGrant.countDocuments({ societyId: id, userId: pending.id }), 1);
     assert.deepEqual(invitations, [{ mobile: pending.mobileNumber, society: 'Cedar Court' }]);
-    const adminToken = (await otp('9876543223', 200)).body.data.accessToken;
+    // The pending assignment becomes active when the Super Admin issues the administrator's sign-in details.
+    const issued = (await call('post', '/super-admin/society-admins/' + pending.id + '/credentials', { username: 'cedar.admin' }).expect(200)).body.data;
+    assert.ok(issued.temporaryPassword);
+    const adminToken = await firstSignIn(api, 'cedar.admin', issued.temporaryPassword);
     assert.equal((await call('get', '/admin/bootstrap', undefined, adminToken).expect(200)).body.data.activeSociety.id, id);
     await call('get', '/admin/society/settings', undefined, adminToken).expect(200);
     await call('patch', '/admin/society/settings', { maintenanceEnabled: false }, adminToken).expect(200);
@@ -630,8 +613,8 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     const operator = await User.create({ fullName: 'Test platform operator', mobileNumber: '+919876543288', countryCode: '+91', profileCompleted: true });
     const platform = request(createApp({ ...config, platformAdminIds: operator.id }, redis, provider, logger));
     const owner = await grant('9876543289');
-    const ownerSignIn = await otp('9876543289', 200);
-    const signed = await otp('9876543288', 200, platform);
+    const ownerSignIn = await signIn('9876543289', 200);
+    const signed = await signIn('9876543288', 200, platform);
     const access = signed.body.data.accessToken;
     const call = (method, path, body, client = platform, token = access) => {
       const req = bearer(client[method]('/api/v1' + path), token);
@@ -673,7 +656,13 @@ describe('Portal integration with shared identity and MongoDB', { skip: !(proces
     assert.equal(await Floor.countDocuments({ societyId: id }), 2);
     const beforeOtp = await SocietyCommittee.findOne({ societyId: id });
     assert.equal(beforeOtp.acceptedAt, undefined);
-    const committee = await otp('9876543290', 200, platform);
+    // A Society Admin of the new society issues the committee member's sign-in, which accepts the invitation.
+    await call('post', '/super-admin/societies/' + id + '/admins', { mobileNumber: owner.mobileNumber, status: 'APPROVED' }).expect(200);
+    await call('post', '/auth/switch-society', { societyId: id }, api, ownerSignIn.body.data.accessToken).expect(200);
+    const staff = (await call('post', '/admin/portal-accounts', { fullName: 'Committee fixture', mobileNumber: '+919876543290',
+      role: 'COMMITTEE_MEMBER', username: 'committee.fixture' }, api, ownerSignIn.body.data.accessToken).expect(200)).body.data;
+    assert.equal(staff.credentialIssued, true);
+    const committee = { body: { data: { accessToken: await firstSignIn(platform, 'committee.fixture', staff.temporaryPassword) } } };
     const committeeBootstrap = (await call('get', '/admin/bootstrap', undefined, platform, committee.body.data.accessToken).expect(200)).body.data;
     assert.equal(committeeBootstrap.activeSociety.role, 'COMMITTEE_MEMBER');
     assert.equal(committeeBootstrap.canSetup, false);

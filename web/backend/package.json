@@ -15,6 +15,8 @@
     "lint": "eslint src tests",
     "docs:postman": "node scripts/sync-postman.cjs",
     "grant": "node --env-file-if-exists=.env dist/web/backend/src/grant.js",
+    "portal:credential": "node --env-file-if-exists=.env dist/web/backend/src/scripts/portal-credential.js",
+    "portal:report": "node --env-file-if-exists=.env dist/web/backend/src/scripts/portal-credential-report.js",
     "seed:dev": "npm run build && node --env-file-if-exists=.env --env-file-if-exists=.env.development.local dist/web/backend/src/scripts/seed-dev-users.js",
     "seed:demo-leads": "npm run build && node --env-file-if-exists=.env dist/web/backend/src/scripts/seed-demo-leads.js",
     "seed:roles": "node --env-file-if-exists=.env dist/web/backend/src/scripts/seed-role-registry.js",
@@ -33,7 +35,7 @@
     "db:seed": "npm run build && node dist/web/backend/src/database-plan/cli.js seed",
     "db:indexes:check": "npm run build && node dist/web/backend/src/database-plan/cli.js indexes:check",
     "db:test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand tests/database-plan.test.cjs",
-    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/demo-requests.spec.cjs tests/admin-actions.spec.cjs tests/guard-management.spec.cjs tests/service-desk-admin.spec.cjs tests/credential-admin.spec.cjs tests/resident-onboarding-admin.spec.cjs tests/location-admin.spec.cjs tests/society-services-admin.spec.cjs tests/society-location.spec.cjs tests/visitor-reports.spec.cjs tests/community-admin.spec.cjs tests/billing-events-amenities.spec.cjs tests/society-settings.spec.cjs tests/daily-help-admin.spec.cjs tests/statistics.spec.cjs"
+    "test": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand && node --test tests/integration.spec.cjs tests/portal-accounts.spec.cjs tests/demo-requests.spec.cjs tests/admin-actions.spec.cjs tests/guard-management.spec.cjs tests/service-desk-admin.spec.cjs tests/credential-admin.spec.cjs tests/resident-onboarding-admin.spec.cjs tests/location-admin.spec.cjs tests/society-services-admin.spec.cjs tests/society-location.spec.cjs tests/visitor-reports.spec.cjs tests/community-admin.spec.cjs tests/billing-events-amenities.spec.cjs tests/society-settings.spec.cjs tests/daily-help-admin.spec.cjs tests/statistics.spec.cjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

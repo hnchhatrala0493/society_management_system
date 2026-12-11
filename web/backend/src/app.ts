@@ -1,4 +1,4 @@
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import cors from 'cors';
 import express, { type Request, type Response } from 'express';
 import helmet from 'helmet';
@@ -7,13 +7,13 @@ import type Redis from 'ioredis';
 import pino from 'pino';
 import swagger from 'swagger-ui-express';
 import mongoose from 'mongoose';
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { z } from 'zod';
 import { Challenges } from '../../../backend/src/auth/challenges';
 import type { OtpProvider } from '../../../backend/src/auth/delivery';
 import { mountDevOtpInbox } from '../../../backend/src/auth/dev-inbox';
 import { configurePush } from '../../../backend/src/core/push';
-import { objectId, normalizeMobile, schemas } from '../../../backend/src/auth/schemas';
+import { device as deviceSchema, objectId } from '../../../backend/src/auth/schemas';
+import { normalizeUsername, PASSWORD_MAX_LENGTH } from '../../../backend/src/credentials/core';
 import { AuthService } from '../../../backend/src/auth/service';
 import { Session, User } from '../../../backend/src/auth/models';
 import { liveSession, liveSessions } from '../../../backend/src/auth/repository';
@@ -43,20 +43,20 @@ import { registerSocietyRoleRoutes } from './society-role-routes';
 import { platformSettings } from './settings-service';
 import { unreadCount } from './dashboard.service';
 import { searchRoute } from './search';
-import { canUseDevLogin, type DevLoginConfig } from './config';
-import { devPortalAccounts } from './dev-accounts';
+import { type DevLoginConfig } from './config';
 import { operationalLists, platformRoutes } from './platform';
 import { setupRoutes } from './setup/routes';
 import { type InvitationProvider } from './setup/registration';
 import { AuditLog } from './setup/models';
-import { acceptInvitations, hasActiveCommitteeInvitation, canSetup as requireSetup, platformIds, recordFor, writableIds } from './setup/service';
+import { acceptInvitations, canSetup as requireSetup, platformIds, recordFor, writableIds } from './setup/service';
+import { changeOwnPassword, credentialGate, inactiveAccount, verifyPortalLogin } from './portal-auth/service';
+import { societyStaffAccountRoutes, superAdminAccountRoutes } from './portal-auth/routes';
 
 const channel = 'web-admin';
-const challenge = z.object({ challengeId: z.uuid(), expiresIn: z.number(), resendAfter: z.number(), maskedMobileNumber: z.string() });
 const token = z.object({ accessToken: z.string(), accessExpiresIn: z.number(), sessionId: objectId });
 const society = z.object({ id: objectId, name: z.string(), logo: z.string().nullable(), timezone: z.string(), role: z.string(), permissions: z.array(z.string()), permissionVersion: z.number().optional(), customRole: z.string().nullable().optional(),
   navigation: z.array(z.object({ path: z.string(), label: z.string(), icon: z.string(), group: z.string(), permission: z.string() })) });
-const administrator = z.object({ id: objectId, fullName: z.string().nullable(), mobileNumber: z.string(), avatar: z.string().nullable() });
+const administrator = z.object({ id: objectId, fullName: z.string().nullable(), mobileNumber: z.string(), avatar: z.string().nullable(), username: z.string().nullable() });
 const navigation = society.shape.navigation;
 const platformNavigation = ([
   ['dashboard', 'Dashboard', 'LayoutDashboard', 'platform:report'],
@@ -72,9 +72,13 @@ const platformNavigation = ([
   ['reports', 'Reports and Analytics', 'Activity', 'platform:report'],
   ['profile', 'My Profile', 'Users', 'platform:profile'],
 ] as const).map(([path, label, icon, permission]) => ({ path: '/super-admin/' + path, label, icon, permission, group: 'Platform' }));
-const bootstrap = z.object({ platformAdmin: z.boolean(), canSetup: z.boolean(), setupSocietyIds: z.array(objectId), administrator: administrator.extend({ role: z.string().nullable() }), societies: z.array(society), activeSociety: society.nullable(), permissions: z.array(z.string()), enabledModules: z.array(z.string()), navigation, requiresSocietySelection: z.boolean(), unreadNotificationCount: z.number().nullable() });
+const bootstrap = z.object({ platformAdmin: z.boolean(), canSetup: z.boolean(), setupSocietyIds: z.array(objectId), administrator: administrator.extend({ role: z.string().nullable() }), societies: z.array(society), activeSociety: society.nullable(), permissions: z.array(z.string()), enabledModules: z.array(z.string()), navigation, requiresSocietySelection: z.boolean(), unreadNotificationCount: z.number().nullable(),
+  passwordChangeRequired: z.boolean().describe('The password was issued or reset by an administrator: only a password change is allowed until it is replaced') });
 const switchBody = z.strictObject({ societyId: objectId });
-const devLoginBody = z.strictObject({ mobileNumber: z.string().trim().regex(/^\+[0-9 ()-]{7,24}$/), otp: z.string().regex(/^\d{6}$/) });
+const loginBody = z.strictObject({ username: z.string().trim().min(1).max(64), password: z.string().min(1).max(PASSWORD_MAX_LENGTH), device: deviceSchema.optional() });
+const passwordChangeBody = z.strictObject({ currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH), newPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH) });
+/** Requests allowed while an issued password still has to be replaced. */
+const passwordChangePaths = new Set(['/api/v1/auth/me', '/api/v1/admin/bootstrap', '/api/v1/auth/password/change', '/api/v1/auth/logout-all']);
 const empty = z.object({});
 const sessionList = z.object({ items: z.array(z.object({ id: objectId, device: z.object({
   deviceId: z.string(), platform: z.string(), appVersion: z.string(),
@@ -117,10 +121,6 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     handler: () => { throw new HttpError(429, 'RATE_LIMITED', 'Too many requests'); } }));
 
 
-  const devLogin = config.devLogin;
-  if (devLogin && (!canUseDevLogin(config) || provider.mode !== 'local')) {
-    throw new Error('Developer login is restricted to local development');
-  }
   const challenges = new Challenges(config, redis, provider, { namespace: 'myegate:portal:otp:v2' });
   const auth = new AuthService(config, challenges);
   const production = config.NODE_ENV === 'production';
@@ -138,7 +138,21 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     res.cookie(cookieName, value.refreshToken, { ...cookieOptions, maxAge: config.JWT_REFRESH_EXPIRES_IN * 1000 });
     return { accessToken: value.accessToken, accessExpiresIn: value.accessExpiresIn, sessionId: value.sessionId };
   };
-  const identity = async (req: Request) => auth.authenticate(req.get('authorization'), channel);
+  const loginLimits = { maxAttempts: config.LOGIN_MAX_ATTEMPTS, lockMinutes: config.LOGIN_LOCK_DURATION_MINUTES };
+  /*
+   * Every authenticated request: a disabled portal credential ends access at once, and a password issued or reset by an
+   * administrator allows only the password change until it is replaced. Sessions of people without a portal credential
+   * (created before username sign-in existed) keep working until they expire; new sign-ins always need a credential.
+   */
+  const identity = async (req: Request) => {
+    const value = await auth.authenticate(req.get('authorization'), channel);
+    const gate = await credentialGate(value.claims.sub);
+    if (gate && gate.status !== 'ACTIVE') throw inactiveAccount();
+    if (gate?.mustChangePassword && !passwordChangePaths.has(req.path)) {
+      throw new HttpError(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the password you were given before continuing');
+    }
+    return value;
+  };
   const platform = platformIds(config.platformAdminIds);
   const isPlatform = async (userId: string, roles?: string[]) => platform.has(userId) ||
     (roles ? roles.includes('SUPER_ADMIN') : Boolean(await User.exists({ _id: userId, platformRoles: 'SUPER_ADMIN', status: 'active' })));
@@ -182,7 +196,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     return value;
   };
   const account = async ({ user, claims, adminActiveSocietyId }: Awaited<ReturnType<typeof identity>>) => {
-    const societies = await assignedSocieties(claims.sub);
+    const [societies, gate] = await Promise.all([assignedSocieties(claims.sub), credentialGate(claims.sub)]);
     const platformAdmin = await isPlatform(claims.sub, user.platformRoles);
     const setupSocietyIds = (await writableIds(claims.sub)).map(String);
     const canSetup = platformAdmin || setupSocietyIds.length > 0;
@@ -201,40 +215,31 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
       requiresSocietySelection: !platformAdmin && !active && societies.length > 1,
       unreadNotificationCount: active ? await unreadCount(active, claims.sub) : null,
       administrator: { id: claims.sub, fullName: user.fullName ?? null, mobileNumber: user.mobileNumber, role: platformAdmin ? 'SUPER_ADMIN' : active?.role ?? null,
-      avatar: user.avatar ?? null }, societies };
+      avatar: user.avatar ?? null, username: gate?.username ?? null }, societies, passwordChangeRequired: Boolean(gate?.mustChangePassword) };
   };
   const boot = async (req: Request) => account(await identity(req));
   const routes: Route[] = [
-    { method: 'post', path: '/auth/otp/send', body: schemas.send, output: challenge, run: req => challenges.send(normalizeMobile(schemas.send.parse(req.body))) },
-    { method: 'post', path: '/auth/otp/resend', body: schemas.resend, output: challenge, run: req => challenges.resend(schemas.resend.parse(req.body).challengeId) },
-    { method: 'post', path: '/auth/otp/verify', body: schemas.verify, output: token.extend({ account: bootstrap }), run: async (req, res) => {
-      const input = schemas.verify.parse(req.body);
-      if (input.device.platform !== 'web') throw new HttpError(400, 'WEB_DEVICE_REQUIRED', 'Use a web device');
-      let mobileNumber: string;
+    { method: 'post', path: '/auth/login', body: loginBody, output: token.extend({ account: bootstrap }), run: async (req, res) => {
+      const input = loginBody.parse(req.body);
       try {
-        mobileNumber = await challenges.verify(input.challengeId, input.otp, input.device.deviceId);
+        await challenges.limit('portal-login-ip', req.ip ?? '', 30, 900);
+        // Every attempt per username, known or not (so throttling reveals nothing); failed passwords also lock the credential.
+        await challenges.limit('portal-login-user', normalizeUsername(input.username), 20, 900);
       } catch (error) {
         if (error instanceof HttpError) throw error;
-        throw new HttpError(503, 'NOT_READY', 'Verification service is temporarily unavailable. Try again.');
+        throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
       }
-      let user = await User.findOne({ mobileNumber });
-      if (!user && await hasActiveCommitteeInvitation(mobileNumber)) {
-        await User.updateOne({ mobileNumber }, { $setOnInsert: {
-          mobileNumber, countryCode: '+' + parsePhoneNumberFromString(mobileNumber)!.countryCallingCode,
-        } }, { upsert: true, runValidators: true });
-        user = await User.findOne({ mobileNumber });
-      }
-      if (!user) throw new HttpError(403, 'ADMIN_ACCESS_REQUIRED', 'Administrator access is required');
-      if (user.status !== 'active') throw new HttpError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended');
-      const filter = { _id: user.id, status: 'active' as const, authVersion: user.authVersion };
-      const verified = await User.updateOne(filter, { $set: { mobileVerifiedAt: new Date() } });
-      if (!verified.matchedCount) throw unauthorized();
+      if (input.device && input.device.platform !== 'web') throw new HttpError(400, 'WEB_DEVICE_REQUIRED', 'Use a web device');
+      const { userId } = await verifyPortalLogin(input.username, input.password, loginLimits);
+      const user = await User.findById(userId);
+      if (!user || user.status !== 'active') throw inactiveAccount();
       await acceptInvitations(user.id);
       await requireWeb(user.id);
-      const { tokens, claims } = await auth.createSession(user, input.device, channel, 'OTP');
+      const device = input.device ?? { deviceId: randomUUID(), platform: 'web' as const, appVersion: '1.0.0' };
+      const { tokens, claims } = await auth.createSession(user, device, channel, 'PASSWORD');
       try {
         const view = await account(await auth.authenticate('Bearer ' + tokens.accessToken, channel));
-        const updated = await User.updateOne(filter, { $set: { lastLoginAt: new Date() } });
+        const updated = await User.updateOne({ _id: user.id, status: 'active', authVersion: user.authVersion }, { $set: { lastLoginAt: new Date() } });
         if (!updated.matchedCount) throw unauthorized();
         await AuditLog.create({ actorId: user.id, actorRole: view.administrator.role ?? undefined,
           societyId: view.activeSociety?.id, action: 'auth.portal.login', resourceType: 'session', resourceId: claims.sid });
@@ -243,6 +248,16 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
         await Session.updateOne({ ...liveSession(claims), channel }, { $set: { revokedAt: new Date() } });
         throw error;
       }
+    } },
+    { method: 'post', path: '/auth/password/change', authenticated: true, body: passwordChangeBody, output: empty, run: async req => {
+      const { claims } = await identity(req);
+      try { await challenges.limit('portal-password-change', claims.sub, 10, 900); }
+      catch (error) {
+        if (error instanceof HttpError) throw error;
+        throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
+      }
+      // Other portal sessions end; this one continues with full access.
+      await changeOwnPassword(claims.sub, claims.sid, passwordChangeBody.parse(req.body), loginLimits);
     } },
     { method: 'post', path: '/auth/refresh', output: token, cookieAuth: true, run: async (req, res) => {
       try {
@@ -305,40 +320,6 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
       } },
   ];
 
-  if (devLogin) routes.push(
-    { method: 'get', path: '/auth/dev/status', output: z.object({ enabled: z.literal(true) }), run: () => ({ enabled: true }) },
-    { method: 'post', path: '/auth/dev/login', body: devLoginBody, output: token.extend({ account: bootstrap }), async run(req, res) {
-      try { await challenges.limit('portal-dev-login-ip', req.ip ?? '', 10, 900); }
-      catch (error) {
-        if (error instanceof HttpError) throw error;
-        throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
-      }
-      const { mobileNumber, otp } = devLoginBody.parse(req.body);
-      const phone = parsePhoneNumberFromString(mobileNumber);
-      if (!phone?.isValid()) throw new HttpError(400, 'INVALID_MOBILE', 'Enter a valid international mobile number');
-      const fixture = devPortalAccounts.find(item => item.mobileNumber === phone.number);
-      const denied = () => new HttpError(401, 'INVALID_DEV_CREDENTIALS', 'Developer credentials could not be verified');
-      if (!fixture || !devLogin.mobiles.has(phone.number) || !timingSafeEqual(Buffer.from(otp), Buffer.from(devLogin.otp))) throw denied();
-      if (mongoose.connection.readyState !== 1) throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
-      const user = await User.findOne({ _id: fixture.id, mobileNumber: phone.number });
-      if (!user) throw denied();
-      if (user.status !== 'active') throw new HttpError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended');
-      if (!user.platformRoles.includes('SUPER_ADMIN')) {
-        await requirePortal(user.id);
-        if (!(await assignedSocieties(user.id)).some(item => item.role === 'SOCIETY_ADMIN')) {
-          throw new HttpError(403, 'ADMIN_ACCESS_REQUIRED', 'An approved society administrator assignment is required');
-        }
-      }
-      const updated = await User.updateOne({ _id: user.id, status: 'active', authVersion: user.authVersion }, { $set: { lastLoginAt: new Date() } });
-      if (!updated.matchedCount) throw denied();
-      const { tokens, claims } = await auth.createSession(user, { deviceId: randomUUID(), platform: 'web', appVersion: '1.0.0' }, channel, 'OTP');
-      const current = await auth.authenticate('Bearer ' + tokens.accessToken, channel);
-      const view = await account({ ...current, claims });
-      logger.info({ actorId: user.id }, 'Developer portal login');
-      return { ...grantSession(res, tokens), account: view };
-    } },
-  );
-
   const actorFor = async (req: Request) => {
     const { user, claims, adminActiveSocietyId } = await identity(req);
     return { id: claims.sub, name: user.fullName ?? undefined, platform: await isPlatform(claims.sub, user.platformRoles), activeId: adminActiveSocietyId };
@@ -361,6 +342,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
     ...guardManagementRoutes(operationalIdentity), ...serviceDeskRoutes(operationalIdentity), ...credentialAdminRoutes(operationalIdentity, config.CREDENTIAL_CODE_TTL_HOURS, userId => isPlatform(userId)),
     ...residentOnboardingAdminRoutes(operationalIdentity), ...locationAdminRoutes(actorFor), ...locationChoiceRoutes(actorFor),
     ...societyServiceAdminRoutes(operationalIdentity), ...visitorReportRoutes(operationalIdentity),
+    ...superAdminAccountRoutes(actorFor), ...societyStaffAccountRoutes(actorFor),
     ...noticeAdminRoutes(operationalIdentity), ...societySettingsAdminRoutes(operationalIdentity), ...vehicleAdminRoutes(operationalIdentity), ...dailyHelpAdminRoutes(operationalIdentity), ...communityAdminRoutes(operationalIdentity), ...vehiclePlatformRoutes(actorFor));
 
   for (const route of routes) app[route.method]('/api/v1' + route.path, async (req, res) => {
@@ -368,14 +350,7 @@ export function createApp(config: Config & { devLogin?: DevLoginConfig; platform
       throw new HttpError(403, 'INVALID_ORIGIN', 'Request origin could not be verified');
     }
     if (route.body && !req.is('application/json')) throw new HttpError(415, 'UNSUPPORTED_BODY', 'Content-Type must be application/json');
-    if (route.path.startsWith('/auth/otp/')) {
-      if (redis.status && redis.status !== 'ready') throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
-      try { await challenges.limit('portal-ip:' + route.path, req.ip ?? '', route.path.endsWith('verify') ? 60 : 20, 900); }
-      catch (error) {
-        if (error instanceof HttpError) throw error;
-        throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
-      }
-    }
+    if (route.path === '/auth/login' && redis.status && redis.status !== 'ready') throw new HttpError(503, 'NOT_READY', 'Data services are unavailable');
     const data = await route.run(req, res);
     if (!res.headersSent) respond(res, data); // streamed responses (CSV export) have already been sent
   });

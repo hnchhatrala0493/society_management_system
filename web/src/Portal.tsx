@@ -10,6 +10,7 @@ import { bootstrap, logout, switchSociety } from './services/auth.service';
 import { Button } from './components/ui/button';
 import { administratorHome, portalGate } from './guard';
 import { useAuth } from './state';
+import { PasswordChange } from './PasswordChange';
 import type { Society } from './types';
 
 const Login = lazy(() => import('./Login').then(module => ({ default: module.Login })));
@@ -49,6 +50,8 @@ export function Portal() {
     <p>{gate === 'expired' ? 'Sign in again to continue.' : data.isError ? errorMessage(data.error) : 'Contact your society office to request access.'}</p>
     <Button onClick={() => { void logout(gate).catch(() => toast.error('Server session revocation could not be confirmed.')); }}>Return to sign-in</Button>
   </div></main>;
+  // An issued or reset password must be replaced before anything else; the API refuses other requests until then.
+  if (data.data?.passwordChangeRequired) return <PasswordChange forced username={data.data.administrator.username} signOut={signOut} />;
   const redirect = data.data && administratorHome(data.data.platformAdmin, location.pathname);
   if (redirect) return <Navigate to={redirect} replace />;
   if (data.data?.platformAdmin) return <Suspense fallback={<main className="gate" role="status">Loading platform...</main>}><SuperAdminLayout administrator={data.data.administrator} links={data.data.navigation} signOut={signOut} /></Suspense>;

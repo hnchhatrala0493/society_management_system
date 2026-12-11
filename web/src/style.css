@@ -29,14 +29,16 @@ h1,h2,h3 { font-weight: 720; letter-spacing: -.035em; }
 .auth-card h1,.gate-card h1 { font-size: clamp(1.6rem,3vw,2.2rem); line-height: 1.15; }
 .auth-card form { display: grid; gap: 12px; }
 .auth-card label { font-size: .9rem; font-weight: 650; }
-.phone-field,.otp-field { min-height: 52px; border: 1px solid var(--border); border-radius: 12px; background: #fbfcff; }
-.phone-field { display: flex; align-items: center; gap: 10px; padding-right: 12px; color: var(--muted); }
-.phone-field input { flex: 1; min-width: 0; color: var(--ink); outline: none; }
-.phone-field:focus-within { border-color: var(--primary); }
-.country-select { position: relative; border-right: 1px solid var(--border); display: flex; }
-.country-select select { appearance: none; padding: 10px 28px 10px 12px; color: var(--ink); font-weight: 650; }
-.country-select svg { position: absolute; pointer-events: none; right: 8px; top: 13px; }
-.otp-field { padding: 12px; letter-spacing: .4em; }
+.credential-field { min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 14px; border: 1px solid var(--border); border-radius: 12px; background: #fbfcff; color: var(--muted); transition: border-color .15s, box-shadow .15s; }
+.credential-field input { flex: 1; min-width: 0; min-height: 50px; color: var(--ink); background: transparent; border: 0; outline: none; font-size: 1rem; }
+.credential-field:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px #0052e014; background: white; }
+.credential-field:has(input[aria-invalid="true"]) { border-color: #f1a1a1; }
+.reveal-button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 9px; color: var(--muted); }
+.reveal-button:hover { background: #edf4ff; color: var(--primary); }
+.remember-option { display: flex; align-items: center; gap: 8px; font-weight: 500 !important; color: var(--muted); }
+.remember-option input { width: 17px; height: 17px; accent-color: var(--primary); }
+.auth-heading { display: grid; gap: 6px; }
+.auth-help { font-size: .83rem; padding-top: 4px; border-top: 1px solid var(--border); }
 .auth-actions { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .auth-footer { color: var(--muted); display: flex; gap: 6px; align-items: center; font-size: .83rem; }
 .status-info,.status-error { padding: 10px 12px; border-radius: 10px; font-size: .9rem; background: #edf4ff; color: #1d4e9c; }
@@ -319,3 +321,45 @@ button.quick-link { font: inherit; font-size: .78rem; font-weight: 650; cursor: 
 .request-history strong { font-size: .84rem; }.request-history small { display: block; color: var(--muted); font-size: .74rem; }
 .request-history p { margin: 4px 0 0; font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .request-history li { grid-template-columns: minmax(0, 1fr); gap: 6px; } .request-search input { min-width: 0; } }
+
+/* Admin Portal password change and account administration (PasswordChange.tsx, portal-accounts.tsx). */
+.password-form { display: grid; gap: 10px; max-width: 460px; }
+.password-form label { font-size: .9rem; font-weight: 650; }
+.password-hint { font-size: .8rem; }
+.gate-card.auth-card { padding-block: 32px; }
+.password-choice { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 0; min-width: 0; }
+.password-choice legend { font-weight: 650; font-size: .88rem; padding: 0 4px; }
+.password-choice .choice { display: flex; gap: 8px; align-items: baseline; font-size: .9rem; }
+.password-choice .choice small { color: var(--muted); }
+.account-marks { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.accounts-heading { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+.accounts-filters { margin: 12px 0; }
+.accounts-page .setup-title { align-items: start; }
+.search-field { display: flex; align-items: center; gap: 6px; padding-left: 10px; border: 1px solid var(--border); border-radius: 10px; background: white; color: var(--muted); }
+.search-field input { border: 0; outline: none; flex: 1; min-width: 0; }
+.action-field h3 { font-size: .95rem; margin-bottom: 4px; }
+.action-field + .action-field { padding-top: 12px; border-top: 1px solid var(--border); }
+.handover-fields { display: grid; gap: 12px; margin: 18px 0; }
+.handover-fields dt { font-size: .82rem; font-weight: 700; color: var(--muted); }
+.handover-fields dd { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; }
+.handover-fields code { font-size: 1.25rem; font-weight: 750; letter-spacing: .04em; padding: 8px 12px; border-radius: 10px; background: #f1f6ff; border: 1px solid #b9d2ff; user-select: all; overflow-wrap: anywhere; }
+.handover-warning { display: flex; gap: 10px; align-items: start; padding: 12px 14px; border-radius: 12px; background: #fff7e6; color: #7a4b00; font-size: .86rem; margin-bottom: 12px; }
+.handover-warning svg { flex: none; margin-top: 2px; }
+
+/* Account pages and drawers (Society Admin Accounts, Staff Accounts) load outside the dashboard stylesheet: own form layout. */
+:is(.accounts-page, .action-drawer) .manage-form { display: grid; gap: 14px; padding: 16px 0; border: 0; margin: 0; min-width: 0; }
+:is(.accounts-page, .action-drawer) .manage-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: start; }
+:is(.accounts-page, .action-drawer) .manage-row > * { flex: 1 1 180px; min-width: 0; }
+:is(.accounts-page, .action-drawer) .manage-row > .button { flex: none; }
+:is(.accounts-page, .action-drawer) :is(.manage-form, .manage-row, .action-field) > label,
+.password-choice .manage-row > label { display: grid; gap: 5px; min-width: 0; font-size: .84rem; font-weight: 650; color: var(--ink); }
+:is(.accounts-page, .action-drawer) label > :is(input:not([type=radio]):not([type=checkbox]), select),
+:is(.accounts-page, .action-drawer) .search-field { width: 100%; max-width: 100%; min-height: 42px; border: 1px solid var(--border);
+  border-radius: 10px; padding: 8px 11px; background: white; color: var(--ink); font: inherit; font-size: .9rem; font-weight: 400; }
+:is(.accounts-page, .action-drawer) label > small { font-weight: 400; font-size: .76rem; line-height: 1.35; }
+:is(.accounts-page, .action-drawer) .search-field input { border: 0; outline: 0; min-width: 0; flex: 1; font: inherit; background: transparent; }
+:is(.accounts-page, .action-drawer) .search-field:focus-within,
+:is(.accounts-page, .action-drawer) label > :is(input, select):focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 1px; }
+.action-drawer { overflow-x: hidden; }
+.password-choice .choice { font-weight: 400; color: var(--ink); }
+.password-choice .choice input { flex: none; width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; border: 0; accent-color: var(--primary); }

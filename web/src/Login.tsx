@@ -1,132 +1,106 @@
-import { useEffect, useState } from 'react';
-import { Building2, ChevronDown, LockKeyhole, ShieldCheck, Smartphone } from 'lucide-react';
+import { useState } from 'react';
+import { Building2, Eye, EyeOff, KeyRound, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Brand } from './components/Brand';
 import scene from '../society.webp';
-import { devLogin, devLoginEnabled, errorMessage, httpStatus, otpResend, otpSend, otpVerify } from './api';
+import { errorCode, errorMessage, passwordLogin } from './api';
 import { Button } from './components/ui/button';
-import type { Challenge } from './types';
 
-const phoneSchema = z.object({ countryCode: z.enum(['+91', '+1', '+44', '+971']),
-  mobileNumber: z.string().trim().regex(/^[0-9 ()-]{7,24}$/, 'Enter a valid mobile number') });
-const codeSchema = z.object({ otp: z.string().regex(/^\d{6}$/, 'Enter all six digits') });
-const timeLabel = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+/*
+ * Admin Portal sign-in: username and password issued by an administrator. There is deliberately no OTP, no
+ * "forgot password" and no registration: a Super Admin (for Society Admins) or the Society Admin (for staff) issues
+ * and resets sign-in details. Only the username can be remembered on this device, never the password.
+ */
+const REMEMBER_KEY = 'myegate-admin-username';
+const schema = z.object({
+  username: z.string().trim().min(1, 'Enter your username').max(64, 'Usernames have at most 30 characters'),
+  password: z.string().min(1, 'Enter your password').max(128, 'Passwords have at most 128 characters'),
+  remember: z.boolean(),
+});
+type Values = z.infer<typeof schema>;
+
+function rememberedUsername() {
+  try { return window.localStorage.getItem(REMEMBER_KEY) ?? ''; } catch { return ''; }
+}
+function storeUsername(value: string | null) {
+  try {
+    if (value) window.localStorage.setItem(REMEMBER_KEY, value);
+    else window.localStorage.removeItem(REMEMBER_KEY);
+  } catch { /* storage unavailable (private mode): remembering is optional */ }
+}
+
+/** Messages per server error code; anything else uses the server's own message. */
+function signInProblem(error: unknown) {
+  switch (errorCode(error)) {
+    case 'INVALID_CREDENTIALS': return 'The username or password is incorrect.';
+    case 'ACCOUNT_INACTIVE': case 'ACCOUNT_SUSPENDED': return 'This account is inactive. Contact your administrator to restore access.';
+    case 'ACCOUNT_LOCKED': case 'RATE_LIMITED': return 'Too many sign-in attempts. Wait a few minutes, then try again.';
+    case 'ADMIN_ACCESS_REQUIRED': return 'This account has no administrator access. Contact your administrator.';
+    default: return errorMessage(error);
+  }
+}
 
 export function Login({ reason }: { reason: 'expired' | 'unauthorized' | 'unavailable' | null }) {
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
-  const [devMobile, setDevMobile] = useState('');
-  const capability = useQuery({ queryKey: ['dev-login-status'], queryFn: ({ signal }) => devLoginEnabled(signal),
-    enabled: import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) });
-  const developerMode = capability.data === true;
-  const verifying = Boolean(challenge || devMobile);
-  const [deadline, setDeadline] = useState(0);
-  const [remaining, setRemaining] = useState(0);
-  const [expiresAt, setExpiresAt] = useState(0);
-  const [expired, setExpired] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
-  const [denied, setDenied] = useState(false);
-  const [resending, setResending] = useState(false);
-  const phone = useForm<z.infer<typeof phoneSchema>>({ resolver: zodResolver(phoneSchema), defaultValues: { countryCode: '+91', mobileNumber: '' } });
-  const code = useForm<z.infer<typeof codeSchema>>({ resolver: zodResolver(codeSchema), defaultValues: { otp: '' } });
-  const otpField = code.register('otp');
-  useEffect(() => {
-    if (!challenge) return;
-    const tick = () => {
-      const now = Date.now();
-      setRemaining(Math.max(0, Math.ceil((deadline - now) / 1000)));
-      setExpired(now >= expiresAt);
-    };
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
-  }, [challenge, deadline, expiresAt]);
-  const setIssued = (value: Challenge) => {
-    setChallenge(value);
-    setDenied(false);
-    setDeadline(Date.now() + value.resendAfter * 1000);
-    setExpiresAt(Date.now() + value.expiresIn * 1000);
-    setExpired(false);
-    setRemaining(value.resendAfter);
-    code.reset();
-  };
-  const send = phone.handleSubmit(async input => {
-    setError('');
-    if (developerMode) {
-      setDenied(false);
-      setDevMobile(input.countryCode + input.mobileNumber.replace(/\D/g, ''));
-      code.reset();
-      return;
-    }
-    try { setIssued(await otpSend(input.countryCode, input.mobileNumber)); }
-    catch (cause) { setError(errorMessage(cause)); }
-  });
-  const verify = code.handleSubmit(async input => {
-    if (!challenge && !devMobile) return;
-    if (challenge && !devMobile && Date.now() >= expiresAt) {
-      setExpired(true);
-      return;
-    }
+  const initial = rememberedUsername();
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { username: initial, password: '', remember: Boolean(initial) } });
+  const { errors, isSubmitting } = form.formState;
+
+  const submit = form.handleSubmit(async ({ username, password, remember }) => {
     setError('');
     try {
-      if (devMobile) await devLogin(devMobile, input.otp);
-      else if (challenge) await otpVerify(challenge.challengeId, input.otp);
+      await passwordLogin(username.trim(), password);
+      storeUsername(remember ? username.trim() : null);
       toast.success('Signed in.');
-    }
-    catch (cause) {
-      if (httpStatus(cause) === 403) setDenied(true);
-      setError(errorMessage(cause));
+    } catch (cause) {
+      setError(signInProblem(cause));
+      form.setValue('password', '');
+      form.setFocus('password');
     }
   });
-  async function resend() {
-    if (!challenge || remaining || resending) return;
-    setError('');
-    setResending(true);
-    try {
-      const { countryCode, mobileNumber } = phone.getValues();
-      const issued = Date.now() >= expiresAt
-        ? await otpSend(countryCode, mobileNumber)
-        : await otpResend(challenge.challengeId);
-      setIssued(issued);
-    }
-    catch (cause) { setError(errorMessage(cause)); }
-    finally { setResending(false); }
-  }
 
   return <main className="auth-layout">
     <section className="auth-form">
       <div className="auth-wordmark"><Brand /></div>
       <div className="auth-card">
-        <div className="auth-mark">{verifying ? <LockKeyhole size={23} /> : <ShieldCheck size={23} />}</div>
-        <h1>{denied || reason === 'unauthorized' ? 'Administrator access required' : verifying ? 'Verify your mobile number' : 'Admin Portal'}</h1>
-        {developerMode && <small className="muted">Developer Mode</small>}
-        <p className="muted">{devMobile && !denied ? 'Enter the configured development code.' :
-          challenge ? 'Enter the code sent to ' + challenge.maskedMobileNumber : 'Sign in with the mobile number linked to your society assignment.'}</p>
+        <div className="auth-mark"><ShieldCheck size={23} /></div>
+        <div className="auth-heading">
+          <h1>Admin Portal</h1>
+          <p className="muted">Sign in with the username and password issued to you.</p>
+        </div>
         {reason === 'expired' && <p role="status" className="status-info">Your session expired. Sign in to continue.</p>}
-        {reason === 'unavailable' && <p role="status" className="status-info">The portal could not restore your session. Try signing in.</p>}
-        {reason === 'unauthorized' && <p role="alert" className="status-error">Contact your society office for administrator access.</p>}
+        {reason === 'unavailable' && <p role="status" className="status-info">The portal could not restore your session. Sign in again.</p>}
+        {reason === 'unauthorized' && <p role="alert" className="status-error">Your access has changed. Contact your administrator if you still need it.</p>}
         {error && <p role="alert" className="status-error">{error}</p>}
-        {!verifying || denied ? <form onSubmit={send} onChange={() => { if (denied) { setDenied(false); setChallenge(null); setDevMobile(''); setError(''); } }}>
-          <label htmlFor="mobile">Mobile number</label>
-          <div className="phone-field">
-            <div className="country-select"><select aria-label="Calling code" {...phone.register('countryCode')}><option>+91</option><option>+1</option><option>+44</option><option>+971</option></select><ChevronDown size={15} /></div>
-            <Smartphone size={16} />
-            <input id="mobile" type="tel" autoComplete="tel-national" placeholder="Enter a Mobile no." aria-invalid={!!phone.formState.errors.mobileNumber} {...phone.register('mobileNumber')} />
+        <form onSubmit={submit} noValidate>
+          <label htmlFor="username">Username</label>
+          <div className="credential-field">
+            <UserRound size={17} aria-hidden="true" />
+            <input id="username" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Your username"
+              aria-invalid={!!errors.username} aria-describedby={errors.username ? 'username-error' : undefined} {...form.register('username')} />
           </div>
-          {phone.formState.errors.mobileNumber && <p className="field-error">{phone.formState.errors.mobileNumber.message}</p>}
-          <Button type="submit" className="w-full" disabled={phone.formState.isSubmitting || capability.isFetching}>{phone.formState.isSubmitting ? 'Sending code…' : developerMode ? 'Continue' : 'Send OTP'}</Button>
-        </form> : <form onSubmit={verify}>
-          <label htmlFor="otp">One-time code</label>
-          <input className="otp-field" id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" maxLength={12} {...otpField}
-            onChange={event => { event.target.value = event.target.value.replace(/\D/g, '').slice(0, 6); void otpField.onChange(event); }} />
-          {challenge && expired && <p role="status" className="status-info">This code expired. Request a new code to continue.</p>}
-          {code.formState.errors.otp && <p className="field-error">{code.formState.errors.otp.message}</p>}
-          <Button type="submit" className="w-full" disabled={code.formState.isSubmitting || resending || Boolean(challenge && expired)}>{code.formState.isSubmitting ? 'Verifying…' : 'Verify OTP'}</Button>
-          <div className="auth-actions">{challenge && <Button variant="ghost" disabled={!!remaining || resending || code.formState.isSubmitting} onClick={() => void resend()}>{remaining ? 'Resend in ' + timeLabel(remaining) : resending ? 'Sending…' : 'Resend OTP'}</Button>}
-            <Button variant="ghost" disabled={resending || code.formState.isSubmitting} onClick={() => { setChallenge(null); setDevMobile(''); setError(''); }}>Change number</Button></div>
-        </form>}
+          {errors.username && <p id="username-error" className="field-error">{errors.username.message}</p>}
+
+          <label htmlFor="password">Password</label>
+          <div className="credential-field">
+            <KeyRound size={17} aria-hidden="true" />
+            <input id="password" type={visible ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password"
+              aria-invalid={!!errors.password} aria-describedby={errors.password ? 'password-error' : undefined} {...form.register('password')} />
+            <button type="button" className="reveal-button" onClick={() => setVisible(value => !value)}
+              aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible}>
+              {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </div>
+          {errors.password && <p id="password-error" className="field-error">{errors.password.message}</p>}
+
+          <label className="remember-option"><input type="checkbox" {...form.register('remember')} /> Remember my username on this device</label>
+          <Button type="submit" className="w-full" disabled={isSubmitting} aria-busy={isSubmitting}>{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
+        </form>
+        <p className="auth-help muted">Sign-in details are issued by your Super Admin or Society Admin. Contact them if you cannot sign in.</p>
         <div className="auth-footer"><LockKeyhole size={14} /> Approved society administrators and staff only</div>
       </div>
     </section>

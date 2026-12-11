@@ -1,7 +1,7 @@
 import axios, { type AxiosRequestConfig } from 'axios';
 import { QueryClient } from '@tanstack/react-query';
 import { signedIn, signedOut, store } from './state';
-import type { Bootstrap, Challenge, Session, Society } from './types';
+import type { Bootstrap, Session, Society } from './types';
 
 type Envelope<T> = { success: true; data: T };
 const publicApi = axios.create({
@@ -93,25 +93,12 @@ async function authorized<R, T>(path: string, config: AxiosRequestConfig, pick: 
   }
 }
 
-export const otpSend = (countryCode: string, mobileNumber: string) => publicApi.post<Envelope<Challenge>>('/auth/otp/send', { countryCode, mobileNumber }).then(r => r.data.data);
-export const otpResend = (challengeId: string) => publicApi.post<Envelope<Challenge>>('/auth/otp/resend', { challengeId }).then(r => r.data.data);
-export const devLoginEnabled = (signal: AbortSignal) => publicApi.get<Envelope<{ enabled: boolean }>>('/auth/dev/status', { signal })
-  .then(response => response.data.data.enabled);
-
-export async function devLogin(mobileNumber: string, otp: string) {
-  const start = ++generation;
-  const { data } = await browserLock(() => publicApi.post<Envelope<Session & { account: Bootstrap }>>('/auth/dev/login', { mobileNumber, otp }));
-  if (start !== generation) return;
-  queryClient.clear();
-  const { account, ...session } = data.data;
-  queryClient.setQueryData(['bootstrap', session.sessionId], account);
-  store.dispatch(signedIn(session));
-}
 let deviceId: string | undefined;
-export async function otpVerify(challengeId: string, otp: string) {
+/** Username and password sign-in. The refresh token arrives as an HttpOnly cookie; only the access token is kept in memory. */
+export async function passwordLogin(username: string, password: string) {
   deviceId ??= crypto.randomUUID();
   const start = ++generation;
-  const { data } = await browserLock(() => publicApi.post<Envelope<Session & { account?: Bootstrap }>>('/auth/otp/verify', { challengeId, otp,
+  const { data } = await browserLock(() => publicApi.post<Envelope<Session & { account?: Bootstrap }>>('/auth/login', { username, password,
     device: { deviceId, platform: 'web', appVersion: '1.0.0' } }));
   if (start !== generation) return;
   queryClient.clear();
@@ -119,6 +106,9 @@ export async function otpVerify(challengeId: string, otp: string) {
   if (account) queryClient.setQueryData(['bootstrap', session.sessionId], account);
   store.dispatch(signedIn(session));
 }
+/** Replaces the signed-in person's password. Their other portal sessions end; this one continues. */
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  request<Record<string, never>>('/auth/password/change', { method: 'POST', data: { currentPassword, newPassword } });
 
 export async function logout(reason: 'expired' | 'unauthorized' | null = null) {
   const pending = refreshInFlight;

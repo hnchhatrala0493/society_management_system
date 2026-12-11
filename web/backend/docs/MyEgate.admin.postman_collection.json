@@ -115,162 +115,6 @@
       }
     },
     {
-      "name": "POST /auth/otp/send",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Origin",
-            "value": "{{origin}}"
-          },
-          {
-            "key": "X-MyEgate-Portal",
-            "value": "1"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "auth": {
-          "type": "noauth"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/auth/otp/send",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "auth",
-            "otp",
-            "send"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"countryCode\": \"{{countryCode}}\",\n  \"mobileNumber\": \"{{mobileNumber}}\"\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "if (pm.response.code === 200) {",
-              "  const data = pm.response.json().data;",
-              "  pm.environment.set('challengeId', data.challengeId);",
-              "}"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "POST /auth/otp/resend",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Origin",
-            "value": "{{origin}}"
-          },
-          {
-            "key": "X-MyEgate-Portal",
-            "value": "1"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "auth": {
-          "type": "noauth"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/auth/otp/resend",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "auth",
-            "otp",
-            "resend"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"challengeId\": \"{{challengeId}}\"\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "if (pm.response.code === 200) {",
-              "  const data = pm.response.json().data;",
-              "  pm.environment.set('challengeId', data.challengeId);",
-              "}"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "POST /auth/otp/verify",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Origin",
-            "value": "{{origin}}"
-          },
-          {
-            "key": "X-MyEgate-Portal",
-            "value": "1"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "auth": {
-          "type": "noauth"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/auth/otp/verify",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "auth",
-            "otp",
-            "verify"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"otp\": \"{{otp}}\",\n  \"device\": {\n    \"deviceId\": \"postman-web-installation\",\n    \"platform\": \"web\",\n    \"appVersion\": \"1.0.0\"\n  }\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "if (pm.response.code === 200) {",
-              "  const data = pm.response.json().data;",
-              "  pm.environment.set('accessToken', data.accessToken);",
-              "}"
-            ]
-          }
-        }
-      ]
-    },
-    {
       "name": "POST /auth/refresh",
       "request": {
         "method": "POST",
@@ -9661,6 +9505,535 @@
             "deliveries",
             "{{id}}",
             "handover"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /auth/login — auth/login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /auth/password/change — auth/password/change",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password/change",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "password",
+            "change"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/society-admins — super admin/society admins",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/society-admins — super admin/society admins",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /super-admin/society-admins/{id} — super admin/society admins/:id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/society-admins/{id} — super admin/society admins/:id",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins",
+            "{{id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/society-admins/{id}/credentials — super admin/society admins/:id/credentials",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins/{{id}}/credentials",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins",
+            "{{id}}",
+            "credentials"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/society-admins/{id}/reset-password — super admin/society admins/:id/reset password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins/{{id}}/reset-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins",
+            "{{id}}",
+            "reset-password"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /super-admin/society-admins/{id}/status — super admin/society admins/:id/status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins/{{id}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins",
+            "{{id}}",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/society-admins/{id}/societies — super admin/society admins/:id/societies",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins/{{id}}/societies",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins",
+            "{{id}}",
+            "societies"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /super-admin/society-admins/{id}/revoke-sessions — super admin/society admins/:id/revoke sessions",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/super-admin/society-admins/{{id}}/revoke-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "super-admin",
+            "society-admins",
+            "{{id}}",
+            "revoke-sessions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /admin/portal-accounts — admin/portal accounts",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/portal-accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "portal-accounts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/portal-accounts — admin/portal accounts",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/portal-accounts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "portal-accounts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/portal-accounts/{id}/credentials — admin/portal accounts/:id/credentials",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/portal-accounts/{{id}}/credentials",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "portal-accounts",
+            "{{id}}",
+            "credentials"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/portal-accounts/{id}/reset-password — admin/portal accounts/:id/reset password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/portal-accounts/{{id}}/reset-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "portal-accounts",
+            "{{id}}",
+            "reset-password"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/portal-accounts/{id}/username — admin/portal accounts/:id/username",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/portal-accounts/{{id}}/username",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "portal-accounts",
+            "{{id}}",
+            "username"
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /admin/portal-accounts/{id}/status — admin/portal accounts/:id/status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/portal-accounts/{{id}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "portal-accounts",
+            "{{id}}",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /admin/portal-accounts/{id}/revoke-sessions — admin/portal accounts/:id/revoke sessions",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/portal-accounts/{{id}}/revoke-sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "portal-accounts",
+            "{{id}}",
+            "revoke-sessions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /admin/portal-accounts/{id} — admin/portal accounts/:id",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/portal-accounts/{{id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "portal-accounts",
+            "{{id}}"
           ]
         }
       }

@@ -7,14 +7,9 @@ export type DevLoginConfig = { otp: string; mobiles: ReadonlySet<string> };
 
 export function loadPortalConfig(env: NodeJS.ProcessEnv) {
   try {
-    // Administrators sign in with SMS OTP (plus the portal's role checks); password- or MPIN-only admin sign-in is not offered.
-    if (env.AUTH_SMS_OTP_ENABLED !== undefined && env.AUTH_SMS_OTP_ENABLED !== 'true') {
-      throw new PortalConfigurationError('The Admin Portal requires AUTH_SMS_OTP_ENABLED=true: administrators sign in with SMS OTP');
-    }
-    const config = loadConfig({ ...env, PORT: env.PORT ?? '5001', FAST2SMS_ROUTE: env.FAST2SMS_ROUTE ?? 'dlt', AUTH_SMS_OTP_ENABLED: 'true' });
-    if (config.OTP_PROVIDER === 'fast2sms' && config.FAST2SMS_ROUTE !== 'dlt') {
-      throw new PortalConfigurationError('FAST2SMS_ROUTE must be dlt for Admin Portal OTP');
-    }
+    // Administrators sign in with a username and password issued by an administrator (portal-auth/). The portal sends
+    // no SMS, so no OTP provider is initialized or validated here, whatever OTP settings the environment carries.
+    const config = loadConfig({ ...env, PORT: env.PORT ?? '5001', AUTH_SMS_OTP_ENABLED: 'false', OTP_DEV_INBOX: '0' });
     if (!config.CORS_ORIGINS.length) throw new PortalConfigurationError('CORS_ORIGINS must include the portal origin');
     if (env.PORTAL_FIXED_DEV_OTP === '1') throw new PortalConfigurationError('Replace PORTAL_FIXED_DEV_OTP with ENABLE_DEV_LOGIN and the seeded account allowlist');
     let devLogin: DevLoginConfig | undefined;
@@ -53,13 +48,8 @@ export function loadPortalConfig(env: NodeJS.ProcessEnv) {
     return { ...config, devLogin, platformAdminIds, invitationTemplateId, demoOrigin, email };
   } catch (error) {
     if (error instanceof PortalConfigurationError) throw error;
-    let message = error instanceof Error && error.message.startsWith('Invalid environment settings:')
+    const message = error instanceof Error && error.message.startsWith('Invalid environment settings:')
       ? error.message : 'Invalid portal configuration';
-    if (env.OTP_PROVIDER === 'fast2sms' && /FAST2SMS_(SENDER|MESSAGE)_ID/.test(message)) {
-      // The portal sends OTPs over the Fast2SMS DLT route (FAST2SMS_ROUTE defaults to dlt above), which needs both IDs.
-      message += '. Admin Portal OTP over Fast2SMS uses the DLT route: set FAST2SMS_SENDER_ID and FAST2SMS_MESSAGE_ID from Fast2SMS DLT Manager.' +
-        ' For local development, use OTP_PROVIDER=mock with ENABLE_DEV_LOGIN=true against loopback MongoDB and Redis (.env.development.local).';
-    }
     throw new PortalConfigurationError(message);
   }
 }

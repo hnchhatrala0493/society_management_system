@@ -17,6 +17,8 @@ import SocietyRoles from './SocietyRoles';
 import LocationMaster from './LocationMaster';
 import { PlatformVehicles } from '../dashboard/ParkingManagement';
 import { PlatformOverview, SocietyStatisticsTable } from './Statistics';
+import SocietyAdminAccounts from './SocietyAdminAccounts';
+import { PasswordChange } from '../PasswordChange';
 
 type PlatformDashboard = Listing & { administrators: number; months: { month: string; total: number; cumulative: number }[]; statuses: { _id: string; total: number }[] };
 
@@ -77,7 +79,7 @@ function Administrators() {
         setMobile('');
       }
       await queryClient.invalidateQueries({ queryKey: ['setup'] });
-      setMessage(userId ? 'Administrator access revoked.' : 'Assignment saved. The administrator can sign in using OTP when the society is active.');
+      setMessage(userId ? 'Administrator access revoked.' : 'Assignment saved. Issue their username and password under Society Admin Accounts before they can sign in.');
     } catch (error) { setMessage(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -86,6 +88,7 @@ function Administrators() {
     {id && <form className="setup-actions" onSubmit={event => void update(event)}><label>International mobile number <input type="tel" placeholder="+919876543210" value={mobileNumber} onChange={event => setMobile(event.target.value)} required /></label>
       <Button disabled={busy} type="submit">Assign Administrator</Button></form>}
     {message && <p role="status">{message}</p>}
+    <p className="muted">Sign-in details (username and password) are issued and reset under <Link to="/super-admin/society-admins">Society Admin Accounts</Link>.</p>
     {result.isPending ? <p role="status">Loading assignments...</p> : result.isError ? <p role="alert">{errorMessage(result.error)}</p> : <>
       <ul className="setup-records">{result.data.items.map(row => <li key={row._id}>
         <span><strong>{row.userId?.fullName ?? row.userId?.mobileNumber ?? 'Unavailable account'}</strong><small>{row.societyId?.name} / {roleLabel(row.status)}</small></span>
@@ -128,10 +131,12 @@ function AuditLogs() {
 }
 
 const societyLinks = [['All Societies', '/super-admin/societies'], ['Add Society', '/super-admin/societies/create'],
-  ...['ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'].map(status => [roleLabel(status) + ' Societies', '/super-admin/societies?status=' + status])] as const;
+  ...['ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED'].map(status => [roleLabel(status) + ' Societies', '/super-admin/societies?status=' + status]),
+  ['Society Admin Accounts', '/super-admin/society-admins']] as const;
 /** The Society Management entry that matches the current URL; the status filters differ only by query string, so NavLink cannot tell them apart. */
 function activeSocietyLink(pathname: string, search: string) {
   if (pathname === '/super-admin/societies/create') return '/super-admin/societies/create';
+  if (pathname === '/super-admin/society-admins') return '/super-admin/society-admins';
   if (pathname !== '/super-admin/societies') return undefined;
   const status = new URLSearchParams(search).get('status');
   return status ? societyLinks.find(([, to]) => to.endsWith('?status=' + status))?.[1] : '/super-admin/societies';
@@ -143,7 +148,7 @@ export default function SuperAdminLayout({ administrator, links, signOut }: { ad
   const [drawer, setDrawer] = useState(false);
   const { pathname, search } = useLocation();
   const visible = (path: string) => links?.some(item => item.path === '/super-admin/' + path) ?? true;
-  const inSocieties = pathname === '/super-admin/societies' || pathname.startsWith('/super-admin/societies/');
+  const inSocieties = pathname === '/super-admin/societies' || pathname.startsWith('/super-admin/societies/') || pathname === '/super-admin/society-admins';
   const societyChild = inSocieties ? activeSocietyLink(pathname, search) : undefined;
   const societiesState = !inSocieties ? '' : societyChild ? ' has-active-child' : ' is-active';
   return <div className={'admin-shell' + (drawer ? ' drawer-open' : '')}>
@@ -161,8 +166,11 @@ export default function SuperAdminLayout({ administrator, links, signOut }: { ad
         <Route path="/super-admin/demo-requests" element={<DemoRequests administratorId={administrator.id} />} />
         <Route path="/super-admin/reports" element={<Dashboard />} />
         <Route path="/super-admin/profile" element={<section className="panel setup-section"><h1>My Profile</h1>
-          <p>{administrator.fullName ?? administrator.mobileNumber}</p><p>{administrator.mobileNumber}</p><p>Super Administrator</p></section>} />
+          <p>{administrator.fullName ?? administrator.mobileNumber}</p><p>{administrator.mobileNumber}</p>
+          {administrator.username && <p>Username: {administrator.username}</p>}<p>Super Administrator</p>
+          <PasswordChange username={administrator.username} /></section>} />
         <Route path="/super-admin/administrators" element={<Administrators />} />
+        <Route path="/super-admin/society-admins" element={<SocietyAdminAccounts />} />
         <Route path="/super-admin/users" element={<PlatformUsers />} />
         <Route path="/super-admin/roles" element={<SocietyRoles />} />
         <Route path="/super-admin/platform-settings" element={<PlatformSettings />} />

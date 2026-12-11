@@ -20,6 +20,7 @@ import { setupModels } from './setup/models';
 import { BrandingAsset, PlatformSetting } from './settings-service';
 import { SocietyRoleBaseline, SocietyRoleRevision } from './society-role-policy';
 import { seedRoleRegistry } from './role-registry';
+import { PortalCredential } from './portal-auth/models';
 
 export async function initializePortal(env: NodeJS.ProcessEnv, logger: Logger) {
   const config = loadPortalConfig(env);
@@ -72,7 +73,7 @@ export async function initializePortal(env: NodeJS.ProcessEnv, logger: Logger) {
     }
     logger.info('Portal connected to MongoDB and Redis');
     await assertMobileSchemaReady();
-    await Promise.all([User, Session, Device, AdminGrant, DemoRequest, BrandingAsset, PlatformSetting, SocietyRoleBaseline, SocietyRoleRevision, ...residentModels, ...dashboardModels, ...setupModels, ...societySettingModels, ...dailyHelpModels].map(model => model.createIndexes()));
+    await Promise.all([User, Session, Device, AdminGrant, PortalCredential, DemoRequest, BrandingAsset, PlatformSetting, SocietyRoleBaseline, SocietyRoleRevision, ...residentModels, ...dashboardModels, ...setupModels, ...societySettingModels, ...dailyHelpModels].map(model => model.createIndexes()));
     await prepareSocietyServices();
     await seedRoleRegistry();
     const app = createApp(config, redis, codeDelivery(config, 'Admin Web'), logger, createInvitationProvider(config));

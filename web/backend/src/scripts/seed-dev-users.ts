@@ -7,12 +7,14 @@ import { connectDatabase } from '../database';
 import { devAccounts } from '../dev-accounts';
 import { SecurityGuard } from '../dashboard.models';
 import { Floor, SocietySettings } from '../setup/models';
+import { PortalCredential } from '../portal-auth/models';
+import { issueCredential } from '../portal-auth/service';
 
 async function seed() {
   const config = loadPortalConfig(process.env);
   if (!config.devLogin) throw new Error('Developer login is disabled');
   await connectDatabase(config.MONGODB_URI);
-  await Promise.all([User, Society, Block, Flat, Floor, SocietyMembership, AdminGrant, SecurityGuard, SocietySettings].map(model => model.createIndexes()));
+  await Promise.all([User, Society, Block, Flat, Floor, SocietyMembership, AdminGrant, SecurityGuard, SocietySettings, PortalCredential].map(model => model.createIndexes()));
   const [platform, administrator, resident, guard] = devAccounts;
   const societyId = 'd00000000000000000000010';
   const blockId = 'd00000000000000000000011';
@@ -46,6 +48,13 @@ async function seed() {
   await SocietyMembership.updateOne({ societyId, flatId, userId: resident.id },
     { $setOnInsert: { role: 'RESIDENT_OWNER', residentType: 'OWNER', status: 'APPROVED', approvedBy: platform.id, approvedAt } }, insertOnly);
   await SecurityGuard.updateOne({ societyId, userId: guard.id }, { $setOnInsert: { status: 'ACTIVE' } }, insertOnly);
+  // Admin Portal sign-in for the two development administrators. Passwords are generated, printed once and must be
+  // changed at first sign-in; nothing is hard-coded. Re-running the seed keeps existing credentials.
+  for (const [fixture, username] of [[platform, 'dev.platform'], [administrator, 'dev.society']] as const) {
+    if (await PortalCredential.exists({ userId: fixture.id })) continue;
+    const { temporaryPassword } = await issueCredential({ id: platform.id, role: 'SUPER_ADMIN' }, fixture.id, { username });
+    console.log(fixture.fullName + ': username ' + username + ', temporary password ' + temporaryPassword);
+  }
   console.log('Development accounts are ready.');
 }
 

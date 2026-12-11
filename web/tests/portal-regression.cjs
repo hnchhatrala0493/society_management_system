@@ -2,41 +2,41 @@ const assert = require('node:assert/strict');
 
 const loginWidths = [320, 360, 375, 390, 430, 768, 1024, 1440, 1920];
 
-async function signIn(page, baseUrl, fixtureMobile, fixtureCode) {
+async function signIn(page, baseUrl, fixtureUsername, fixturePassword) {
   await page.goto(baseUrl + '/super-admin/dashboard');
-  await page.locator('#mobile').fill(fixtureMobile);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.locator('#otp').fill(fixtureCode);
-  await page.getByRole('button', { name: 'Verify OTP' }).click();
+  await page.locator('#username').fill(fixtureUsername);
+  await page.locator('#password').fill(fixturePassword);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('heading', { name: 'Platform Dashboard', exact: true }).waitFor();
 }
 
-// The caller provides a Playwright browser and a disposable, seeded loopback stack.
-module.exports = async function verifyPortalRegression(browser, { baseUrl, fixtureMobile, fixtureCode }) {
+// The caller provides a Playwright browser and a disposable, seeded loopback stack, plus a Super Admin portal
+// credential whose issued password has already been changed (npm run portal:credential, then a first sign-in).
+module.exports = async function verifyPortalRegression(browser, { baseUrl, fixtureUsername, fixturePassword }) {
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(baseUrl).hostname));
-  assert.match(fixtureCode, /^\d{6}$/);
+  assert.ok(fixtureUsername && fixturePassword);
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   page.setDefaultTimeout(12000);
   try {
     await page.goto(baseUrl + '/super-admin/dashboard');
-    const mobile = page.locator('#mobile');
-    await mobile.waitFor();
+    const username = page.locator('#username');
+    await username.waitFor();
     for (const width of loginWidths) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => document.fonts.ready);
       const measurements = await page.evaluate(() => {
-        const field = document.querySelector('.phone-field').getBoundingClientRect();
+        const field = document.querySelector('.credential-field').getBoundingClientRect();
         return { viewport: innerWidth, document: document.documentElement.scrollWidth, left: field.left, right: field.right };
       });
       assert.equal(measurements.document, measurements.viewport, 'Login overflow at ' + width);
-      assert.ok(measurements.left >= 0 && measurements.right <= width, 'Phone field clipped at ' + width);
-      await mobile.focus();
-      assert.equal(await mobile.evaluate(field => field.ownerDocument.activeElement === field), true,
-        'Mobile field could not receive focus at ' + width);
+      assert.ok(measurements.left >= 0 && measurements.right <= width, 'Username field clipped at ' + width);
+      await username.focus();
+      assert.equal(await username.evaluate(field => field.ownerDocument.activeElement === field), true,
+        'Username field could not receive focus at ' + width);
     }
     await page.setViewportSize({ width: 375, height: 812 });
-    await signIn(page, baseUrl, fixtureMobile, fixtureCode);
-    console.log('PASS nine login widths, field focus, and mobile-width fixture OTP');
+    await signIn(page, baseUrl, fixtureUsername, fixturePassword);
+    console.log('PASS nine login widths, field focus, and mobile-width username/password sign-in');
 
     await page.setViewportSize({ width: 1440, height: 900 });
     const listUrl = baseUrl + '/super-admin/societies';
