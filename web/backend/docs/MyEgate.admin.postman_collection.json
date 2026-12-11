@@ -3130,6 +3130,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "url": {
@@ -3251,6 +3259,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "url": {
@@ -3279,6 +3295,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "url": {
@@ -3307,6 +3331,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "url": {
@@ -7627,6 +7659,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7664,6 +7704,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7709,6 +7757,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7741,6 +7797,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7774,6 +7838,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7808,6 +7880,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7877,6 +7957,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7909,6 +7997,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7942,6 +8038,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -7975,6 +8079,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8063,6 +8175,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8130,6 +8250,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8162,6 +8290,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8194,6 +8330,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8226,6 +8370,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8258,6 +8410,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8290,6 +8450,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8322,6 +8490,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8354,6 +8530,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8386,6 +8570,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8418,6 +8610,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8468,6 +8668,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8500,6 +8708,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8569,6 +8785,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8603,6 +8827,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8660,6 +8892,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8711,6 +8951,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8760,6 +9008,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8792,6 +9048,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8825,6 +9089,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8858,6 +9130,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8910,6 +9190,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8962,6 +9250,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -8997,6 +9293,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9049,6 +9353,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9098,6 +9410,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9149,6 +9469,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9217,6 +9545,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9250,6 +9586,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9283,6 +9627,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9316,6 +9668,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9384,6 +9744,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9417,6 +9785,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9450,6 +9826,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9484,6 +9868,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9517,11 +9909,19 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{}",
+          "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -9537,8 +9937,24 @@
             "auth",
             "login"
           ]
+        },
+        "auth": {
+          "type": "noauth"
         }
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.environment.set('accessToken', pm.response.json().data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "POST /auth/password/change — auth/password/change",
@@ -9548,11 +9964,19 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{}",
+          "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -9597,6 +10021,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9646,6 +10078,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9678,6 +10118,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9711,6 +10159,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9744,6 +10200,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9777,6 +10241,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9806,7 +10278,16 @@
       "name": "POST /super-admin/society-admins/{id}/revoke-sessions — super admin/society admins/:id/revoke sessions",
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/super-admin/society-admins/{{id}}/revoke-sessions",
           "host": [
@@ -9846,6 +10327,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9877,6 +10366,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9910,6 +10407,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9943,6 +10448,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -9976,6 +10489,14 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
           }
         ],
         "body": {
@@ -10005,7 +10526,16 @@
       "name": "POST /admin/portal-accounts/{id}/revoke-sessions — admin/portal accounts/:id/revoke sessions",
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/admin/portal-accounts/{{id}}/revoke-sessions",
           "host": [
@@ -10024,7 +10554,16 @@
       "name": "DELETE /admin/portal-accounts/{id} — admin/portal accounts/:id",
       "request": {
         "method": "DELETE",
-        "header": [],
+        "header": [
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-MyEgate-Portal",
+            "value": "1"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/admin/portal-accounts/{{id}}",
           "host": [

@@ -41,7 +41,8 @@ const server = app.listen(0, '127.0.0.1', async () => {
       const segments = route.split('/').filter(Boolean).map(segment => segment.replace(/^\{(\w+)\}$/, '{{$1}}'));
       const body = operation.requestBody?.content?.['application/json'];
       collection.item.push({ name: operationKey + (operation.summary ? ' — ' + operation.summary : ''), request: {
-        method, header: body ? [{ key: 'Content-Type', value: 'application/json' }] : [],
+        method, header: [...(body ? [{ key: 'Content-Type', value: 'application/json' }] : []),
+          ...(method === 'GET' ? [] : [{ key: 'Origin', value: '{{origin}}' }, { key: 'X-MyEgate-Portal', value: '1' }])],
         ...(body && { body: { mode: 'raw', raw: '{}', options: { raw: { language: 'json' } } } }),
         url: { raw: '{{baseUrl}}/' + segments.join('/'), host: ['{{baseUrl}}'], path: segments } } });
       added++;
