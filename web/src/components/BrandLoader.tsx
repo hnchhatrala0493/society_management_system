@@ -14,8 +14,10 @@ import skyline from '../assets/society-entrance.webp';
  */
 export const LOADER_TAGLINE = 'Building a Smarter & Safer Society Together';
 
-export function BrandLoader({ title = 'Loading Your Dashboard...', tagline = LOADER_TAGLINE, slowAfterMs = 8000, children }: {
+export function BrandLoader({ title = 'Loading Your Dashboard...', tagline = LOADER_TAGLINE, slowAfterMs = 8000, overlay = false, leaving = false, children }: {
   title?: string; tagline?: string; slowAfterMs?: number; children?: ReactNode;
+  /** Drawn over the signed-in shell by the global page loader instead of as a page of its own. */
+  overlay?: boolean; leaving?: boolean;
 }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -23,7 +25,8 @@ export function BrandLoader({ title = 'Loading Your Dashboard...', tagline = LOA
     const timer = window.setTimeout(() => setSlow(true), slowAfterMs);
     return () => window.clearTimeout(timer);
   }, [children, slowAfterMs]);
-  return <main className="brand-loader" aria-busy={!children}>
+  const Root = overlay ? 'div' : 'main';
+  return <Root className={'brand-loader' + (overlay ? ' brand-loader-overlay' : '') + (leaving ? ' leaving' : '')} aria-busy={!children}>
     <img className="brand-loader-skyline" src={skyline} alt="" aria-hidden="true" />
     <span className="brand-loader-blob one" aria-hidden="true" /><span className="brand-loader-blob two" aria-hidden="true" />
     <span className="brand-loader-dots" aria-hidden="true" />
@@ -39,7 +42,7 @@ export function BrandLoader({ title = 'Loading Your Dashboard...', tagline = LOA
       </>}
       <div className="brand-loader-divider" aria-hidden="true"><span /><Building2 size={22} strokeWidth={1.6} /><span /></div>
     </div>
-  </main>;
+  </Root>;
 }
 
 function Orbit({ size = 'large' }: { size?: 'large' | 'small' }) {

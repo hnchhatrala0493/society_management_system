@@ -437,3 +437,8 @@ button.quick-link { font: inherit; font-size: .78rem; font-weight: 650; cursor: 
 }
 @keyframes loader-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @media (min-width: 900px) { .brand-loader-skyline { object-position: center 40%; height: 50%; } }
+/* Global page loader (loading/GlobalLoader.tsx): over the shell, fades in and out. */
+.brand-loader-overlay { position: fixed; inset: 0; z-index: 1000; min-height: 0; animation: loader-in .16s ease-out; transition: opacity .22s ease; }
+.brand-loader-overlay.leaving { opacity: 0; pointer-events: none; }
+@keyframes loader-in { from { opacity: .4; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .brand-loader-overlay { animation: none; transition: none; } }

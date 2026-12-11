@@ -3,6 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { signedIn, signedOut, store } from './state';
 import type { Bootstrap, Session, Society } from './types';
 import { apiBaseUrl } from './api-base';
+import { pageLoader, readFailure } from './loading/page-loader';
 
 type Envelope<T> = { success: true; data: T };
 const publicApi = axios.create({
@@ -60,8 +61,33 @@ export async function restoreSession() {
   }
 }
 
-export function request<T>(path: string, config: AxiosRequestConfig = {}) {
-  return authorized(path, config, (response: { data: Envelope<T> }) => response.data.data);
+/** Options of an authenticated call. `background`: a read that does not decide what the current page shows (polling,
+ * dropdown contents); it never holds the global page loader. */
+export type RequestConfig = AxiosRequestConfig & { background?: boolean };
+
+export function request<T>(path: string, config: RequestConfig = {}) {
+  return tracked(config, () => authorized(path, withoutFlags(config), (response: { data: Envelope<T> }) => response.data.data));
+}
+function withoutFlags(config: RequestConfig): AxiosRequestConfig {
+  const plain = { ...config };
+  delete plain.background;
+  return plain;
+}
+
+/** Reads (GET) started while a page is loading hold the global page loader until they settle. Writes never do. */
+async function tracked<T>(config: RequestConfig, work: () => Promise<T>): Promise<T> {
+  const read = !config.method || config.method.toLowerCase() === 'get';
+  const release = read && !config.background ? pageLoader.track() : undefined;
+  try {
+    const result = await work();
+    release?.();
+    return result;
+  } catch (error) {
+    release?.({ failure: readFailure({ cancelled: axios.isCancel(error) || config.signal?.aborted === true,
+      timeout: axios.isAxiosError(error) && (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'),
+      status: axios.isAxiosError(error) ? error.response?.status : 0, message: errorMessage(error) }) });
+    throw error;
+  }
 }
 
 /** Authenticated file download (for example a CSV export). Resolves to the file and its server-provided name. */
@@ -117,5 +143,6 @@ export async function logout(reason: 'expired' | 'unauthorized' | null = null) {
   await pending?.catch(() => {});
   await browserLock(() => publicApi.post('/auth/logout'));
 }
-export const bootstrap = (signal: AbortSignal) => request<Bootstrap>('/admin/bootstrap', { signal });
+// The portal gate covers the first bootstrap with its own loader; later refreshes are polling.
+export const bootstrap = (signal: AbortSignal) => request<Bootstrap>('/admin/bootstrap', { signal, background: true });
 export const switchSociety = (societyId: string) => request<Society>('/auth/switch-society', { method: 'POST', data: { societyId } });

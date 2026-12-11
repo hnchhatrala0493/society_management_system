@@ -22,6 +22,7 @@ import { ParkingManagement } from './ParkingManagement';
 import { QuickActions } from './QuickActions';
 import { availableActions } from './quick-actions';
 import { SocietyStatisticsPanel } from '../components/Statistics';
+import { PageLoadHold } from '../loading/GlobalLoader';
 
 const VisitorChart = lazy(() => import('./VisitorChart'));
 const Analytics = lazy(() => import('./Analytics'));
@@ -128,7 +129,7 @@ function Occupancy({ value }: { value: NonNullable<DashboardData['occupancy']> }
   </section>;
 }
 function Chart({ data, society, sessionId }: { data: DashboardData; society: Society; sessionId: string }) {
-  return data.visitors ? <Suspense fallback={<div className="panel chart-empty" role="status">Loading visitor chart…</div>}>
+  return data.visitors ? <Suspense fallback={<PageLoadHold><div className="panel chart-empty" role="status">Loading visitor chart…</div></PageLoadHold>}>
     <VisitorChart baseline={data.visitors} society={society} sessionId={sessionId} />
   </Suspense> : null;
 }
@@ -151,7 +152,7 @@ export function Dashboard({ data, administrator, society, sessionId }: {
       <Chart data={data} society={society} sessionId={sessionId} />
       <QuickActions society={society} sessionId={sessionId} />
     </div>}
-    <Suspense fallback={null}><Analytics society={society} sessionId={sessionId} /></Suspense>
+    <Suspense fallback={<PageLoadHold />}><Analytics society={society} sessionId={sessionId} /></Suspense>
     <div className="dashboard-secondary">
       {data.notices && <NoticeList rows={data.notices.slice(0, 4)} timezone={society.timezone} path="/notices" />}
       {data.recentVisitors && <RecordList title="Today's Visitors" visitor rows={data.recentVisitors.slice(0, 4)} timezone={society.timezone} path="/visitors" empty="No visitor records for today." />}

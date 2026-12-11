@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { pageLoader, readFailure } from '../loading/page-loader';
 
 export type Tokens = { accessToken: string; refreshToken: string; sessionId: string };
 export class ApiError extends Error {
@@ -50,7 +51,26 @@ export async function startSession(value: Tokens) {
 }
 
 /** Every JSON answer is unwrapped from its envelope; `read` takes a successful answer as it is (a file). */
+/**
+ * Every API call. Reads (GET) started while a screen is loading hold the global page loader (loading/page-loader.ts)
+ * until they settle; writes, and reads started after the screen is ready (polling, refreshes), never do.
+ */
 export async function publicRequest<T>(path: string, options: RequestInit = {}, read?: (response: Response) => Promise<T>): Promise<T> {
+  const isRead = !options.method || options.method.toUpperCase() === 'GET';
+  const release = isRead ? pageLoader.track() : undefined;
+  try {
+    const result = await untrackedRequest<T>(path, options, read);
+    release?.();
+    return result;
+  } catch (error) {
+    release?.({ failure: readFailure({ cancelled: options.signal?.aborted === true,
+      timeout: error instanceof ApiError && error.status === 0 && /too long/i.test(error.message),
+      status: error instanceof ApiError ? error.status : 0, message: error instanceof Error ? error.message : undefined }) });
+    throw error;
+  }
+}
+
+async function untrackedRequest<T>(path: string, options: RequestInit = {}, read?: (response: Response) => Promise<T>): Promise<T> {
   if (!base) throw new ApiError(0, 'MyEgate API is not configured.');
   if (insecure) throw new ApiError(0, 'MyEgate requires a secure connection. This app build is misconfigured.', 'INSECURE_API_URL');
   const controller = new AbortController();

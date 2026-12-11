@@ -16,7 +16,7 @@ vi.mock('axios', () => {
       const call = { method: config.method ?? 'get', url: config.url, auth: config.headers?.Authorization }; calls.push(call); return handler(call);
     },
   };
-  return { default: { create: () => instance, isAxiosError: (value: { isAxiosError?: boolean }) => Boolean(value?.isAxiosError) } };
+  return { default: { create: () => instance, isAxiosError: (value: { isAxiosError?: boolean }) => Boolean(value?.isAxiosError), isCancel: () => false } };
 });
 const session = (token: string) => ({ data: { data: { accessToken: token, accessExpiresIn: 900, sessionId: 's1' } } });
 

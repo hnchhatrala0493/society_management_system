@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Bell, Building2, ChevronDown, ChevronRight, CircleUserRound, Clock3, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, UserCog, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { PageLoadHold } from '../loading/GlobalLoader';
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { clearSession, errorMessage, queryClient, request } from '../api';
@@ -30,7 +31,7 @@ function Notifications({ society, sessionId, unread }: Pick<Props, 'society' | '
   const [marking, setMarking] = useState(false);
   const key = ['society', sessionId, society.id];
   const list = useQuery({ queryKey: [...key, 'notifications'], enabled: open,
-    queryFn: ({ signal }) => request<Notification[]>('/admin/notifications', { signal, params: { societyId: society.id } }) });
+    queryFn: ({ signal }) => request<Notification[]>('/admin/notifications', { signal, params: { societyId: society.id }, background: true }) });
   async function mark(id?: string) {
     if (marking) return;
     setMarking(true);
@@ -253,7 +254,7 @@ export default function SocietyAdminLayout(props: Props) {
       <main className="workspace">
         <nav className="breadcrumb" aria-label="Breadcrumb"><Link to="/overview">Dashboard</Link><ChevronRight size={13} />
           <span aria-current="page">{staffPage ? 'Staff Accounts' : settingsPage ? 'Society Settings' : setupPath ? 'Society Setup' : sessions ? 'Active Sessions' : current?.label ?? 'Workspace'}</span></nav>
-        {switching ? <LoadingSkeleton /> : staffPage ? <Suspense fallback={<LoadingSkeleton />}><StaffAccounts society={society} /></Suspense> : settingsPage ? <Suspense fallback={<LoadingSkeleton />}><SocietySettingsPage key={society.id} society={society} sessionId={sessionId} /></Suspense> : setupPath && props.canSetup ? <Suspense fallback={<LoadingSkeleton />}>{location.pathname === '/admin/society/settings' && props.manageActive ? <SocietySettings societyId={society.id} /> : directSetup && props.manageActive ? <SocietySetup platformAdmin={false} societyId={society.id} defaultTab={location.pathname === '/admin/flats' ? 'flats' : 'overview'} /> : <SocietySetup platformAdmin={false} />}</Suspense> : sessions ? <Sessions sessionId={sessionId} society={society} /> : profile ? <Profile administrator={administrator} society={society} />
+        {switching ? <LoadingSkeleton /> : staffPage ? <Suspense fallback={<PageLoadHold><LoadingSkeleton /></PageLoadHold>}><StaffAccounts society={society} /></Suspense> : settingsPage ? <Suspense fallback={<PageLoadHold><LoadingSkeleton /></PageLoadHold>}><SocietySettingsPage key={society.id} society={society} sessionId={sessionId} /></Suspense> : setupPath && props.canSetup ? <Suspense fallback={<PageLoadHold><LoadingSkeleton /></PageLoadHold>}>{location.pathname === '/admin/society/settings' && props.manageActive ? <SocietySettings societyId={society.id} /> : directSetup && props.manageActive ? <SocietySetup platformAdmin={false} societyId={society.id} defaultTab={location.pathname === '/admin/flats' ? 'flats' : 'overview'} /> : <SocietySetup platformAdmin={false} />}</Suspense> : sessions ? <Sessions sessionId={sessionId} society={society} /> : profile ? <Profile administrator={administrator} society={society} />
           : !allowed ? <section className="panel error-panel"><h1>Workspace unavailable</h1><p>This page is outside your society permissions.</p><Link className="button outline" to="/overview">Return to overview</Link></section>
           : !dashboard && data.isPending ? <LoadingSkeleton />
           : !dashboard || data.isError ? <section className="panel error-panel"><h1>Dashboard unavailable</h1><p role="alert">{errorMessage(data.error)}</p>

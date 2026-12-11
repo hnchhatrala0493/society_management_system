@@ -12,6 +12,7 @@ import { administratorHome, portalGate } from './guard';
 import { useAuth } from './state';
 import { PasswordChange } from './PasswordChange';
 import { BrandLoader } from './components/BrandLoader';
+import { beginPageLoad, GlobalLoader, PageLoadHold } from './loading/GlobalLoader';
 import type { Society } from './types';
 
 const Login = lazy(() => import('./Login').then(module => ({ default: module.Login })));
@@ -33,6 +34,7 @@ export function Portal() {
   async function choose(item: Society) {
     if (busy) return;
     setBusy(true);
+    beginPageLoad('Loading ' + item.name + '...');
     try {
       await switchSociety(item.id);
       await queryClient.cancelQueries({ queryKey: ['society'] });
@@ -55,14 +57,15 @@ export function Portal() {
   if (data.data?.passwordChangeRequired) return <PasswordChange forced username={data.data.administrator.username} signOut={signOut} />;
   const redirect = data.data && administratorHome(data.data.platformAdmin, location.pathname);
   if (redirect) return <Navigate to={redirect} replace />;
-  if (data.data?.platformAdmin) return <Suspense fallback={<BrandLoader />}><SuperAdminLayout administrator={data.data.administrator} links={data.data.navigation} signOut={signOut} /></Suspense>;
+  if (data.data?.platformAdmin) return <Suspense fallback={<BrandLoader />}><SuperAdminLayout administrator={data.data.administrator} links={data.data.navigation} signOut={signOut} /><GlobalLoader /></Suspense>;
   if (!society && data.data?.canSetup && (options.length === 0 || /^\/setup(?:\/|$)/.test(location.pathname))) {
     return <main className="workspace">
       <div className="panel flex items-center justify-between gap-3 mb-4"><Brand />
         <div className="flex gap-3">{options.length > 0 && <Link className="button outline" to="/">Choose active society</Link>}
           <Button variant="outline" onClick={signOut}>Log out</Button></div>
       </div>
-      <Suspense fallback={<p role="status">Loading setup...</p>}><SocietySetup platformAdmin={data.data.platformAdmin} /></Suspense>
+      <Suspense fallback={<PageLoadHold><p role="status">Loading setup...</p></PageLoadHold>}><SocietySetup platformAdmin={data.data.platformAdmin} /></Suspense>
+      <GlobalLoader />
     </main>;
   }
   if (gate === 'error') return <main className="gate"><div className="gate-card"><h1>Portal unavailable</h1>
@@ -81,5 +84,6 @@ export function Portal() {
   return <Suspense fallback={<BrandLoader />}>
     <SocietyAdminLayout key={auth.session.sessionId} administrator={data.data.administrator} society={society} societies={options}
       sessionId={auth.session.sessionId} canSetup={data.data.canSetup} manageActive={data.data.platformAdmin || data.data.setupSocietyIds.includes(society.id)} platformAdmin={data.data.platformAdmin} switching={busy} choose={choose} signOut={signOut} />
+    <GlobalLoader />
   </Suspense>;
 }

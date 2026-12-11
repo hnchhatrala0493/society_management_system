@@ -1,7 +1,8 @@
 import { Stack, usePathname } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppLoadingScreen } from '../startup/AppLoadingScreen';
+import { GlobalPageLoader } from '../loading/GlobalPageLoader';
 import { MaintenanceGate } from '../maintenance';
 import { usePushNotifications } from '../push';
 import { hideNativeSplash } from '../startup/nativeSplash';
@@ -18,6 +19,8 @@ function StartupRoot() {
   const { demoSignedIn } = useVisits();
   const [visible, setVisible] = useState(false);
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
+  // Bumped by Retry on the global loader's error screen: remounts the screens so they request their data again.
+  const [reloadKey, setReloadKey] = useState(0);
   const visibleFrame = useRef(/** @type {number | null} */ (null));
   const { state, exiting, canShowRoutes, isMinimumSplashTimeCompleted, isTargetSplashTimeCompleted, retry, setSplashAnimationCompleted } = useAppInitialization(demoSignedIn, visible);
   const pathname = usePathname();
@@ -45,13 +48,14 @@ function StartupRoot() {
   }}>
     <View style={styles.root}>
       <Stack
-        screenLayout={({ children }) => canShowRoutes ? children : <View style={styles.root} />}
+        screenLayout={({ children }) => canShowRoutes ? <Fragment key={reloadKey}>{children}</Fragment> : <View style={styles.root} />}
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}
       >
         <Stack.Screen name="index" options={{ contentStyle: { backgroundColor: '#B6DDFF' }, animation: 'none' }} />
       </Stack>
       {/* The active society's Resident App maintenance mode covers every screen except sign-in and switching society. */}
       <MaintenanceGate enabled={canShowRoutes && !demoSignedIn} />
+      <GlobalPageLoader enabled={canShowRoutes} onRetry={() => setReloadKey(key => key + 1)} />
       {!canShowRoutes && <View style={StyleSheet.absoluteFill}>
         <AppLoadingScreen
           phase={state.status === 'loading' ? state.phase : state.status === 'ready' ? 'finalizing' : 'initializing'}

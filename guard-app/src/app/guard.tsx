@@ -10,7 +10,6 @@ import { GuardWorkspace } from '../guard/workspace';
 import { usePushNotifications } from '../push';
 import { translator, useGuardPreferences } from '../guard/preferences';
 import { GuardBadge, GuardButton, GuardCard, GuardEmpty, GuardHeader, GuardLoading, GuardNotice, GuardScroll, GuardText, GuardTheme, GuardTitle } from '../guard/ui';
-import { GuardStartupLoader } from '../guard/startup-loader';
 
 function LiveGuard() {
   const { preferences } = useGuardPreferences();
@@ -101,8 +100,6 @@ function LiveGuard() {
   });
   const logout = () => { closeRealtime(); void endSession().catch(() => {}).finally(() => router.replace('/guard-login')); };
 
-  // First dashboard load only: once anything is on screen, refreshes and gate operations keep their inline indicators.
-  if (busy && !dashboard && !selection && !duty && !error) return <GuardStartupLoader />;
   if (duty && !duty.status.onDuty) return <OffDutyDashboard duty={duty.status} receivedAt={duty.receivedAt} busy={busy} error={error}
     onRefresh={() => void load()} onLogout={logout} />;
   const current = duty?.status.currentShift;

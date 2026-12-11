@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { pageLoader, readFailure } from '../loading/page-loader';
 
 export type Tokens = { accessToken: string; refreshToken: string; sessionId: string };
 export class ApiError extends Error {
@@ -64,7 +65,30 @@ export async function startSession(value: Tokens) {
   if (generation === revision) publish(saved);
 }
 
-export async function publicRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+/**
+ * Every API call. Reads (GET) started while a screen is loading hold the global page loader (loading/page-loader.ts)
+ * until they settle; writes, and reads started after the screen is ready (polling, refreshes), never do.
+ */
+export function publicRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return trackedRead(options, () => untrackedRequest<T>(path, options));
+}
+
+async function trackedRead<T>(options: RequestInit, work: () => Promise<T>): Promise<T> {
+  const isRead = !options.method || options.method.toUpperCase() === 'GET';
+  const release = isRead ? pageLoader.track() : undefined;
+  try {
+    const result = await work();
+    release?.();
+    return result;
+  } catch (error) {
+    release?.({ failure: readFailure({ cancelled: options.signal?.aborted === true,
+      timeout: error instanceof ApiError && error.status === 0 && /too long/i.test(error.message),
+      status: error instanceof ApiError ? error.status : 0, message: error instanceof Error ? error.message : undefined }) });
+    throw error;
+  }
+}
+
+async function untrackedRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!apiConfigured) throw new ApiError(0, 'MyEgate Guard API is not configured.');
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -129,11 +153,16 @@ const maintenanceListeners = new Set<() => void>();
 /** Called when the server refuses a gate operation because the society switched the Guard App into maintenance. */
 export function onSocietyMaintenance(listener: () => void) { maintenanceListeners.add(listener); return () => { maintenanceListeners.delete(listener); }; }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}) {
+/** An authenticated call; a read counts once for the page loader, including its single network retry. */
+export function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return trackedRead(options, () => sessionApiRequest<T>(path, options));
+}
+
+async function sessionApiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const current = session;
   if (!current) throw new ApiError(401, 'Sign in to continue.');
   const generation = revision;
-  const send = (value: Tokens) => publicRequest<T>(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + value.accessToken } });
+  const send = (value: Tokens) => untrackedRequest<T>(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + value.accessToken } });
   // Reads are retried once after a network failure. Writes are not retried here: they carry
   // clientRequestId keys, so the caller can safely resubmit the same request.
   const idempotent = !options.method || options.method.toUpperCase() === 'GET';
