@@ -21,7 +21,22 @@ test('the Vercel entry point is an Express app and production rejects the mock O
     MONGODB_URI: 'mongodb://127.0.0.1/myegate_test', REDIS_URL: 'redis://127.0.0.1',
     JWT_ACCESS_SECRET: 'a'.repeat(32), JWT_REFRESH_SECRET: 'r'.repeat(32),
     AUTH_HASH_SECRET: 'h'.repeat(32), OTP_HMAC_SECRET: 'o'.repeat(32),
-  })).toThrow('Invalid environment settings: OTP_PROVIDER');
+  })).toThrow('Invalid environment settings: OTP_PROVIDER (invalid)');
+});
+
+test('configuration errors say which settings are missing or invalid without echoing values', () => {
+  const shortSecret = 'too-short-secret-value';
+  let message = '';
+  try {
+    loadConfig({
+      VERCEL: '1', MONGODB_URI: '"mongodb+srv://user:pass@cluster.example.net/db"', REDIS_URL: 'rediss://default:p@cache.example.net:6379',
+      JWT_ACCESS_SECRET: shortSecret, AUTH_HASH_SECRET: 'h'.repeat(32), OTP_HMAC_SECRET: 'o'.repeat(32), OTP_PROVIDER: 'msg91',
+      MSG91_AUTH_KEY: 'key', MSG91_TEMPLATE_ID: 'template',
+    });
+  } catch (error) { message = error.message; }
+  expect(message).toBe('Invalid environment settings: MONGODB_URI (invalid), JWT_ACCESS_SECRET (invalid), JWT_REFRESH_SECRET (missing)');
+  expect(message).not.toContain(shortSecret);
+  expect(message).not.toContain('pass@');
 });
 
 test('health, readiness, request IDs and browser CORS use the configured contract', async () => {

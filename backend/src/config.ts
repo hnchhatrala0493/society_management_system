@@ -129,7 +129,8 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 export class ConfigurationError extends Error {
   constructor(readonly settings: { name: string; reason: 'missing' | 'invalid' }[]) {
-    super('Invalid environment settings: ' + settings.map(setting => setting.name).join(', '));
+    // Names and missing/invalid only: never a value, so the message is safe for hosting logs.
+    super('Invalid environment settings: ' + settings.map(setting => `${setting.name} (${setting.reason})`).join(', '));
   }
 }
 
